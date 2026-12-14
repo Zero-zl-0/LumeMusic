@@ -9,6 +9,7 @@ use std::{
     time::{Duration, Instant},
 };
 use tauri::{ipc::Channel, AppHandle, State, WebviewWindow};
+use tauri_plugin_http::reqwest::{redirect, Client, Response};
 use tokio::io::AsyncWriteExt;
 
 const REPOSITORY: &str = "Zero-zl-0/LumeMusic";
@@ -89,6 +90,22 @@ fn version(tag: &str) -> String {
     tag.trim().trim_start_matches(['v', 'V']).to_owned()
 }
 
+fn current_version() -> String {
+    // Lets development builds exercise the update flow as an older version.
+    #[cfg(debug_assertions)]
+    if let Ok(value) = std::env::var("LUME_TEST_UPDATE_VERSION") {
+        let cleaned = version(&value);
+        if cleaned.contains('.')
+            && cleaned
+                .split('.')
+                .all(|part| !part.is_empty() && part.bytes().all(|b| b.is_ascii_digit()))
+        {
+            return cleaned;
+        }
+    }
+    env!("CARGO_PKG_VERSION").to_owned()
+}
+
 fn parts(value: &str) -> Vec<u64> {
     version(value)
         .split(['-', '+'])
@@ -134,6 +151,11 @@ fn pick_asset<'a>(assets: &'a [Asset], latest: &str) -> Option<&'a Asset> {
         })
 }
 
+fn github_host(host: &str) -> bool {
+    matches!(host, "github.com" | "api.github.com" | "githubusercontent.com")
+        || host.ends_with(".githubusercontent.com")
+}
+
 // Release assets are only ever fetched from GitHub over HTTPS.
 fn trusted(url: &str) -> bool {
     url::Url::parse(url).is_ok_and(|url| {
@@ -141,12 +163,43 @@ fn trusted(url: &str) -> bool {
             && url.port().is_none()
             && url.username().is_empty()
             && url.password().is_none()
-            && url.domain().is_some_and(|host| {
-                host == "github.com"
-                    || host == "githubusercontent.com"
-                    || host.ends_with(".githubusercontent.com")
-            })
+            && url.domain().is_some_and(github_host)
     })
+}
+
+fn client(proxy: bool) -> Result<Client, String> {
+    let builder = Client::builder()
+        .https_only(true)
+        .connect_timeout(Duration::from_secs(12))
+        .redirect(redirect::Policy::custom(|attempt| {
+            if attempt.previous().len() >= 6 {
+                attempt.error("重定向次数过多")
+            } else if attempt.url().host_str().is_some_and(github_host) {
+                attempt.follow()
+            } else {
+                attempt.error("重定向地址不受信任")
+            }
+        }))
+        .user_agent(concat!("LumeMusic/", env!("CARGO_PKG_VERSION")));
+    // Other app traffic bypasses proxies; GitHub downloads follow the system
+    // proxy so they stay usable behind one, then fall back to a direct request.
+    let builder = if proxy { builder } else { builder.no_proxy() };
+    builder.build().map_err(|_| "网络初始化失败".to_string())
+}
+
+async fn attempt(url: &str, proxy: bool) -> Result<Response, String> {
+    let client = client(proxy)?;
+    tokio::time::timeout(Duration::from_secs(12), client.get(url).send())
+        .await
+        .map_err(|_| "连接 GitHub 超时".to_string())?
+        .map_err(|_| "无法连接 GitHub".to_string())
+}
+
+async fn request(url: &str) -> Result<Response, String> {
+    match attempt(url, true).await {
+        Ok(response) => Ok(response),
+        Err(error) => attempt(url, false).await.map_err(|_| error),
+    }
 }
 
 fn package_name(asset: &str, latest: &str) -> String {
@@ -163,13 +216,7 @@ fn package_name(asset: &str, latest: &str) -> String {
 }
 
 async fn release() -> Result<Release, String> {
-    let mut response = tokio::time::timeout(
-        Duration::from_secs(15),
-        crate::http_proxy::media_response(RELEASE_URL.to_owned()),
-    )
-    .await
-    .map_err(|_| "连接 GitHub 超时".to_string())?
-    .map_err(|_| "无法连接 GitHub".to_string())?;
+    let mut response = request(RELEASE_URL).await?;
     let status = response.status().as_u16();
     if status == 404 {
         return Err(format!("{REPOSITORY} 还没有发布任何版本"));
@@ -198,7 +245,7 @@ async fn release() -> Result<Release, String> {
 pub async fn update_check(window: WebviewWindow) -> Result<UpdateInfo, String> {
     owner(&window)?;
     let release = release().await?;
-    let current = env!("CARGO_PKG_VERSION").to_owned();
+    let current = current_version();
     let latest = version(&release.tag_name);
     if latest.is_empty() || parts(&latest).is_empty() {
         return Err("版本标签无效".into());
@@ -260,7 +307,7 @@ async fn download(
 ) -> Result<Downloaded, String> {
     let release = release().await?;
     let latest = version(&release.tag_name);
-    if !is_newer(&latest, env!("CARGO_PKG_VERSION")) {
+    if !is_newer(&latest, &current_version()) {
         return Err("当前已是最新版本".into());
     }
     let asset = pick_asset(&release.assets, &latest)
@@ -272,13 +319,7 @@ async fn download(
     if asset.size > LIMIT {
         return Err("安装包超过 512 MiB 限制".into());
     }
-    let mut response = tokio::time::timeout(
-        Duration::from_secs(20),
-        crate::http_proxy::media_response(asset.browser_download_url.clone()),
-    )
-    .await
-    .map_err(|_| "连接下载服务器超时".to_string())?
-    .map_err(|_| "无法连接下载服务器".to_string())?;
+    let mut response = request(&asset.browser_download_url).await?;
     let status = response.status().as_u16();
     if status != 200 {
         return Err(format!("下载服务器返回 HTTP {status}"));

@@ -18,7 +18,8 @@ Windows 安装了 WebView2 Runtime 后可以直接运行发布目录中的 `Lume
 - 安装包按 `LumeMusic_<版本>_x64-setup.exe` 匹配，下载到系统临时目录的 `LumeMusic/update`。下载时核对文件大小，完成后启动安装程序，LumeMusic 随即退出，安装结束后重新打开。下载、连接或安装失败会在窗口中提示原因，可以重试。非 Windows 平台、离线或检查失败时不影响软件正常使用。
 - 「设置 → 版本与关于」新增「检查更新」和「关于作者」按钮。手动检查时，已是最新版本、尚未提供安装包或检查失败都会给出提示；「关于作者」显示作者 Zero-zl-0 的 GitHub 主页和项目仓库地址，站内链接只允许打开 `github.com/Zero-zl-0` 下的页面。
 - 界面显示的版本号来自 `package.json`，与 `src-tauri/tauri.conf.json`、`src-tauri/Cargo.toml` 保持一致。发布时推送 `v0.2.7` 形式的标签，GitHub Actions 会校验标签与版本号、执行 `npm run installer` 并创建 Release，上传 NSIS 安装包和 `SHA256SUMS.txt`。
-- 更新检查使用 GitHub 公开接口，未登录时每个 IP 每小时 60 次。仅检查正式版本，草稿和预发布不计入。
+- 更新检查使用 GitHub 公开接口，未登录时每个 IP 每小时 60 次。仅检查正式版本，草稿和预发布不计入。更新请求优先使用系统代理（环境变量或 Windows 系统代理设置），代理不可用时自动改为直连；其他联网功能仍然直连。
+- `LUME_TEST_UPDATE_VERSION` 环境变量只对开发构建生效，用于在调试更新流程时把当前版本当作更低的版本。
 
 ## 0.2.6 Windows 洛雪音源下载
 
