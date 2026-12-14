@@ -2,7 +2,11 @@ use std::sync::Mutex;
 use tauri::{PhysicalPosition, PhysicalSize, WebviewWindow, WindowEvent};
 
 const RADIUS: f64 = 20.0;
-const INITIAL_SCALE: f64 = 0.86;
+// NetEase Cloud Music opens at 1056x752 logical pixels (ratio 1.404:1) on
+// ordinary 16:9 displays; keep at most 93% of the work area when it fits.
+const DEFAULT_WIDTH: f64 = 1056.0;
+const DEFAULT_HEIGHT: f64 = 752.0;
+const MAX_FILL: f64 = 0.93;
 
 #[derive(Debug, PartialEq)]
 struct Bounds {
@@ -12,9 +16,13 @@ struct Bounds {
 }
 
 fn bounds(origin: PhysicalPosition<i32>, area: PhysicalSize<u32>, dpi: f64) -> Bounds {
+    let (width, height) = (DEFAULT_WIDTH * dpi, DEFAULT_HEIGHT * dpi);
+    let scale = 1.0_f64
+        .min(area.width as f64 * MAX_FILL / width)
+        .min(area.height as f64 * MAX_FILL / height);
     let size = PhysicalSize::new(
-        (area.width as f64 * INITIAL_SCALE).round().max(1.) as u32,
-        (area.height as f64 * INITIAL_SCALE).round().max(1.) as u32,
+        (width * scale).round().max(1.) as u32,
+        (height * scale).round().max(1.) as u32,
     );
     Bounds {
         size,
@@ -122,16 +130,17 @@ pub fn attach(win: &WebviewWindow) {
 mod tests {
     use super::*;
     #[test]
-    fn avoids_taskbar_and_centers_on_secondary_monitor() {
+    fn opens_like_netease_and_centers_on_secondary_monitor() {
         let area = PhysicalSize::new(1920, 1020);
         let b = bounds(PhysicalPosition::new(-1920, 40), area, 1.25);
-        assert_eq!(b.size, PhysicalSize::new(1651, 877));
-        assert_eq!(b.origin, PhysicalPosition::new(-1786, 111));
+        assert_eq!(b.size, PhysicalSize::new(1320, 940));
+        assert_eq!(b.origin, PhysicalPosition::new(-1620, 80));
         assert_eq!(b.minimum, PhysicalSize::new(1025, 625));
     }
 
     #[test]
     fn keeps_proportions_even_when_the_usual_minimum_wont_fit() {
+        let ratio = DEFAULT_WIDTH / DEFAULT_HEIGHT;
         for (w, h, dpi) in [
             (1280, 672, 1.5),
             (1366, 728, 1.0),
@@ -141,10 +150,17 @@ mod tests {
         ] {
             let b = bounds(PhysicalPosition::new(0, 0), PhysicalSize::new(w, h), dpi);
             assert!(b.minimum.width <= b.size.width && b.minimum.height <= b.size.height);
-            assert!(
-                (b.size.width as f64 / w as f64 - b.size.height as f64 / h as f64).abs() < 0.002
-            );
+            assert!((b.size.width as f64 / b.size.height as f64 - ratio).abs() < 0.01);
+            assert!(b.size.width as f64 <= w as f64 * MAX_FILL + 1.);
+            assert!(b.size.height as f64 <= h as f64 * MAX_FILL + 1.);
             assert!(b.origin.x > 0 && b.origin.y > 0);
         }
+    }
+
+    #[test]
+    fn stays_at_the_netease_size_on_a_1080p_screen() {
+        let b = bounds(PhysicalPosition::new(0, 0), PhysicalSize::new(1920, 1040), 1.0);
+        assert_eq!(b.size, PhysicalSize::new(1056, 752));
+        assert_eq!(b.origin, PhysicalPosition::new(432, 144));
     }
 }

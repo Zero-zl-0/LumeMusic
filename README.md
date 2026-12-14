@@ -1,4 +1,4 @@
-# LumeMusic 0.2.7
+# LumeMusic 0.2.8
 
 Windows x64 首发的跨平台聚合播放器。项目使用 React 19、严格模式 TypeScript 5、Tailwind CSS 4、Vite、Tauri 2、Zustand + Immer、TanStack Query 和 SQLite。页面展示的十首器乐曲在设备上合成。歌名、艺名、专辑和插图是为这个项目创作的演示内容。
 
@@ -11,6 +11,12 @@ Windows 安装了 WebView2 Runtime 后可以直接运行发布目录中的 `Lume
 「本地音乐」接受多选文件，将音频副本保存在当前客户端的 IndexedDB 中，按文件名、大小和修改时间区分文件。按「歌手 - 歌曲名」命名可以自动拆分歌手。软件不修改原始音乐文件。SQLite 存储歌单、收藏、历史、歌词、插件及偏好。Windows 正式版数据库位于应用配置目录下的 `com.glassmusic.player/glassmusic.db`。
 
 源码、问题反馈和下载地址见 [Zero-zl-0/LumeMusic](https://github.com/Zero-zl-0/LumeMusic)。
+
+## 0.2.8 Windows 默认窗口尺寸
+
+- 启动时按网易云音乐的默认窗口打开：逻辑尺寸 1056×752（比例约 1.40:1），在当前显示器的工作区内居中。该值来自本机网易云音乐 3.1.30 的实测（1920×1080、125% 缩放下为 1321×940 物理像素）。
+- 屏幕放不下时按比例缩小，最多占工作区的 93%，最小窗口仍为 820×500。窗口创建尺寸同步写入 `src-tauri/tauri.conf.json`，实际尺寸、最小尺寸与位置由 `src-tauri/src/frame.rs` 在显示前按显示器工作区和缩放比例计算。
+- 其他平台保持原布局，标题栏、侧栏和卡片布局未改动。
 
 ## 0.2.7 Windows 自动更新与关于作者
 
