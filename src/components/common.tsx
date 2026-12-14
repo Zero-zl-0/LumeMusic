@@ -304,7 +304,7 @@ export function Modal({
           <X />
         </Icon>
       </header>
-      {children}
+      <div className="modal-body">{children}</div>
     </dialog>
   )
 }

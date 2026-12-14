@@ -1,10 +1,20 @@
 .modal {
   margin: auto;
   width: min(490px, 94vw);
-  padding: 26px;
-  overflow: auto;
+  padding: 0;
+  overflow: hidden;
   max-height: 84dvh;
   color: var(--text);
+  flex-direction: column;
+}
+.modal[open] {
+  display: flex;
+}
+.modal-body {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow: auto;
+  padding: 0 26px 26px;
 }
 .dark .modal {
   background: rgba(36, 36, 52, 0.91);
@@ -22,6 +32,8 @@
 .modal header {
   justify-content: space-between;
   margin: 0 0 20px;
+  padding: 26px 26px 0;
+  flex: none;
 }
 .modal .album {
   display: none;
@@ -607,8 +619,11 @@ h1 {
     width: 6px;
     margin-top: -2px;
   }
-  .modal {
-    padding: 18px;
+  .modal header {
+    padding: 18px 18px 0;
+  }
+  .modal-body {
+    padding: 0 18px 18px;
   }
   .fields {
     flex-wrap: wrap;

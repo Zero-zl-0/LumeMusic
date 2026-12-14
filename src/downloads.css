@@ -95,7 +95,7 @@
   margin: 0 0 10px;
   line-height: 1.65;
 }
-.modal > .download-status {
+.modal-body > .download-status {
   padding: 20px 0;
 }
 .download-status {

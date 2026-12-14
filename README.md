@@ -1,4 +1,4 @@
-# LumeMusic 0.2.10
+# LumeMusic 0.2.11
 
 Windows x64 首发的跨平台聚合播放器。项目使用 React 19、严格模式 TypeScript 5、Tailwind CSS 4、Vite、Tauri 2、Zustand + Immer、TanStack Query 和 SQLite。页面展示的十首器乐曲在设备上合成。歌名、艺名、专辑和插图是为这个项目创作的演示内容。
 
@@ -11,6 +11,11 @@ Windows 安装了 WebView2 Runtime 后可以直接运行发布目录中的 `Lume
 「本地音乐」接受多选文件，将音频副本保存在当前客户端的 IndexedDB 中，按文件名、大小和修改时间区分文件。按「歌手 - 歌曲名」命名可以自动拆分歌手。软件不修改原始音乐文件。SQLite 存储歌单、收藏、历史、歌词、插件及偏好。Windows 正式版数据库位于应用配置目录下的 `com.glassmusic.player/glassmusic.db`。
 
 源码、问题反馈和下载地址见 [Zero-zl-0/LumeMusic](https://github.com/Zero-zl-0/LumeMusic)。
+
+## 0.2.11 Windows 窗口四角与弹窗滚动修复
+
+- 移除 Windows 的 Mica 与 Acrylic 系统背景。窗口四角改为透明显示桌面，页面底色改为不透明，统一深浅两套配色，不再在圆角外露出浅色系统背景的白边。听歌页与主界面的圆角状态一致，最大化时仍取消圆角。
+- 弹窗（设置、音源管理、播放队列、评论、导入歌单等）的标题栏与右侧关闭按钮固定，只有内容区域滚动，滚动内容不会再把标题一起带走。
 
 ## 0.2.10 Windows 听歌页与歌曲评论
 

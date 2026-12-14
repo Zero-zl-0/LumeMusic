@@ -701,11 +701,6 @@
   margin: -9px 0 15px;
   color: var(--sub);
 }
-.modal:has(> .comment-panel) {
-  display: flex;
-  flex-direction: column;
-  overflow: hidden;
-}
 .modal .comment-panel {
   height: min(62dvh, 600px);
 }

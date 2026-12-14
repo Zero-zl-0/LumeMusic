@@ -18,14 +18,9 @@ fn setup_desktop(app: &tauri::App) -> tauri::Result<()> {
     };
     #[cfg(windows)]
     if let Some(win) = app.get_webview_window("main") {
-        use tauri::{utils::WindowEffect, window::EffectsBuilder};
-        if let Err(err) = win.set_effects(
-            EffectsBuilder::new()
-                .effects([WindowEffect::Mica, WindowEffect::Acrylic])
-                .build(),
-        ) {
-            eprintln!("Window effects unavailable: {err}");
-        }
+        // No system backdrop (Mica/Acrylic): the page paints its own rounded
+        // shell, and transparent corners must show the desktop instead of a
+        // light system backdrop.
         if let Err(e) = frame::fit_to_monitor(&win) {
             eprintln!("Window sizing unavailable: {e}");
             let _ = win.center();
