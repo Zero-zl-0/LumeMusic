@@ -2,6 +2,7 @@ import { useEffect, useRef, useState, type ReactNode, type CSSProperties } from 
 import { useQuery } from '@tanstack/react-query'
 import {
   Download,
+  MessageCircle,
   Heart,
   ExternalLink,
   Music2,
@@ -13,6 +14,7 @@ import {
   AudioLines,
   Pause,
 } from 'lucide-react'
+import { CommentsDialog } from './SongComments'
 import { DownloadSheet } from './Downloads'
 import { desktop, media } from '../adapters/platform'
 import { enqueue, like, liked, play, toggle, usePlayer } from '../store'
@@ -139,6 +141,7 @@ export function TrackList({
     ),
   )
   const showSite = items.some((t) => t.vip && remote(t) && lxPlatforms.has(t.platform))
+  const [comments, viewComments] = useState<SongMeta>()
   const [download, selectDownload] = useState<SongMeta>()
   const [collect, set] = useState<Track>()
   const current = usePlayer((s) => s.current),
@@ -222,6 +225,15 @@ export function TrackList({
                 )}
               </span>
             )}
+            {desktop && remote(t) && (
+              <Icon
+                title={'查看评论 ' + t.title}
+                className="comments-button"
+                onClick={() => viewComments(t)}
+              >
+                <MessageCircle />
+              </Icon>
+            )}
             <Favorite track={t} />
             {desktop && remote(t) && (
               <Icon
@@ -247,6 +259,7 @@ export function TrackList({
           </div>
         )
       })}
+      {comments && <CommentsDialog song={comments} close={() => viewComments(undefined)} />}
       {download && <DownloadSheet song={download} close={() => selectDownload(undefined)} />}
       {collect && <Collect items={[collect]} close={() => set(undefined)} />}
     </div>

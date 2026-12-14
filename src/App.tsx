@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react'
+import { lazy, Suspense, useEffect, useRef, useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import {
   Play,
@@ -18,7 +18,6 @@ import { Sidebar, type Overlay, type Navigation } from './components/Sidebar'
 import { SearchResults } from './components/SearchResults'
 import { TitleBar } from './components/TitleBar'
 import { FloatingPlayerDock } from './components/FloatingPlayerDock'
-import { Immersive } from './components/Immersive'
 import { PlaylistImportModal } from './components/PlaylistImportModal'
 import { SourceManagerModal } from './components/SourceManagerModal'
 import { Art, Favorite, Icon, Modal, TrackList } from './components/common'
@@ -44,6 +43,9 @@ import { UpdatePrompt } from './components/UpdatePrompt'
 import { checkForUpdate } from './update'
 import { Collect, ExportPlaylist } from './components/CollectionDialogs'
 import type { Playlist } from './core/playlist/importer'
+const Immersive = lazy(() =>
+  import('./components/Immersive').then(({ Immersive }) => ({ default: Immersive })),
+)
 function Home({ go }: Pick<Navigation, 'go'>) {
   const [hero, slide] = useState(0),
     [offset, scroll] = useState(0)
@@ -393,7 +395,17 @@ function App() {
         </main>
       </div>
       <FloatingPlayerDock modal={modal} />
-      {overlay === 'lyrics' && <Immersive close={close} />}
+      {overlay === 'lyrics' && (
+        <Suspense
+          fallback={
+            <div className="immersive" role="status">
+              <LoaderCircle className="animate-spin m-auto" />
+            </div>
+          }
+        >
+          <Immersive close={close} />
+        </Suspense>
+      )}
       {overlay === 'accounts' && <Accounts close={close} />}
       {overlay === 'create' && <Collect close={close} go={go} />}
       {overlay === 'settings' && (

@@ -13,3 +13,4 @@ import './library.css'
 
 import './search.css'
 import './downloads.css'
+import './immersive.css'

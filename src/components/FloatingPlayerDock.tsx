@@ -26,13 +26,14 @@ function Timeline() {
     </div>
   )
 }
-export function Transport() {
+export function Transport({ track }: { track?: import('../core/source-engine/types').Track }) {
   const playing = usePlayer((s) => s.playing),
     busy = usePlayer((s) => s.loading),
     mode = usePlayer((s) => s.mode)
   return (
     <section className="transport">
       <div className="buttons">
+        {track && <Favorite track={track} />}
         <Icon title="上一首" className="skip" onClick={() => move(-1)}>
           <SkipBack fill="currentColor" />
         </Icon>

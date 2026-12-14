@@ -27,9 +27,7 @@
   display: none;
 }
 .hint,
-.list-title p,
-.big-title p,
-.instrumental p {
+.list-title p {
   color: var(--muted);
   font-size: 14px;
   margin: 12px 0 18px;
@@ -226,94 +224,6 @@ h1 {
 .empty svg {
   width: 36px;
   height: 36px;
-}
-.immersive {
-  position: absolute;
-  inset: 0;
-  z-index: 6;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: 9vw;
-  backdrop-filter: blur(80px) saturate(160%);
-  background: color-mix(in srgb, var(--base) 55%, transparent);
-  animation: open 0.45s cubic-bezier(0.22, 1, 0.36, 1);
-}
-@keyframes open {
-  from {
-    transform: translateY(15%);
-    opacity: 0;
-  }
-}
-.immersive > .icon {
-  position: absolute;
-  top: 24px;
-  left: 28px;
-  background: var(--field);
-  height: 42px;
-  width: 42px;
-}
-.big-disc {
-  width: min(34vw, 51vh);
-}
-.big-disc > .art {
-  width: 100%;
-  aspect-ratio: 1;
-  border-radius: 22px;
-  box-shadow: 0 24px 70px #07062455;
-}
-.big-title {
-  justify-content: space-between;
-  margin: 24px 0;
-}
-.big-title p {
-  margin: 4px 0;
-}
-.lyrics,
-.instrumental {
-  width: 39vw;
-  text-align: center;
-}
-canvas {
-  width: 100%;
-}
-.lyrics {
-  height: 90dvh;
-  padding: 40dvh 0;
-  overflow: auto;
-  scrollbar-width: none;
-  mask-image: linear-gradient(transparent, #000 17%, #000 83%, transparent);
-}
-.lyrics button {
-  display: block;
-  text-align: left;
-  font-size: clamp(22px, 2.4vw, 50px);
-  font-weight: 680;
-  padding: 12px 0;
-  color: var(--muted);
-  opacity: 0.42;
-  filter: blur(2px);
-  transition:
-    filter 0.35s,
-    opacity 0.35s;
-}
-.lyrics .focus,
-.lyrics button:hover {
-  opacity: 1;
-  filter: none;
-  color: var(--text);
-}
-.lyrics small {
-  display: block;
-  font-size: 0.61em;
-  margin-top: 9px;
-}
-.lyrics .focus span {
-  background: linear-gradient(var(--text), var(--text)) no-repeat left;
-  background-clip: text;
-  color: transparent;
-  background-color: var(--muted);
-  transition: background-size 0.1s;
 }
 @media (min-width: 1700px) {
   .titlebar {
@@ -726,38 +636,9 @@ canvas {
   h1 {
     font-size: 24px;
   }
-  .immersive {
-    flex-direction: column;
-    gap: 12px;
-    overflow: auto;
-  }
-  .big-disc {
-    width: min(78vw, 38vh);
-  }
-  .big-title {
-    margin: 12px 0;
-  }
-  .instrumental,
-  .lyrics {
-    width: 82vw;
-  }
-  .lyrics {
-    height: 28vh;
-    padding: 14vh 0;
-  }
-  .big-disc canvas {
-    display: none;
-  }
-  .instrumental canvas {
-    max-height: 60px;
-  }
   .toast {
     bottom: 155px;
     width: max-content;
-  }
-  .immersive > .icon {
-    top: 12px;
-    left: 12px;
   }
 }
 @media (prefers-reduced-motion: reduce) {

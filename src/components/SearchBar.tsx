@@ -41,7 +41,7 @@ export function SearchBar({ go, page }: { go: (path: string) => void; page: stri
   }, [page])
   useEffect(() => {
     function key(e: KeyboardEvent) {
-      if (document.querySelector('dialog[open]')) return
+      if (document.querySelector('dialog[open],.immersive')) return
       if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') {
         e.preventDefault()
         input.current?.focus()

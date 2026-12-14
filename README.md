@@ -1,4 +1,4 @@
-# LumeMusic 0.2.9
+# LumeMusic 0.2.10
 
 Windows x64 首发的跨平台聚合播放器。项目使用 React 19、严格模式 TypeScript 5、Tailwind CSS 4、Vite、Tauri 2、Zustand + Immer、TanStack Query 和 SQLite。页面展示的十首器乐曲在设备上合成。歌名、艺名、专辑和插图是为这个项目创作的演示内容。
 
@@ -11,6 +11,13 @@ Windows 安装了 WebView2 Runtime 后可以直接运行发布目录中的 `Lume
 「本地音乐」接受多选文件，将音频副本保存在当前客户端的 IndexedDB 中，按文件名、大小和修改时间区分文件。按「歌手 - 歌曲名」命名可以自动拆分歌手。软件不修改原始音乐文件。SQLite 存储歌单、收藏、历史、歌词、插件及偏好。Windows 正式版数据库位于应用配置目录下的 `com.glassmusic.player/glassmusic.db`。
 
 源码、问题反馈和下载地址见 [Zero-zl-0/LumeMusic](https://github.com/Zero-zl-0/LumeMusic)。
+
+## 0.2.10 Windows 听歌页与歌曲评论
+
+- 听歌页改为唱片转盘：封面印在唱片上随播放旋转，暂停时停转，唱臂按播放进度移动，下方显示歌曲、歌手、专辑、音量和播放控制。只有开启「背景和封面动效」且系统未启用减少动态效果时才播放动画。
+- 听歌页顶部提供收起、迷你频谱、播放状态、歌词/评论切换、导入本地歌词和窗口控制。歌词面板支持点按跳转，手动滚动浏览约 3.2 秒后恢复自动居中；评论面板首次打开时才加载。主窗口内容在听歌页打开时不可聚焦，搜索快捷键暂停响应。
+- 新增歌曲评论：支持网易云音乐、QQ 音乐、酷狗和酷我，区分热门与最新，显示头像、昵称、正文、回复、日期和赞数，可翻页、刷新和打开官方歌曲页。QQ 音乐最新评论按游标翻页并防止重复页，评论内容按纯文本显示。桌面端的歌曲列表新增评论按钮，听歌页同样可以查看。
+- 听歌页改为按需加载；方形封面若有成对的黑边，圆形唱片会放大裁掉黑边。新增评论解析和封面裁切测试，浏览器回归覆盖唱片动效、评论空状态和小窗口布局。
 
 ## 0.2.9 Windows 播放顺序修复
 
@@ -172,9 +179,12 @@ LumeMusic/
 │  │  ├─ downloads.ts                           洛雪下载档位、重试和同平台换源
 │  │  ├─ search.ts                              关键词、分平台检索、匹配和历史去重
 │  │  ├─ lyrics.ts                              LRC、逐字与翻译时间轴
+│  │  ├─ artwork.ts                             方形封面成对黑边检测与圆形裁切
+│  │  ├─ playback.ts                            列表循环、单曲循环、随机播放的顺序计算
 │  │  └─ studio.ts · studio.worker.ts           离线器乐编排与 WAV 合成
 │  ├─ adapters/
 │  │  ├─ official.ts                            四个平台的网页数据映射
+│  │  ├─ comments.ts                            四个平台的评论抓取、清洗与分页
 │  │  ├─ downloads.ts                           原生任务与进度通道
 │  │  ├─ platform.ts                            IPC、存储、窗口与媒体键
 │  │  ├─ sites.ts                               平台网页、同步和导出适配器
@@ -182,7 +192,7 @@ LumeMusic/
 │  ├─ main.tsx · App.tsx · store.ts             页面、查询缓存、队列与播放协调
 │  ├─ downloads.ts · downloads.css              下载队列与界面样式
 │  ├─ accounts.ts                               个人页观察、同步和失败重试
-│  ├─ styles.css · layers.css · library.css · search.css     玻璃色板、布局、动效和窄屏规则
+│  ├─ styles.css · immersive.css · layers.css · library.css · search.css     玻璃色板、听歌页、布局、动效和窄屏规则
 │  └─ components/
 │     ├─ AmbientFluidBackground.tsx             专辑色彩提取与动效
 │     ├─ Sidebar.tsx · TitleBar.tsx             导航、搜索和窗口操作
@@ -191,9 +201,10 @@ LumeMusic/
 │     ├─ SourceManagerModal.tsx                 导入、更新、启用与检测
 │     ├─ Preferences.tsx · CollectionDialogs.tsx 设置、平台账号、歌单编辑和导出
 │     ├─ PlaylistImportModal.tsx                导入进度、取消和错误提示
-│     ├─ FloatingPlayerDock.tsx · Immersive.tsx 播放控制、歌词与频谱
+│     ├─ FloatingPlayerDock.tsx · Immersive.tsx 播放控制、唱片转盘、歌词与评论
+│     ├─ SongComments.tsx                       评论列表、排序、翻页和歌曲评论弹窗
 │     └─ common.tsx                             歌曲列表、封面、对话框和控件
-└─ tests/engine.test.ts · lume.test.ts · lx-playback.test.ts · search.test.ts · downloads.test.ts · browser_smoke.py  单元测试与浏览器回归
+└─ tests/engine.test.ts · lume.test.ts · lx-playback.test.ts · search.test.ts · downloads.test.ts · playback.test.ts · comments.test.ts · browser_smoke.py  单元测试与浏览器回归
 ```
 
 ## 2. 原生代理和权限

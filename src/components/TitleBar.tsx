@@ -22,7 +22,6 @@ export function TitleBar({
   back,
   forward,
 }: Navigation & { back?: () => void; forward?: () => void }) {
-  const tray = usePlayer((s) => s.closeToTray)
   const light = usePlayer((s) => s.light)
   return (
     <header className="titlebar" data-tauri-drag-region>
@@ -46,6 +45,16 @@ export function TitleBar({
       <Icon title={light ? '深色模式' : '浅色模式'} onClick={() => prefer({ light: !light })}>
         {light ? <Moon /> : <Sun />}
       </Icon>
+      <WindowControls />
+    </header>
+  )
+}
+
+export function WindowControls() {
+  const tray = usePlayer((s) => s.closeToTray)
+  return (
+    <>
+      {' '}
       {desktop && (
         <div className="windows">
           <Icon title="隐藏到托盘" onClick={() => void windowCommand('hide').catch(notify)}>
@@ -66,6 +75,6 @@ export function TitleBar({
           </Icon>
         </div>
       )}
-    </header>
+    </>
   )
 }
