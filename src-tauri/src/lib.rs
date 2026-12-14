@@ -5,6 +5,9 @@ mod downloads;
 #[cfg(windows)]
 mod frame;
 mod http_proxy;
+#[cfg(mobile)]
+mod mobile;
+mod platform;
 #[cfg(desktop)]
 mod update;
 #[cfg(desktop)]
@@ -71,11 +74,14 @@ fn setup_desktop(app: &tauri::App) -> tauri::Result<()> {
 pub fn run() {
     let app = tauri::Builder::default()
         .plugin(tauri_plugin_http::init())
+        .plugin(tauri_plugin_opener::init())
         .plugin(tauri_plugin_sql::Builder::default().build());
     #[cfg(mobile)]
     let app = app.invoke_handler(tauri::generate_handler![
         http_proxy::http_proxy,
-        http_proxy::media_bytes
+        http_proxy::media_bytes,
+        mobile::open_platform,
+        mobile::open_link
     ]);
     #[cfg(desktop)]
     let app = app

@@ -10,7 +10,7 @@ import {
   ThumbsUp,
 } from 'lucide-react'
 import { fetchComments, type CommentSort, type SongComment } from '../adapters/comments'
-import { desktop, http, native } from '../adapters/platform'
+import { http, native } from '../adapters/platform'
 import { openPlatform } from '../adapters/sites'
 import { keyOf, names, remote, type SongMeta, type Track } from '../core/source-engine/types'
 import { Icon, Modal, useCover } from './common'
@@ -86,7 +86,7 @@ function CommentList({ song }: { song: SongMeta }) {
               <button className="sub" onClick={() => void query.refetch()}>
                 重新加载
               </button>
-              {desktop && (
+              {native && (
                 <button
                   className="sub"
                   onClick={() => void openPlatform(song.platform, song.id).catch(() => problem(true))}

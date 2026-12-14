@@ -284,9 +284,11 @@ function Page(nav: Navigation) {
         <button className="nav" onClick={() => nav.modal('create')}>
           新建歌单
         </button>
-        <button className="nav" onClick={() => nav.modal('accounts')}>
-          平台账号
-        </button>
+        {desktop && (
+          <button className="nav" onClick={() => nav.modal('accounts')}>
+            平台账号
+          </button>
+        )}
         {[
           ['history', '最近播放'],
           ...(desktop ? [['downloads', '下载管理']] : []),

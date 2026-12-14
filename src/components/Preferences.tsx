@@ -166,11 +166,15 @@ export function Settings({
           toggle={() => prefer({ recordSearch: !recordSearch })}
         />
         <Toggle label="记录播放历史" on={record} toggle={() => prefer({ record: !record })} />
-        <Toggle label="自动同步网页可见歌单" on={sync} toggle={() => prefer({ autoSync: !sync })} />
-        <button className="sub" onClick={accounts}>
-          <UserRound />
-          管理平台账号
-        </button>
+        {desktop && (
+          <>
+            <Toggle label="自动同步网页可见歌单" on={sync} toggle={() => prefer({ autoSync: !sync })} />
+            <button className="sub" onClick={accounts}>
+              <UserRound />
+              管理平台账号
+            </button>
+          </>
+        )}
         <h3>版本与关于</h3>
         <div className="update-links">
           <button

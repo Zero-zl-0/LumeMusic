@@ -410,7 +410,8 @@ h1 {
 @media (max-width: 760px) {
   .shell {
     display: block;
-    padding: env(safe-area-inset-top) 16px calc(150px + env(safe-area-inset-bottom));
+    padding: env(safe-area-inset-top) max(16px, env(safe-area-inset-right))
+      calc(150px + env(safe-area-inset-bottom)) max(16px, env(safe-area-inset-left));
     --dock: 68px;
   }
   .main {

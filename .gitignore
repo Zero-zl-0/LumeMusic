@@ -2,7 +2,8 @@ node_modules/
 .tools/
 dist/
 src-tauri/target/
-src-tauri/gen/
+src-tauri/gen/schemas/
+
 *.log
 *.tsbuildinfo
 .DS_Store

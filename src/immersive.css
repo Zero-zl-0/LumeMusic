@@ -771,6 +771,8 @@
   .immersive {
     --disc: min(38vw, 26vh);
     grid-template-rows: 56px 1fr;
+    padding-top: env(safe-area-inset-top);
+    padding-bottom: env(safe-area-inset-bottom);
   }
   .listening-grid {
     grid-template-columns: 1fr;

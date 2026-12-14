@@ -16,7 +16,7 @@ import {
 } from 'lucide-react'
 import { CommentsDialog } from './SongComments'
 import { DownloadSheet } from './Downloads'
-import { desktop, media } from '../adapters/platform'
+import { desktop, media, native } from '../adapters/platform'
 import { enqueue, like, liked, official, play, toggle, usePlayer } from '../store'
 import { Collect } from './CollectionDialogs'
 import { visit } from '../accounts'
@@ -249,7 +249,7 @@ export function TrackList({
                 )}
               </span>
             )}
-            {desktop && remote(t) && (
+            {native && remote(t) && (
               <Icon
                 title={'查看评论 ' + t.title}
                 className="comments-button"
