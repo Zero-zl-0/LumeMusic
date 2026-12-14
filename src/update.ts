@@ -1,0 +1,78 @@
+import { create } from 'zustand'
+import { desktop } from './adapters/platform'
+import { checkUpdate, downloadUpdate, installUpdate, type UpdateInfo } from './adapters/update'
+import { message } from './core/source-engine/types'
+import { notify } from './store'
+
+type Phase = 'idle' | 'downloading' | 'installing'
+type UpdateState = {
+  open: boolean
+  checking: boolean
+  phase: Phase
+  info?: UpdateInfo
+  error?: string
+  received: number
+  total: number
+}
+export const useUpdate = create<UpdateState>(() => ({
+  open: false,
+  checking: false,
+  phase: 'idle',
+  received: 0,
+  total: 0,
+}))
+const update = useUpdate.setState
+export const closeUpdate = () => {
+  if (useUpdate.getState().phase === 'idle') update({ open: false, error: undefined })
+}
+
+// Called once at startup and again from the settings button. A newer release
+// opens the prompt; a manual check reports the result in a toast.
+export async function checkForUpdate(manual = false) {
+  if (!desktop) {
+    if (manual) notify('在线更新仅支持 Windows 客户端')
+    return
+  }
+  if (manual) {
+    if (useUpdate.getState().checking) return
+    update({ checking: true })
+  }
+  try {
+    const info = await checkUpdate()
+    if (!info.available || !info.asset) {
+      if (manual)
+        notify(
+          info.available ? info.message || '新版本暂未提供安装包' : '当前已是最新版本 ' + info.current,
+        )
+      return
+    }
+    update({
+      open: true,
+      phase: 'idle',
+      info,
+      error: undefined,
+      received: 0,
+      total: info.asset.size,
+    })
+  } catch (error) {
+    if (manual) notify('检查更新失败 · ' + message(error))
+    else console.warn('检查更新失败', error)
+  } finally {
+    if (manual) update({ checking: false })
+  }
+}
+
+export async function applyUpdate() {
+  const { info, phase } = useUpdate.getState()
+  if (!info || phase !== 'idle') return
+  update({ phase: 'downloading', error: undefined, received: 0 })
+  try {
+    const done = await downloadUpdate((progress) => {
+      update({ received: progress.received, total: progress.total ?? useUpdate.getState().total })
+    })
+    update({ phase: 'installing', received: done.bytes, total: done.bytes })
+    await installUpdate()
+  } catch (error) {
+    update({ phase: 'idle', error: message(error) })
+  }
+}

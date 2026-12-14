@@ -1,0 +1,261 @@
+# LumeMusic 0.2.7
+
+Windows x64 首发的跨平台聚合播放器。项目使用 React 19、严格模式 TypeScript 5、Tailwind CSS 4、Vite、Tauri 2、Zustand + Immer、TanStack Query 和 SQLite。页面展示的十首器乐曲在设备上合成。歌名、艺名、专辑和插图是为这个项目创作的演示内容。
+
+![Windows 测试版截图](docs/windows.png)
+
+## 从这里开始
+
+Windows 安装了 WebView2 Runtime 后可以直接运行发布目录中的 `LumeMusic.exe`。当前构建没有代码签名。首次使用可在首页点击「立即播放」验证离线音频。按 Ctrl+K 聚焦搜索，按空格播放或暂停，点击底部封面查看频谱和歌词。播放页右上方可以关联本地 LRC、YRC 或 KRC 文件。点击时间轴可跳转，点击歌词行可定位到对应时间。
+
+「本地音乐」接受多选文件，将音频副本保存在当前客户端的 IndexedDB 中，按文件名、大小和修改时间区分文件。按「歌手 - 歌曲名」命名可以自动拆分歌手。软件不修改原始音乐文件。SQLite 存储歌单、收藏、历史、歌词、插件及偏好。Windows 正式版数据库位于应用配置目录下的 `com.glassmusic.player/glassmusic.db`。
+
+源码、问题反馈和下载地址见 [Zero-zl-0/LumeMusic](https://github.com/Zero-zl-0/LumeMusic)。
+
+## 0.2.7 Windows 自动更新与关于作者
+
+- 每次启动约 2.5 秒后在后台请求 GitHub 仓库 `Zero-zl-0/LumeMusic` 的最新 Release，并与当前版本比较。发现更高版本时弹出更新窗口，显示版本号、发布日期和发布说明，可直接从 GitHub 下载 Windows 安装包并安装，下载过程有进度和百分比。
+- 安装包按 `LumeMusic_<版本>_x64-setup.exe` 匹配，下载到系统临时目录的 `LumeMusic/update`。下载时核对文件大小，完成后启动安装程序，LumeMusic 随即退出，安装结束后重新打开。下载、连接或安装失败会在窗口中提示原因，可以重试。非 Windows 平台、离线或检查失败时不影响软件正常使用。
+- 「设置 → 版本与关于」新增「检查更新」和「关于作者」按钮。手动检查时，已是最新版本、尚未提供安装包或检查失败都会给出提示；「关于作者」显示作者 Zero-zl-0 的 GitHub 主页和项目仓库地址，站内链接只允许打开 `github.com/Zero-zl-0` 下的页面。
+- 界面显示的版本号来自 `package.json`，与 `src-tauri/tauri.conf.json`、`src-tauri/Cargo.toml` 保持一致。发布时推送 `v0.2.7` 形式的标签，GitHub Actions 会校验标签与版本号、执行 `npm run installer` 并创建 Release，上传 NSIS 安装包和 `SHA256SUMS.txt`。
+- 更新检查使用 GitHub 公开接口，未登录时每个 IP 每小时 60 次。仅检查正式版本，草稿和预发布不计入。
+
+## 0.2.6 Windows 洛雪音源下载
+
+1. 在「音源管理」导入可信的洛雪 JS 脚本，并启用支持目标平台的音源。
+2. 在搜索、歌单、收藏、最近播放或队列里，点击在线歌曲旁的下载箭头。普通曲目与标有 VIP 的曲目使用相同入口。选择标准 128 kbps、高品质 320 kbps、无损 FLAC 或 Hi-Res 24 bit FLAC，点击「开始下载」。默认选中可用的 320 kbps。列表中的大小来自曲库，只作估算。
+3. 可以让任务在后台继续，切换页面或播放其他歌曲。在侧栏「下载管理」里查看本次运行的队列、取消、重试或改选音质。点击目录路径打开系统下载文件夹中的 `LumeMusic` 子目录。重名文件自动编号。清除记录只移除已结束的任务，本地文件保留。退出程序会停止未完成的下载，不支持跨次启动续传。
+
+沿用 [LX Music 下载任务](https://github.com/lyswhut/lx-music-desktop/blob/master/src/renderer/store/download/action.ts) 中按所选档位获取地址的做法。按[自定义音源协议](https://lxmusic.toside.cn/desktop/custom-source)读取每个平台的 `qualitys`，将原平台的歌曲信息和档位发送给 `musicUrl`。任务只尝试已启用且支持该平台和音质的洛雪脚本。解析或传输失败时可换同档脚本，短暂网络异常可有限重试。不会改用其他平台、官方播放源或较低音质。下载音质与播放设置相互独立。
+
+Rust 通过受限 HTTPS 代理串行下载，单文件上限 256 MiB。临时文件先经 Symphonia 解码，核对时长、编码、平均音频码率或位深。文件名显示实测信息。FLAC 若有校验和，需通过校验。部分文件在末帧之后附带额外标签，校验器会识别末帧 CRC 边界并核对完整采样数和 MD5，保存时保留原始字节。音源返回试听、显式禁止下载、文件损坏或档位不符时会提示原因。检测的是实际文件编码，无法鉴别源音频制作前是否经过有损转换。
+
+请只下载你有权保存的内容。VIP 是平台曲库给出的标记，能否保存取决于脚本服务提供的文件和相应授权。应用不向脚本传送平台登录凭据，不解密受保护文件。发行包不含外部脚本和测试歌曲。
+
+### Windows 下载实测
+
+在独立测试配置中只启用星澜 v4.0.2 和独家音源 V9，搜索金莎《不可思议》。下表是同一轮测试的六份文件。原生端逐帧解码后，测试程序在 WebView2 里重新打开本地文件，跳到时长的 80% 处并检测播放时间是否继续前进。另一次下载进行中点击取消，确认任务停止且临时文件已清理。测试目录和测试歌曲已清理。截图中的临时路径仅用于测试。
+
+| 平台 | 曲库标记 | 音频实测 | 时长 | 跳转后的进度 |
+| --- | --- | --- | --- | --- |
+| QQ 音乐 | VIP | FLAC 16 bit / 44.1 kHz | 264.51 秒 | 212.66 秒 |
+| 网易云音乐 | VIP | FLAC 16 bit / 44.1 kHz | 264.51 秒 | 212.66 秒 |
+| 酷狗音乐 | VIP | FLAC 24 bit / 44.1 kHz | 261.43 秒 | 210.18 秒 |
+| 酷我音乐 | VIP | FLAC 16 bit / 44.1 kHz | 261.43 秒 | 210.18 秒 |
+| QQ 音乐 | VIP | MP3 320 kbps | 264.51 秒 | 212.66 秒 |
+| 网易云音乐 | 无 VIP 标记 | MP3 128 kbps | 264.51 秒 | 212.66 秒 |
+
+[选择音质](docs/download-quality.png) · [下载管理](docs/downloads.png)
+
+## 0.2.5 Windows VIP 标记曲目播放
+
+启用支持当前平台的洛雪脚本后，点击歌名或 VIP 标签均可在应用内播放，VIP 右边的外链按钮打开官方歌曲页。没有启用支持该平台的洛雪脚本时，VIP 标签仍通往官方歌曲页。点击正在播放曲目的 VIP 标签可暂停。
+
+按 [LX Music 的曲库检索实现](https://github.com/lyswhut/lx-music-desktop/blob/master/src/renderer/utils/musicSdk/index.js) 和 [自定义源接口说明](https://lxmusic.toside.cn/desktop/custom-source)，播放器查询平台曲库，将对应平台代号、歌曲信息和音质交给脚本的 `musicUrl` 事件。网页登录信息不传入脚本，实际播放能力取决于脚本返回的媒体及相应服务的授权。脚本未提供可用地址时可通过外链使用官方网页会员权益。
+
+- [网易云](https://github.com/lyswhut/lx-music-desktop/blob/master/src/renderer/utils/musicSdk/wy/musicSearch.js)的歌曲详情用于同时补齐封面和各音质大小。[QQ 音乐](https://github.com/lyswhut/lx-music-desktop/blob/master/src/renderer/utils/musicSdk/tx/musicSearch.js)区分歌曲、专辑和媒体的 mid。
+- [酷狗](https://github.com/lyswhut/lx-music-desktop/blob/master/src/renderer/utils/musicSdk/kg/musicSearch.js)按音质传递哈希和文件大小。[酷我](https://github.com/lyswhut/lx-music-desktop/blob/master/src/renderer/utils/musicSdk/kw/musicSearch.js)的搜索支持返回带会员标记的曲目，按 `N_MINFO` 识别音质。未列出的格式放到后面尝试。
+
+### Windows 客户端实测
+
+在独立测试配置中只启用星澜 v4.0.2 和洛雪独家 V9，关闭内置播放源和跨平台换源。搜索金莎《不可思议》，逐个平台点击带 VIP 标记的首条结果的 VIP 按钮。核对脚本名称和平台，使用 Web Audio 分析器在开始播放以及跳至约 80% 后测量信号，并确认播放进度继续前进。
+
+| 平台与截图 | 解析脚本 | 媒体时长 | 跳转后读数 |
+| --- | --- | --- | --- |
+| [网易云](docs/vip-test/netease.png) | V9 | 264.51 秒 | 213.24 秒 |
+| [QQ 音乐](docs/vip-test/qq.png) | 星澜 | 264.51 秒 | 213.24 秒 |
+| [酷狗](docs/vip-test/kugou.png) | V9 | 261.43 秒 | 211.29 秒 |
+| [酷我](docs/vip-test/kuwo.png) | V9 | 261.43 秒 | 211.22 秒 |
+
+另一次启用四个内置播放源与跨平台换源，关闭「仅用 LX」后点击同样四条结果的歌名，每首先播放 12 秒，再跳到约 94% 处。四次均由所选平台的 LX 脚本提供音频，跳转后仍有非静音信号。
+
+仅测试上述样本，未逐首播放到结束。不同脚本、曲目版本或服务状态可能影响结果。发行文件不含第三方脚本。
+
+## 0.2.4 Windows 洛雪播放修复
+
+本版以 0.2.2 源码为基础，沿用原来的搜索标签、歌曲列表、播放条和搜索历史。更新后沿用原有配置及用户导入的脚本。
+
+1. 在「音源管理」导入并启用可信的洛雪脚本。关闭所有内置播放源，仍可搜索脚本支持的平台。多个脚本支持同一平台时只查一次。
+2. 平台公开曲库返回曲目信息。洛雪脚本接收对应平台和曲目 ID，负责解析播放地址。关闭的播放源不会用于播放，跨平台匹配时也遵守此限制。无需重新启用官方播放源。
+3. 只开洛雪时，高音质无响应会给较低音质预留时间。媒体地址下载超时时，后续候选仍可继续解析。脚本一次调用最多发出 8 次网络请求。并行取址超过限额时，先拒绝超额请求，保留已发出的请求，超过 32 条请求消息时终止调用。
+4. 酷狗使用独立的歌曲编号、专辑歌曲编号和各音质文件哈希。原有收藏和歌单仍使用之前的文件哈希标识。字段映射参考 [LX Music 的酷狗曲库实现](https://github.com/lyswhut/lx-music-desktop/blob/master/src/renderer/utils/musicSdk/kg/musicSearch.js)。
+
+Windows 播放测试关闭了全部内置播放源和跨平台换源。只测未标记 VIP 的搜索结果，核对播放来源、进度与 Web Audio 输出。第三方脚本和各曲目的可用性会变动，应用不附带第三方脚本。
+
+只启用星澜 v4.0.2 时，搜索「不可思议」后成功播放了[金莎《不可思议》](docs/lx-test/jinsha.png)（第六届全球华语歌曲排行榜颁奖典礼）。另一次[仅启用 V9 和星澜](docs/lx-test/sources.png)，搜索 [piano](docs/lx-test/search.png)，四个平台各返回 20 条。下表记录每个平台选测一首的结果。进度为试播结束时的时间，峰值取自播放器的 AnalyserNode。
+
+| 平台与截图 | 曲目 | LX 脚本 | 进度 | 信号峰值 |
+| --- | --- | --- | --- | --- |
+| [网易云音乐](docs/lx-test/1.png) | betcover!!《piano》 | V9 | 3.25 秒 | 0.665 |
+| [QQ 音乐](docs/lx-test/2.png) | Luna Luma《Piano》 | 星澜 | 3.31 秒 | 0.466 |
+| [酷狗音乐](docs/lx-test/3.png) | Top Barry、小宇-宋念宇《过渡期》 | V9 | 3.27 秒 | 0.414 |
+| [酷我音乐](docs/lx-test/4.png) | 范逸臣《Piano》 | 星澜 | 3.27 秒 | 0.135 |
+
+## 0.2.2 Windows 搜索和播放
+
+- 搜索结果默认按网易云音乐、QQ 音乐、酷狗音乐、酷我音乐分组。「全部」每组展示最多三首，页内优先展示完整歌名匹配。点击平台标签或「查看更多」单独翻页。「我的曲库」会搜索歌单、本地音乐、喜欢、最近播放和内置演示曲。
+- 点击搜索框或按 Ctrl+K 查看最近 20 个搜索词。支持点击重搜、键盘上下选择和回车确认、删除单条、确认清空。大小写和全半角不同的同一关键词只保留最近一次。搜索历史存放在本机，停用「设置 → 记录搜索历史」会停止新增记录。可在搜索框内清空已有历史。
+- 结果页的分组名称表示歌曲所属曲库。右上角的「LX 优先」表示解析策略。只有实际解析并加载成功后，歌曲行和播放条才显示 LX 或具体平台标识。鼠标悬停可查看完整来源和音质。
+- 「音源管理 → 仅用 LX 播放在线歌曲」默认为关闭。原平台的 LX 播放失败后，如果开启了跨平台换源，会在限时内匹配其他平台的同一版本并优先交给 LX，之后再尝试内置播放地址。切换到内置音源时会提示原因。开启「仅用 LX」后不请求官方播放地址，LX 不可用时会显示原因。曲目检索、封面、歌词及主动打开的官方网页仍由平台提供。
+- 已用独立 Windows 测试配置核对「不可思议」四个平台的分组、翻页、历史读写、LX 成功、解析失败回退与仅用 LX 模式。实测的非会员曲目为金莎《不可思议》（第六届全球华语歌曲排行榜颁奖典礼）。其他版本与脚本服务状态可能不同。
+
+![分平台搜索](docs/search.png)
+
+## 0.2.1 Windows 更新
+
+- 主窗口在创建时读取当前显示器的工作区，宽、高各取 86%，避开任务栏并居中。小屏幕按实际可用尺寸降低最小窗口限制。关闭无边框窗口的系统阴影预留区，保留 20 px 圆角。最大化时内容铺满工作区。
+- 「音源管理 → 本地脚本」导入可信的洛雪 JS 脚本。已启用的洛雪音源在列表顶部显示「LX · 优先」。应用不会扫描硬盘或默认安装外部脚本。
+- 播放在线歌曲时先用支持该平台的 LX 脚本。在设定音质及以下优先尝试曲库已列出的格式，同音质按 LX 列表顺序尝试。无法解析、地址失效、解码失败或曲目仅供试听时，播放器会尝试下一候选。没有可用的 LX 完整音频时，使用曲目原来源和平台内置适配器。跨平台搜索开关控制同曲匹配。底栏显示播放来源和请求的音质，悬停可查看完整来源。脚本自行降级时，实际音质以返回的媒体为准。
+- 单次 LX 解析最多等待 7 秒，各个 LX 脚本和音质共享 12 秒的解析时间。0.2.4 最多额外补偿 16 秒媒体加载耗时。LX 媒体下载单独限时 16 秒。切歌会停止当前解析脚本。已经进入 Rust 代理的网络请求可能持续到返回或超时。
+- 修复包含零字节的 Base64 结果在 QuickJS 和宿主之间被截断的问题。仅使用 HTTPS，请求或流地址如果是 HTTP 会先尝试将协议升级为 HTTPS。对不支持的请求回传错误，脚本可继续选择其他接口。
+- 本版仅发布 Windows x64。Android 真机适配留到后续版本。
+
+## 0.2 版使用指南
+
+- 首次启动采用浅色外观。为了沿用旧版 GlassMusic 的歌单、历史和偏好，应用标识、数据库名及本地键保持不变。旧版保存的深色外观可从「设置」切换。桌面主窗口、侧栏、播放条和大卡片使用 20 px 圆角，专辑封面使用 16 px。最大化时取消外窗裁切。
+- 侧栏底部「设置」提供外观、背景动效、关闭到托盘、音质、音量、交叉淡化、自动换源、历史记录和网页同步开关。已保存的偏好在下次启动时生效，关闭历史记录不会删除此前的记录。
+- 在「我的歌单」旁按加号创建本地歌单。点击任一歌曲旁的文件夹加号，或在列表顶部选择「全部加入歌单」。同一歌单可以保存四个平台、脚本曲目、本地音乐和演示曲。混合歌单支持改名和移除曲目。同步和导入的列表可复制进混合歌单再编辑。
+- 在列表顶部「导出歌单」选择目标平台，按「导出 TXT」或「复制文本」。Windows 版写入下载目录并显示路径，同名文件自动编号。每行一条「歌名 - 歌手」。只保留目标平台的歌曲并按 ID 去重。不同平台、本地曲目、重复项和资料不全的条目都列在跳过清单中。关闭对话框前可以核对明细。导出不会修改云端歌单，仍需在目标平台提供的导入界面完成操作，具体格式和匹配结果取决于平台。
+- 点击标题栏头像或「设置 → 管理平台账号」。登录和退出均通过平台官方网页进行。每个平台有独立的网页数据目录，主窗口及脚本没有登录凭证读取接口。只有主窗口可调用本地代理、歌单读取和文件导出命令。
+- 登录后在官网进入自己的音乐或歌单页并保持打开。自动同步开启时，程序每隔约 4 秒检查一次已加载的个人页歌单链接，每次最多识别 500 个 ID。用公开接口获取详情，成功后单独保存为本地快照。页面滚动加载后可继续发现新列表。再次读取已有歌单请点账号行的刷新按钮。关闭自动同步可改为手动读取。云端删除、退出登录或切换账号不会清除本地快照。页面改版、第三方授权弹窗、私密歌单或官网要求使用原生 App 时可能无法读取。
+- VIP 标签根据网易云的 fee、QQ 的 payplay、酷狗的 Privilege 和酷我的 payInfo 等播放字段判定。字段不足时保留未标注状态，不能据此判断歌曲一定免费。0.2.5 的 VIP 按钮行为见上方更新说明。软件不会读取会员令牌或向自定义脚本提供登录状态。站内音频内核没有接入平台会员 SDK。
+
+![混合歌单按平台导出预览](docs/export.png)
+
+## 1. 工程目录
+
+单一应用仓库采用 Tauri 标准布局。下列目录覆盖工程源文件，省略编译缓存、机器专属工具和生成的图标变体。
+
+```text
+LumeMusic/
+├─ package.json · package-lock.json · .npmrc    Node 依赖、锁文件与构建入口
+├─ tsconfig.json · vite.config.ts · index.html  类型约束、开发服务和入口
+├─ .gitignore · .prettierrc.json
+├─ README.md · docs/windows.png · docs/export.png · docs/search.png
+├─ scripts/tauri.mjs                            选择本机或项目内 Rust 工具链
+├─ public/mark.svg · moon.jpg · 0.jpg…8.jpg     图标、横幅和封面
+├─ examples/diagnostic.js · lx-diagnostic.js    两种脚本协议的离线自检
+├─ src-tauri/
+│  ├─ Cargo.toml · Cargo.lock · build.rs        Rust 依赖与编译
+│  ├─ tauri.conf.json · tauri.android.conf.json 窗口、CSP 和 Android 覆盖
+│  ├─ capabilities/main.json · desktop.json    IPC 权限
+│  ├─ icons/                                    Windows 和移动端图标
+│  └─ src/
+│     ├─ main.rs                                Windows 入口
+│     ├─ lib.rs                                 桌面托盘、特效、插件和移动入口
+│     ├─ desktop.rs · library.js                官网窗口、可见歌单识别和 TXT 导出
+│     ├─ downloads.rs                           分块接收、文件校验、取消与保存
+│     ├─ frame.rs                               Windows DPI 感知的圆角裁切
+│     └─ http_proxy.rs                          HTTPS 代理与媒体字节传输
+├─ src/
+│  ├─ core/
+│  │  ├─ source-engine/
+│  │  │  ├─ types.ts                            领域类型、运行时契约、超时与重试
+│  │  │  ├─ sandbox.ts                          脚本导入、校验及消息分发
+│  │  │  ├─ sandbox.worker.ts · vm.ts           QuickJS WASM 运行时和桥接
+│  │  │  ├─ lx.ts · lx-runtime.ts               洛雪曲目适配、事件和工具桥接
+│  │  │  └─ fallback-resolver.ts                评分、候选流和试听降级
+│  │  ├─ playlist/importer.ts · mixed.ts        分享解析、并发分页、合并和按平台筛选
+│  │  ├─ downloads.ts                           洛雪下载档位、重试和同平台换源
+│  │  ├─ search.ts                              关键词、分平台检索、匹配和历史去重
+│  │  ├─ lyrics.ts                              LRC、逐字与翻译时间轴
+│  │  └─ studio.ts · studio.worker.ts           离线器乐编排与 WAV 合成
+│  ├─ adapters/
+│  │  ├─ official.ts                            四个平台的网页数据映射
+│  │  ├─ downloads.ts                           原生任务与进度通道
+│  │  ├─ platform.ts                            IPC、存储、窗口与媒体键
+│  │  ├─ sites.ts                               平台网页、同步和导出适配器
+│  │  └─ audio.ts                               双播放器、音量、频谱和淡化
+│  ├─ main.tsx · App.tsx · store.ts             页面、查询缓存、队列与播放协调
+│  ├─ downloads.ts · downloads.css              下载队列与界面样式
+│  ├─ accounts.ts                               个人页观察、同步和失败重试
+│  ├─ styles.css · layers.css · library.css · search.css     玻璃色板、布局、动效和窄屏规则
+│  └─ components/
+│     ├─ AmbientFluidBackground.tsx             专辑色彩提取与动效
+│     ├─ Sidebar.tsx · TitleBar.tsx             导航、搜索和窗口操作
+│     ├─ SearchBar.tsx · SearchResults.tsx      搜索历史下拉框、平台标签和分组分页
+│     ├─ Downloads.tsx                          下载音质面板与任务列表
+│     ├─ SourceManagerModal.tsx                 导入、更新、启用与检测
+│     ├─ Preferences.tsx · CollectionDialogs.tsx 设置、平台账号、歌单编辑和导出
+│     ├─ PlaylistImportModal.tsx                导入进度、取消和错误提示
+│     ├─ FloatingPlayerDock.tsx · Immersive.tsx 播放控制、歌词与频谱
+│     └─ common.tsx                             歌曲列表、封面、对话框和控件
+└─ tests/engine.test.ts · lume.test.ts · lx-playback.test.ts · search.test.ts · downloads.test.ts · browser_smoke.py  单元测试与浏览器回归
+```
+
+## 2. 原生代理和权限
+
+平台搜索、榜单、歌单、歌词、封面、在线音频和订阅请求都通过 Rust 代理。浏览器预览不会从页面发起外部平台请求。Rust 使用 tauri-plugin-http 导出的 reqwest，前端没有直通 HTTP 插件的权限。
+
+- `http_proxy` 支持 HTTPS GET / HEAD / POST。超时限制为 0.5 至 30 秒。默认最大响应 4 MiB，上限 8 MiB。文本按响应字符集解码，二进制用 Base64 返回。
+- 代理按平台域名设置来源头和标识客户端的 User-Agent。每次重定向重新校验主机，固定已解析的公网 IP，拒绝 URL 凭据、IP 字面量、非 443 端口和明文降级。最多五次跳转。支持 Accept、Accept-Language、Content-Type、Range、If-None-Match、Cache-Control 与 X- 开头的自定义头。
+- `media_bytes` 通过二进制 IPC 返回封面或音频。封面上限 5 MiB，音频上限 96 MiB。当前完整缓冲后播放，大文件首播速度受网络影响。未实现分段播放、离线媒体缓存或 DRM。
+- Windows 尝试 Mica 和 Acrylic，系统不支持时保留 CSS 玻璃层。「隐藏到托盘」可通过托盘左键恢复，右上角关闭按钮默认退出程序，在设置中可改为隐藏到托盘。全局媒体键可能已被其他应用占用。
+
+## 3. 音源和沙盒
+
+内置适配器对接网易云音乐、QQ 音乐、酷狗和酷我的公开网页接口，未获平台官方认证。实际曲库、地域、可播时长及音质取决于平台响应。网页账号与内置音频请求隔离。平台变更可能影响某个接口。内置源和常规脚本的检测按钮只验证搜索。
+
+在「音源管理」选择本地 UTF-8 JS，或填写指向原始脚本的 HTTPS 地址。确认元数据与 SHA-256 后保存。订阅更新手动触发，ID 必须一致，内容变化需要重新确认。摘要用于检查内容变化，无法证明作者身份。启用的脚本可收到搜索词、曲目信息并请求公网地址，请只使用可信脚本。
+
+### 洛雪音乐助手的 JS 音源
+
+「音源管理 → 本地脚本」选择洛雪的 `.js` 文件，或直接填写 HTTPS 订阅链接。核对名称、作者、版本、平台、音质和摘要后确认导入。已导入的脚本会显示 LX 徽标。状态检测只验证沙盒初始化和协议注册，不会试播歌曲。离线自检可用 `examples/lx-diagnostic.js`，它没有在线播放能力。未捆绑第三方音源。
+
+按[洛雪音乐助手自定义源说明](https://lxmusic.toside.cn/desktop/custom-source)适配了 `globalThis.lx` 和旧写法 `window.lx`。脚本用 `send(EVENT_NAMES.inited, …)` 声明平台和音质，用 `on(EVENT_NAMES.request, …)` 接收 `musicUrl`。LumeMusic 从内置或常规源获取歌曲，由已启用的 LX 脚本优先解析。搜索、歌词和图片由常规源负责。支持 wy、tx、kg、kw 四个平台，128k、320k、flac 和 flac24bit 分别映射到程序内对应音质，flac24bit 对应 Hi-Res。
+
+提供受限的 HTTPS 请求回调、字符串表单、缓冲区、摘要、AES/RSA、zlib 和定时器。导入校验阶段不向脚本开放联网。仅提供咪咕或本地源、依赖 DOM 或 Node 模块、需要联网才能完成注册、要求明文 HTTP、依赖跨调用状态或特殊权限的脚本可能不兼容。本次实际检查的 9 个外部样本均能在 Windows 客户端进入导入预览。在线测试验证了星澜在一首网易云公开曲目上的播放，自检脚本报错后也能切换到网易云播放同一首歌。脚本能注册并不保证其所有平台和曲目都可用。更新提醒不会自动安装脚本。请使用自己有权访问的内容。
+
+### LumeMusic 原生脚本协议
+
+先导入 `examples/diagnostic.js`，按「状态检测」可以验证隔离和加密结果。该脚本只做自检。自定义脚本使用 CommonJS 的 `module.exports` 导出对象。协议在 `src/core/source-engine/types.ts` 中定义。
+
+| 字段或方法 | 契约 |
+| --- | --- |
+| meta | id、name、author、version、homepage、supportedPlatforms、qualities。版本形如 1.0.0，主页使用 HTTPS |
+| search(keyword, platform, page, limit) | 返回歌曲数组。platform 为 netease、qq、kugou 或 kuwo。页码从 1 开始，歌曲 duration 以秒为单位 |
+| getMusicUrl(song, quality) | 返回 HTTPS 字符串或带 url、quality、可选 preview、duration 的对象。音质按 hires、flac、320k、128k 排序 |
+| getLyric(song) | 返回原始歌词文本或带 original、可选 translation 与 format 的对象。格式可用 lrc、krc、yrc |
+| getPic(song) | 返回 HTTPS 封面地址 |
+
+每次调用创建独立 Worker 和 QuickJS 上下文。脚本上限 512 KiB，虚拟机堆限 16 MiB，栈限 512 KiB。单轮计算约 1.2 秒中断，外部总时限为初始化 5 秒或方法调用 15 秒。初始化禁止请求，每次方法调用最多 8 次、单次响应 1 MiB。脚本不能依赖跨调用全局变量。此隔离设计尚未经过独立安全审计。
+
+- `globalThis.$glassApi.request(url, options)` 返回含 status、url、headers、body、binary 的对象。
+- `crypto.md5(text)`、`sha256(text)` 返回十六进制摘要。MD5 仅为兼容协议提供。AES 使用 `aesEncrypt(text,key,iv,mode)` 和 `aesDecrypt(base64,key,iv,mode)`，字符串密钥按 UTF-8 取 16、24 或 32 字节。CBC 使用 16 字节 IV，ECB 传空字符串。RSA 为 `rsaEncrypt(text,pem)`，采用 OAEP 和 SHA-256，返回 Base64。
+- `utils.base64Encode(text)`、`base64Decode(value)`、`buffer(text)`、`text(bytes)` 提供 UTF-8 编解码。
+
+原音源不可播、只有试听或解码失败时，播放器在其他已启用来源搜索。时长偏差大于 3 秒、缺少时长、歌手未知或版本标签冲突会被排除。其余候选按标题 52%、歌手 33%、时长 15% 计分，最低总分 0.82。优先请求目标音质及以下的可用完整音频，最后保留标注过的试听片段。音质切换成功后沿用当前时间。
+
+## 4. 歌单导入
+
+支持分享文本、平台链接、HTTP 重定向短链和数字 ID。纯数字 ID 需选择平台。示例为 `https://music.163.com/#/playlist?id=3778678`。本地按平台与歌单 ID 更新同一条记录，原曲目顺序保留，重复曲目按平台、来源、ID 合并。
+
+每页 50 首，首批读取总数，之后最多四页同时请求。单页失败重试两次，检查总数和每页长度，成功后一次写入 SQLite。上限 50,000 条。取消阻止写入，已发出的网络请求可能继续到超时。QQ 和酷狗会在公开数据返回后再本地切页，网易云按 ID 批次请求详情，酷我按页请求。酷狗公开网页可能只展示部分歌曲，会标记「公开曲目」。仅有酷狗码或需要应用内动态跳转的分享须先在原平台转换成公开网址。
+
+## 5. 构建和验证
+
+安装 Node.js 22.12+、Rust stable MSVC、Visual Studio C++ 工具、Windows SDK 和 WebView2。构建脚本优先使用项目内已配置的 Rust 工具链，源码包使用系统 Rust。首次构建需访问 npm、crates.io 和打包工具下载站。
+
+```powershell
+npm ci
+npm run check
+npm test
+npm run build
+npm run desktop
+```
+
+| 命令 | 用途 |
+| --- | --- |
+| npm run dev | 浏览器预览，桌面联网功能不可用 |
+| npm run bundle | 生成内嵌前端资源的 Windows EXE |
+| npm run installer | 生成 NSIS 安装程序 |
+| cargo test --manifest-path src-tauri/Cargo.toml | 运行下载校验、代理、平台隔离和窗口尺寸测试 |
+| python tests/browser_smoke.py | 使用已安装 Chromium 的 Python Playwright 检查 dist 构建 |
+
+Android 预留移动入口、窗口配置、平台图标和触屏布局。配置 JDK、Android SDK、NDK_HOME 和 Rust Android 目标后，在项目根目录执行 `npm run tauri -- android init` 和 `npm run tauri -- android build --apk`。本机缺少 NDK，未验证 APK、Android 后台音频和真机媒体键。
+
+发布由 `.github/workflows/release.yml` 完成：推送 `v*` 标签（或在 Actions 页面手动填写标签）后，校验标签与 `package.json` 版本一致，在 windows-latest 上构建 NSIS 安装包并创建 Release。自动更新只读取最新 Release 中名为 `LumeMusic_<版本>_x64-setup.exe` 的安装包，请保持该命名。
+
+0.2 版还增加了混合歌单、跳过明细、VIP 字段、LX 事件与个人页识别测试。未使用真实账号验证登录后的会员权益或完整个人歌单同步。浏览器回归会校验下载内容、脚本导入及外观持久化。
+
+第一阶段验证覆盖 Windows 测试标识下的 WebView2 窗口、80 条跨源搜索结果、网易云 200 首歌单导入、免费曲目播放和本地历史。大歌单采用 1,035 条模拟记录测试并发和重试。各平台授权、全部在线音质、全局媒体键争用、安装升级和跨机兼容性尚未逐项验证。

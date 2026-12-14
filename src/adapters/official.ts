@@ -1,0 +1,543 @@
+import {
+  names,
+  platforms,
+  retry,
+  songSchema,
+  https,
+  type Http,
+  type Platform,
+  type ISourcePlugin,
+  type SongMeta,
+  type Stream,
+  type Quality,
+  type Lyrics,
+} from '../core/source-engine/types'
+import type { PlaylistReader, Target, Page } from '../core/playlist/importer'
+type Obj = Record<string, unknown>
+function obj(x: unknown): Obj {
+  return x !== null && typeof x === 'object' && !Array.isArray(x) ? (x as Obj) : {}
+}
+function arr(x: unknown): Obj[] {
+  return Array.isArray(x) ? x.map(obj) : []
+}
+function str(x: unknown) {
+  return typeof x === 'string' || typeof x === 'number'
+    ? String(x)
+        .replace(/<[^>]*>/g, '')
+        .replace(/&nbsp;/g, ' ')
+        .replace(/&amp;/g, '&')
+        .trim()
+    : ''
+}
+function secure(x: unknown) {
+  const r = https.safeParse(
+    str(x)
+      .replace(/^http:/, 'https:')
+      .replace('{size}', '400'),
+  )
+  return r.success ? r.data : undefined
+}
+const enc = encodeURIComponent
+const base = 'https://music.163.com/api/'
+const qq = 'https://c.y.qq.com/'
+const kg = 'https://www.kugou.com/'
+// Use the formats actually reported for this track. Unknown size and zero
+// are not evidence that a particular version exists.
+function fileSizes(p: Platform, s: Obj) {
+  const result: Partial<Record<Quality, string>> = {}
+  function bytes(quality: Quality, input: unknown) {
+    const n = Number(str(input))
+    if (!Number.isSafeInteger(n) || n <= 0) return
+    result[quality] = n < 1048576 ? (n / 1024).toFixed(2) + 'KB' : (n / 1048576).toFixed(2) + 'MB'
+  }
+  switch (p) {
+    case 'netease':
+      bytes('128k', obj(s.l ?? s.lMusic ?? s.bMusic).size)
+      bytes('320k', obj(s.h ?? s.hMusic).size)
+      bytes('flac', obj(s.sq ?? s.sqMusic).size)
+      bytes('hires', obj(s.hr ?? s.hrMusic).size)
+      break
+    case 'qq': {
+      const file = obj(s.file)
+      bytes('128k', file.size_128mp3 ?? s.size128)
+      bytes('320k', file.size_320mp3 ?? s.size320)
+      bytes('flac', file.size_flac ?? s.sizeflac)
+      bytes('hires', file.size_hires ?? s.sizehires)
+      break
+    }
+    case 'kugou':
+      bytes('128k', s.FileSize ?? s.filesize)
+      bytes('320k', s.HQFileSize ?? s.filesize_320)
+      bytes('flac', s.SQFileSize ?? s.filesize_flac)
+      bytes('hires', s.ResFileSize ?? s.filesize_hires)
+      break
+    case 'kuwo': {
+      const rates = new Map<string, Quality>([
+        ['128', '128k'],
+        ['320', '320k'],
+        ['2000', 'flac'],
+        ['4000', 'hires'],
+      ])
+      for (const entry of str(s.N_MINFO).split(';')) {
+        const rate = entry.match(/(?:^|,)bitrate:(\d+)(?:,|$)/i)?.[1]
+        const size = entry.match(/(?:^|,)size:(\d{1,8}(?:\.\d{1,6})?[kmg]?b)(?:,|$)/i)?.[1]
+        const quality = rate && rates.get(rate)
+        if (quality && size && parseFloat(size) > 0) result[quality] = size.toUpperCase()
+      }
+      break
+    }
+  }
+  return Object.keys(result).length ? result : undefined
+}
+export function vipOf(platform: Platform, s: Obj): boolean | undefined {
+  const pay = obj(s.payInfo)
+  switch (platform) {
+    case 'netease': {
+      const fee = s.fee ?? obj(s.privilege).fee
+      return fee == null ? undefined : Number(fee) === 1
+    }
+    case 'qq': {
+      const flag = obj(s.pay).payplay ?? s.payplay
+      return flag == null ? undefined : Number(flag) === 1
+    }
+    case 'kugou': {
+      const flag = s.Privilege ?? s.privilege ?? s.privilege_128
+      return flag == null ? undefined : Number(flag) === 10
+    }
+    case 'kuwo': {
+      if (Number(pay.limitfree) === 1) return false
+      const vip = obj(pay.feeType).vip
+      if (vip == null) return undefined
+      return (
+        Number(vip) === 1 && (Number(pay.listen_fragment ?? s.tpay) === 1 || /^1+$/.test(str(pay.play)))
+      )
+    }
+  }
+}
+export function mapTrack(platform: Platform, item: Obj): SongMeta {
+  const s = platform === 'qq' && item.data ? obj(item.data) : item
+  const album = obj(s.album ?? s.al)
+  const mid = str(s.albummid ?? s.albumMid ?? album.mid)
+  const file = str(s.filename ?? s.FileName ?? s.audio_name).split(' - ')
+  const artists = arr(s.artists ?? s.ar ?? s.singer ?? s.authors)
+    .map((a) => str(a.name ?? a.author_name))
+    .join(' / ')
+  const id = str(
+    platform === 'qq'
+      ? (s.songmid ?? s.mid)
+      : platform === 'kugou'
+        ? (s.FileHash ?? s.hash ?? s.Hash ?? s.hash_128)
+        : platform === 'kuwo'
+          ? (s.MUSICRID ?? s.musicrid ?? s.id ?? s.rid)
+          : s.id,
+  ).replace(/^MUSIC_/, '')
+  const d = Number(
+    s.duration ??
+      s.dt ??
+      s.interval ??
+      s.Duration ??
+      s.DURATION ??
+      s.timelen ??
+      s.timeLen ??
+      s.timelength ??
+      0,
+  )
+  const duration = platform === 'netease' || d > 20000 ? d / 1000 : d
+  const title = str(
+    s.songname ?? s.SongName ?? s.song_name ?? s.title ?? s.name ?? s.SONGNAME ?? s.NAME ?? file.at(-1),
+  )
+  const artist =
+    artists ||
+    str(
+      s.artist ??
+        s.ARTIST ??
+        s.author_name ??
+        s.singername ??
+        s.SingerName ??
+        (file.length > 1 ? file[0] : ''),
+    ) ||
+    '未知歌手'
+  return songSchema.parse({
+    platform,
+    id,
+    title,
+    artist,
+    album: str(album.name ?? s.albumname ?? s.AlbumName ?? s.album_name ?? s.ALBUM ?? s.album),
+    duration,
+    vip: vipOf(platform, s),
+    details: {
+      songId: str(s.Audioid ?? s.AudioID ?? s.audio_id ?? s.songid ?? s.SongID ?? s.id) || undefined,
+      albumAudioId: str(s.MixSongID ?? s.AlbumAudioID ?? s.album_audio_id) || undefined,
+      albumId: str(s.albumid ?? s.AlbumID ?? album.id ?? s.album_id ?? s.ALBUMID) || undefined,
+      albumMid: mid || undefined,
+      mediaMid: str(s.strMediaMid) || str(s.media_mid ?? obj(s.file).media_mid) || undefined,
+      sizes: fileSizes(platform, s),
+      hashes:
+        platform === 'kugou'
+          ? Object.fromEntries(
+              Object.entries({
+                '128k': id,
+                '320k': str(s.HQFileHash ?? s.hash_320),
+                flac: str(s.SQFileHash ?? s.hash_flac),
+                flac24bit: str(s.ResFileHash ?? s.hash_hires),
+              }).filter(([, v]) => !!v),
+            )
+          : undefined,
+    },
+    cover: secure(
+      mid
+        ? 'https://y.gtimg.cn/music/photo_new/T002R300x300M000' + mid + '.jpg'
+        : (album.picUrl ?? album.blurPicUrl ?? s.img ?? s.pic ?? s.imgurl ?? s.Image),
+    ),
+  })
+}
+export function createOfficial(http: Http) {
+  const text = async (url: string) => {
+    const res = await retry(async () => {
+      const data = await http({ url, maxBytes: 8388608, timeoutMs: 7500 })
+      if (data.status >= 500) throw new Error('平台服务不可用')
+      return data
+    }, 2)
+    if (res.status !== 200) throw new Error('平台返回 HTTP ' + res.status)
+    return res.body.trim()
+  }
+  const get = async (url: string) => {
+    const body = await text(url)
+    try {
+      return obj(JSON.parse(body.replace(/^[\w.]+\s*\(([^]*)\);?$/, '$1')))
+    } catch {
+      throw new Error('平台响应无法解析')
+    }
+  }
+  async function search(p: Platform, keyword: string, page: number, limit: number) {
+    const q = enc(keyword)
+    const urls = {
+      netease:
+        base + 'search/get/web?s=' + q + '&type=1&limit=' + limit + '&offset=' + (page - 1) * limit,
+      qq: qq + 'soso/fcgi-bin/client_search_cp?format=json&w=' + q + '&p=' + page + '&n=' + limit,
+      kugou:
+        'https://songsearch.kugou.com/song_search_v2?platform=WebFilter&format=json&keyword=' +
+        q +
+        '&page=' +
+        page +
+        '&pagesize=' +
+        limit,
+      kuwo:
+        'https://search.kuwo.cn/r.s?ft=music&rformat=json&encoding=utf8&mobi=1&client=kt&vipver=1&newver=1&all=' +
+        q +
+        '&pn=' +
+        (page - 1) +
+        '&rn=' +
+        limit,
+    }
+    const r = await get(urls[p])
+    const rows = {
+      netease: obj(r.result).songs,
+      qq: obj(obj(r.data).song).list,
+      kugou: obj(r.data).lists,
+      kuwo: r.abslist,
+    }[p]
+    if (!Array.isArray(rows)) throw new Error(names[p] + ' 搜索暂不可用')
+    const items = arr(rows).flatMap((item) => {
+      try {
+        return [mapTrack(p, item)]
+      } catch {
+        return []
+      }
+    })
+    if (rows.length && !items.length) throw new Error(names[p] + ' 返回了无法识别的曲目')
+    return items
+  }
+  async function kgDetail(id: string) {
+    return obj((await get(kg + 'yy/index.php?r=play/getdata&hash=' + enc(id))).data)
+  }
+  async function music(t: SongMeta, quality: Quality): Promise<Stream> {
+    const id = enc(t.id)
+    let url: unknown,
+      preview = false,
+      duration: number | undefined
+    switch (t.platform) {
+      case 'netease': {
+        const s = arr(
+          (
+            await get(
+              base +
+                'song/enhance/player/url?ids=%5B' +
+                id +
+                '%5D&br=' +
+                (quality === '320k' ? 320000 : 128000),
+            )
+          ).data,
+        )[0]
+        url = s?.url
+        preview = !!s?.freeTrialInfo
+        duration = Number(s?.time) / 1000 || undefined
+        if (Number(s?.br) < 256000) quality = '128k'
+        break
+      }
+      case 'qq': {
+        const data = {
+          comm: { format: 'json', ct: 24, cv: 0 },
+          req: {
+            module: 'vkey.GetVkeyServer',
+            method: 'CgiGetVkey',
+            param: {
+              guid: '1000000000',
+              songmid: [t.id],
+              songtype: [0],
+              uin: '0',
+              loginflag: 0,
+              platform: '20',
+            },
+          },
+        }
+        const payload = obj(
+          obj(
+            (
+              await get(
+                'https://u.y.qq.com/cgi-bin/musicu.fcg?format=json&data=' + enc(JSON.stringify(data)),
+              )
+            ).req,
+          ).data,
+        )
+        const file = str(arr(payload.midurlinfo)[0]?.purl)
+        if (file) {
+          url = 'https://isure.stream.qqmusic.qq.com/' + file
+          preview = file.startsWith('RS')
+        }
+        break
+      }
+      case 'kugou': {
+        const data = await kgDetail(t.id)
+        url = data.play_url || data.play_backup_url
+        duration = Number(data.timelength) / 1000 || undefined
+        preview = Number(data.is_free_part) === 1
+        break
+      }
+      case 'kuwo': {
+        const data = await get(
+          'https://www.kuwo.cn/api/v1/www/music/playUrl?mid=' + id + '&type=music&httpsStatus=1',
+        )
+        url = obj(data.data).url
+        break
+      }
+    }
+    const valid = secure(url)
+    if (!valid) throw new Error('平台未提供可用的公开播放地址')
+    return { url: valid, preview, quality, duration }
+  }
+  async function lyric(t: SongMeta): Promise<Lyrics> {
+    const id = enc(t.id)
+    switch (t.platform) {
+      case 'netease': {
+        const r = await get(base + 'song/lyric?id=' + id + '&lv=-1&tv=-1&yv=-1')
+        const y = str(obj(r.yrc).lyric)
+        return {
+          original: y || str(obj(r.lrc).lyric),
+          translation: str(obj(r.tlyric).lyric),
+          format: y ? 'yrc' : 'lrc',
+        }
+      }
+      case 'qq': {
+        const r = await get(
+          qq + 'lyric/fcgi-bin/fcg_query_lyric_new.fcg?format=json&nobase64=1&songmid=' + id,
+        )
+        return { original: str(r.lyric), translation: str(r.trans), format: 'lrc' }
+      }
+      case 'kugou':
+        return { original: str((await kgDetail(t.id)).lyrics), format: 'lrc' }
+      case 'kuwo': {
+        const r = await get('https://m.kuwo.cn/newh5/singles/songinfoandlrc?musicId=' + id)
+        const original = arr(obj(r.data).lrclist)
+          .map((l) => {
+            const seconds = Number(l.time)
+            return (
+              '[' + Math.floor(seconds / 60) + ':' + (seconds % 60).toFixed(3) + ']' + str(l.lineLyric)
+            )
+          })
+          .join('\n')
+        return { original, format: 'lrc' }
+      }
+    }
+  }
+  const plugins: ISourcePlugin[] = platforms.map((p) => ({
+    meta: {
+      id: p,
+      name: names[p],
+      version: '1.0.0',
+      author: 'LumeMusic',
+      homepage: {
+        netease: 'https://music.163.com/',
+        qq: 'https://y.qq.com/',
+        kugou: kg,
+        kuwo: 'https://www.kuwo.cn/',
+      }[p],
+      supportedPlatforms: [p],
+      qualities: p === 'netease' ? ['320k', '128k'] : ['128k'],
+    },
+    search: (keyword, platform, page, limit) =>
+      platform === p ? search(p, keyword, page, limit) : Promise.resolve([]),
+    getMusicUrl: music,
+    getLyric: lyric,
+    async getPic(t) {
+      if (t.cover) return t.cover
+      if (p === 'netease')
+        return (
+          mapTrack(p, arr((await get(base + 'song/detail?ids=%5B' + enc(t.id) + '%5D')).songs)[0])
+            .cover ?? ''
+        )
+      if (p === 'kugou') return secure((await kgDetail(t.id)).img) ?? ''
+      if (p === 'kuwo')
+        return (
+          secure(
+            await text(
+              'https://artistpicserver.kuwo.cn/pic.web?corp=kuwo&type=rid_pic&pictype=album&size=500&rid=' +
+                enc(t.id),
+            ),
+          ) ?? ''
+        )
+      return ''
+    },
+  }))
+  async function kgList(path: string) {
+    const html = await text(kg + path)
+    const match = html.match(/(?:\bvar\s+data|global\.features)\s*=\s*(?=\[)/)
+    if (!match || match.index === undefined) throw new Error('酷狗未返回公开曲目')
+    const start = match.index + match[0].length
+    let depth = 0,
+      quoted = false
+    for (let i = start; i < html.length; i++) {
+      const char = html[i]
+      if (quoted && char === '\\') {
+        i++
+        continue
+      }
+      if (char === '"') quoted = !quoted
+      if (quoted) continue
+      if (char === '[') depth++
+      if (char === ']' && --depth === 0) {
+        const rows = arr(JSON.parse(html.slice(start, i + 1)))
+        return { title: html.match(/<title>([^_<]+)/)?.[1] ?? '酷狗音乐', rows }
+      }
+    }
+    throw new Error('酷狗列表不完整')
+  }
+  async function charts(p: Platform) {
+    switch (p) {
+      case 'netease':
+        return (await reader({ platform: p, playlistId: '3778678' }, 1, 30)).songs
+      case 'qq':
+        return arr(
+          (
+            await get(
+              qq + 'v8/fcg-bin/fcg_v8_toplist_cp.fcg?topid=26&format=json&song_begin=0&song_num=30',
+            )
+          ).songlist,
+        ).map((r) => mapTrack(p, r))
+      case 'kugou':
+        return (await kgList('yy/rank/home/1-8888.html')).rows.map((r) => mapTrack(p, r))
+      case 'kuwo':
+        return arr(
+          (
+            await get(
+              'https://kbangserver.kuwo.cn/ksong.s?from=pc&fmt=json&type=bang&data=content&id=16&pn=0&rn=30',
+            )
+          ).musiclist,
+        ).map((r) => mapTrack(p, r))
+    }
+  }
+  const cache = new Map<
+    string,
+    { time: number; promise: Promise<{ title: string; rows: Obj[]; total: number }> }
+  >()
+  async function listing({ platform: p, playlistId, code }: Target) {
+    const id = enc(playlistId)
+    if (p === 'netease') {
+      const r = obj((await get(base + 'v6/playlist/detail?id=' + id + '&n=1&s=0')).playlist)
+      return { title: str(r.name), rows: arr(r.trackIds), total: Number(r.trackCount) }
+    }
+    if (p === 'qq') {
+      const r = arr(
+        (
+          await get(
+            qq +
+              'qzone/fcg-bin/fcg_ucc_getcdinfo_byids_cp.fcg?type=1&json=1&utf8=1&onlysong=0&disstid=' +
+              id +
+              '&format=json',
+          )
+        ).cdlist,
+      )[0]
+      if (!r) throw new Error('QQ 歌单不可见')
+      return {
+        title: str(r.dissname),
+        rows: arr(r.songlist),
+        total: Number(r.songnum ?? arr(r.songlist).length),
+      }
+    }
+    if (code) throw new Error('该酷狗码需要在酷狗中打开，请粘贴打开后的公开歌单网址')
+    const r = await kgList(
+      id.startsWith('gcid_') ? 'songlist/' + id + '/' : 'yy/special/single/' + id + '.html',
+    )
+    return { ...r, total: r.rows.length }
+  }
+  const reader: PlaylistReader = async (target, page, size): Promise<Page> => {
+    const { platform: p, playlistId: id } = target
+    const offset = (page - 1) * size
+    if (p === 'kuwo') {
+      const r = await get(
+        'https://nplserver.kuwo.cn/pl.svc?op=getlistinfo&encode=utf8&keyset=pl2012&identity=kuwo&pcmp4=1&vipver=MUSIC_9.1.1.2_BCS2&newver=1&pid=' +
+          enc(id) +
+          '&pn=' +
+          (page - 1) +
+          '&rn=' +
+          size,
+      )
+      return {
+        title: str(r.title),
+        total: Number(r.total),
+        songs: arr(r.musiclist).map((t) => mapTrack(p, t)),
+      }
+    }
+    const key = p + ':' + id + ':' + !!target.code
+    if (cache.size > 20) cache.clear()
+    if (Date.now() - (cache.get(key)?.time ?? 0) > 60000) {
+      cache.set(key, {
+        time: Date.now(),
+        promise: listing(target).catch((e) => {
+          cache.delete(key)
+          throw e
+        }),
+      })
+    }
+    const data = await cache.get(key)?.promise
+    if (!data || data.total !== data.rows.length) throw new Error('平台未公开完整歌单')
+    const slice = data.rows.slice(offset, offset + size)
+    let songs: SongMeta[]
+    if (p === 'netease') {
+      const ids = slice.map((s) => s.id)
+      const rows = arr((await get(base + 'song/detail?ids=' + enc(JSON.stringify(ids)))).songs)
+      const lookup = new Map(rows.map((r) => [r.id, r]))
+      songs = ids.map((i) => mapTrack(p, lookup.get(i) ?? {}))
+    } else songs = slice.map((row) => mapTrack(p, row))
+    return { title: data.title, total: data.total, songs, publicOnly: p === 'kugou' }
+  }
+  async function neteaseDetails(ids: string[]) {
+    const extras: Record<string, { cover?: string; sizes?: NonNullable<SongMeta['details']>['sizes'] }> =
+      {}
+    const pending = [...new Set(ids.filter((id) => /^\d{1,20}$/.test(id)))].slice(0, 50)
+    if (!pending.length) return extras
+    const rows = arr(
+      (await get(base + 'song/detail?ids=' + enc(JSON.stringify(pending.map(Number))))).songs,
+    )
+    for (const item of rows) {
+      const id = str(item.id)
+      if (!pending.includes(id)) continue
+      const album = obj(item.album ?? item.al)
+      const cover = secure(album.picUrl ?? album.blurPicUrl)
+      const sizes = fileSizes('netease', item)
+      if (cover || sizes) extras[id] = { cover, sizes }
+    }
+    return extras
+  }
+  return { plugins, reader, charts, neteaseDetails }
+}

@@ -1,0 +1,419 @@
+import { useEffect, useRef, useState } from 'react'
+import { useQuery } from '@tanstack/react-query'
+import {
+  Play,
+  FolderPlus as AddToList,
+  Upload,
+  PenLine,
+  ChevronLeft,
+  ChevronRight,
+  Sparkles,
+  FolderPlus,
+  LoaderCircle,
+} from 'lucide-react'
+import { Downloads } from './components/Downloads'
+import { desktop } from './adapters/platform'
+import { AmbientFluidBackground } from './components/AmbientFluidBackground'
+import { Sidebar, type Overlay, type Navigation } from './components/Sidebar'
+import { SearchResults } from './components/SearchResults'
+import { TitleBar } from './components/TitleBar'
+import { FloatingPlayerDock } from './components/FloatingPlayerDock'
+import { Immersive } from './components/Immersive'
+import { PlaylistImportModal } from './components/PlaylistImportModal'
+import { SourceManagerModal } from './components/SourceManagerModal'
+import { Art, Favorite, Icon, Modal, TrackList } from './components/common'
+import { bindFrame, bindMedia, native } from './adapters/platform'
+import { moods, tracks } from './core/studio'
+import { keyOf, message, names, platforms, type Platform, type Track } from './core/source-engine/types'
+import {
+  addFiles,
+  init,
+  move,
+  notify,
+  official,
+  play,
+  savePlaylist,
+  state,
+  stop,
+  tick,
+  toggle,
+  usePlayer,
+} from './store'
+import { Settings, Accounts, About } from './components/Preferences'
+import { UpdatePrompt } from './components/UpdatePrompt'
+import { checkForUpdate } from './update'
+import { Collect, ExportPlaylist } from './components/CollectionDialogs'
+import type { Playlist } from './core/playlist/importer'
+function Home({ go }: Pick<Navigation, 'go'>) {
+  const [hero, slide] = useState(0),
+    [offset, scroll] = useState(0)
+  const index = [0, 7, 8][hero]
+  const list = moods[index]
+  const featured = [tracks[1], tracks[2], tracks[3], tracks[4], tracks[6], tracks[7]]
+  const first = list.tracks[0]
+  return (
+    <>
+      <section className={'hero h' + hero} style={{ backgroundImage: 'url(' + first.cover + ')' }}>
+        <div className="hero-copy">
+          <div className="eyebrow">
+            <Sparkles />
+            每日精选
+          </div>
+          <button className="hero-title" onClick={() => go(list.id)}>
+            {list.title}
+          </button>
+          <p>
+            {
+              [
+                '在温柔的夜色里，听见星光与海浪。',
+                '越过薄雾与山脊，听风穿过松林。',
+                '跟着阳光的节拍，走过漫长的午后。',
+              ][hero]
+            }
+          </p>
+          <div className="hero-actions">
+            <button className="start" onClick={() => void play(first, list.tracks)}>
+              <Play fill="currentColor" />
+              立即播放
+            </button>
+            <Favorite track={first} />
+          </div>
+        </div>
+        <div className="dots">
+          {[0, 1, 2].map((n) => (
+            <button
+              key={n}
+              aria-label={'精选第 ' + (n + 1) + ' 页'}
+              className={n === hero ? 'on' : ''}
+              onClick={() => slide(n)}
+            />
+          ))}
+        </div>
+      </section>
+      <div className="section-heading">
+        <h2>推荐歌单</h2>
+        <div className="arrows">
+          <Icon title="上一组" onClick={() => scroll((offset + 6) % 9)}>
+            <ChevronLeft />
+          </Icon>
+          <Icon title="下一组" onClick={() => scroll((offset + 3) % 9)}>
+            <ChevronRight />
+          </Icon>
+        </div>
+      </div>
+      <div className="cards">
+        {Array.from({ length: 6 }, (_, i) => moods[((offset + i) % 9) + 1]).map((p) => (
+          <article key={p.id} className="card">
+            <button className="w-full text-left" onClick={() => go(p.id)}>
+              <Art url={p.tracks[0].cover} />
+              <strong>{p.title}</strong>
+              <small>{p.description}</small>
+            </button>
+            <button
+              aria-label={'播放 ' + p.title}
+              className="quick-play"
+              onClick={() => void play(p.tracks[0], p.tracks)}
+            >
+              <Play fill="currentColor" />
+            </button>
+          </article>
+        ))}
+      </div>
+      <div className="section-heading">
+        <h2>精选单曲</h2>
+        <button className="plain" onClick={() => void play(featured[0], featured)}>
+          <Play fill="currentColor" />
+          播放全部
+        </button>
+      </div>
+      <TrackList items={featured} />
+    </>
+  )
+}
+function Listing({
+  title,
+  items,
+  cover,
+  local = false,
+  list,
+}: {
+  title: string
+  items: Track[]
+  cover?: string
+  local?: boolean
+  list?: Playlist
+}) {
+  const input = useRef<HTMLInputElement>(null)
+  const [panel, set] = useState<'export' | 'collect' | 'edit'>()
+  const editable = list?.id.startsWith('mix:')
+  const close = () => set(undefined)
+  return (
+    <>
+      <div className="list-title">
+        {cover && <Art url={cover} />}
+        <div className="min-w-0">
+          <h1 className="truncate">{title}</h1>
+          <p>{items.length} 首歌曲</p>
+          <div className="flex gap-3 flex-wrap">
+            {items.length > 0 && (
+              <button className="primary" onClick={() => void play(items[0], items)}>
+                <Play fill="currentColor" />
+                播放全部
+              </button>
+            )}
+            {!!items.length && (
+              <>
+                <button className="sub" onClick={() => set('collect')}>
+                  <AddToList />
+                  全部加入歌单
+                </button>
+                <button className="sub" onClick={() => set('export')}>
+                  <Upload />
+                  导出歌单
+                </button>
+              </>
+            )}
+            {editable && (
+              <Icon title="重命名歌单" onClick={() => set('edit')}>
+                <PenLine />
+              </Icon>
+            )}
+            {local && (
+              <>
+                <input
+                  hidden
+                  type="file"
+                  accept="audio/*,.flac,.opus"
+                  multiple
+                  ref={input}
+                  onChange={(e) => {
+                    void addFiles(Array.from(e.target.files ?? [])).catch(notify)
+                    e.target.value = ''
+                  }}
+                />
+                <button className="sub" onClick={() => input.current?.click()}>
+                  <FolderPlus />
+                  添加音乐
+                </button>
+              </>
+            )}
+          </div>
+        </div>
+      </div>
+      {editable && !items.length ? (
+        <p className="hint">在搜索、排行榜或本地音乐中，点击歌曲旁的文件夹加号即可加入。</p>
+      ) : null}
+      <TrackList
+        items={items}
+        remove={
+          editable && list
+            ? (t) => {
+                void savePlaylist({
+                  ...list,
+                  tracks: list.tracks.filter((x) => keyOf(x) !== keyOf(t)),
+                }).catch(notify)
+              }
+            : undefined
+        }
+      />
+      {panel === 'export' && <ExportPlaylist title={title} items={items} close={close} />}
+      {panel === 'collect' && <Collect items={items} close={close} />}
+      {panel === 'edit' && <Collect edit={list} close={close} />}
+    </>
+  )
+}
+function Charts() {
+  const [platform, set] = useState<Platform>('netease')
+  const disabled = usePlayer((s) => s.disabled)
+  const q = useQuery({
+    queryKey: ['charts', platform, disabled],
+    retry: 1,
+    staleTime: 180000,
+    queryFn: async () => {
+      if (!native) throw new Error('实时榜单需要在原生客户端中查看')
+      if (disabled.includes(platform)) throw new Error('该音源已停用，可在音源管理中开启')
+      const items = await official.charts(platform)
+      if (!items.length) throw new Error('平台没有返回榜单')
+      return items
+    },
+  })
+  return (
+    <>
+      <h1>排行榜</h1>
+      <div className="tabs">
+        {platforms.map((p) => (
+          <button key={p} className={platform === p ? 'chosen' : ''} onClick={() => set(p)}>
+            {names[p]}
+          </button>
+        ))}
+      </div>
+      {q.isPending ? (
+        <div className="empty">
+          <LoaderCircle className="animate-spin" />
+          正在加载
+        </div>
+      ) : q.isError ? (
+        <div className="empty">
+          {message(q.error)}
+          <button className="sub" onClick={() => void q.refetch()}>
+            重试
+          </button>
+        </div>
+      ) : (
+        <TrackList items={q.data} rank />
+      )}
+    </>
+  )
+}
+function Page(nav: Navigation) {
+  const { page, go } = nav
+  const lists = usePlayer((s) => s.playlists),
+    fav = usePlayer((s) => s.favorites),
+    history = usePlayer((s) => s.history)
+  if (page === 'home') return <Home go={go} />
+  if (page === 'downloads' && desktop) return <Downloads />
+  if (page === 'charts') return <Charts />
+  if (page.startsWith('search:'))
+    return <SearchResults key={page} term={page.slice(7)} manage={() => nav.modal('sources')} />
+  if (page === 'library')
+    return (
+      <div className="library">
+        <h1>我的音乐</h1>
+        <button className="nav" onClick={() => nav.modal('create')}>
+          新建歌单
+        </button>
+        <button className="nav" onClick={() => nav.modal('accounts')}>
+          平台账号
+        </button>
+        {[
+          ['history', '最近播放'],
+          ...(desktop ? [['downloads', '下载管理']] : []),
+          ['local', '本地音乐'],
+          ...lists
+            .filter((p) => p.id !== 'local')
+            .concat(moods)
+            .map((p) => [p.id, p.title]),
+        ].map(([p, t]) => (
+          <button className="nav" key={p} onClick={() => go(p)}>
+            {t}
+            <ChevronRight />
+          </button>
+        ))}
+        <button className="nav" onClick={() => nav.modal('settings')}>
+          设置
+        </button>
+      </div>
+    )
+  if (page === 'favorites') return <Listing title="我喜欢的" items={fav} />
+  if (page === 'history') return <Listing title="最近播放" items={history} />
+  const p = [...lists, ...moods].find((p) => p.id === page)
+  return (
+    <Listing
+      title={p?.title ?? '本地音乐'}
+      items={p?.tracks ?? []}
+      cover={p?.tracks[0]?.cover}
+      local={page === 'local'}
+      list={p}
+      key={page}
+    />
+  )
+}
+function App() {
+  const [pages, setPages] = useState(['home']),
+    [index, jump] = useState(0),
+    [overlay, modal] = useState<Overlay>(null)
+  const page = pages[index],
+    content = useRef<HTMLElement>(null)
+  const go = (p: string) => {
+    if (p !== page) {
+      setPages([...pages.slice(0, index + 1), p])
+      jump(index + 1)
+    }
+  }
+  const nav = { go, page, modal }
+  const motion = usePlayer((s) => s.motion)
+  const light = usePlayer((s) => s.light),
+    notice = usePlayer((s) => s.notice),
+    queue = usePlayer((s) => s.queue)
+  useEffect(() => {
+    content.current?.scrollTo(0, 0)
+  }, [page])
+  useEffect(() => {
+    if (!desktop) return
+    const id = setTimeout(() => void checkForUpdate(), 2500)
+    return () => clearTimeout(id)
+  }, [])
+  useEffect(() => {
+    void init()
+    const id = setInterval(tick, 100)
+    const frame = bindFrame(() => state().closeToTray).catch((error) => {
+      console.warn(error)
+      return () => {}
+    })
+    const media = bindMedia({
+      play: () => {
+        if (!state().playing) toggle()
+      },
+      pause: stop,
+      next: () => move(1),
+      previous: () => move(-1),
+      toggle,
+    })
+    function key(e: KeyboardEvent) {
+      if (e.key === 'Escape' && !document.querySelector('dialog[open]')) modal(null)
+      if (
+        e.code === 'Space' &&
+        !(e.target instanceof HTMLElement && e.target.closest('input,textarea,button,dialog'))
+      ) {
+        e.preventDefault()
+        toggle()
+      }
+    }
+    window.addEventListener('keydown', key)
+    return () => {
+      void frame.then((fn) => fn())
+      void media.then((fn) => fn())
+      clearInterval(id)
+      window.removeEventListener('keydown', key)
+    }
+  }, [])
+  const close = () => modal(null)
+  return (
+    <div className={'shell ' + (light ? 'light' : 'dark') + (motion ? '' : ' static-motion')}>
+      <AmbientFluidBackground />
+      <Sidebar {...nav} />
+      <div className="main">
+        <TitleBar
+          {...nav}
+          back={index ? () => jump(index - 1) : undefined}
+          forward={index < pages.length - 1 ? () => jump(index + 1) : undefined}
+        />
+        <main ref={content}>
+          <Page {...nav} />
+        </main>
+      </div>
+      <FloatingPlayerDock modal={modal} />
+      {overlay === 'lyrics' && <Immersive close={close} />}
+      {overlay === 'accounts' && <Accounts close={close} />}
+      {overlay === 'create' && <Collect close={close} go={go} />}
+      {overlay === 'settings' && (
+        <Settings close={close} accounts={() => modal('accounts')} about={() => modal('about')} />
+      )}
+      {overlay === 'about' && <About close={close} />}
+      {overlay === 'sources' && <SourceManagerModal close={close} />}
+      {overlay === 'import' && <PlaylistImportModal go={go} close={close} />}
+      {overlay === 'queue' && (
+        <Modal wide title={'播放队列 · ' + queue.length} close={close}>
+          <TrackList items={queue} />
+        </Modal>
+      )}
+      <UpdatePrompt />
+      {notice && (
+        <div role="status" className="toast glass">
+          {notice}
+        </div>
+      )}
+    </div>
+  )
+}
+export default App

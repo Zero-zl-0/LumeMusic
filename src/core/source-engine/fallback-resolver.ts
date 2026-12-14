@@ -1,0 +1,196 @@
+import { qualities, timed, type ISourcePlugin, type Quality, type SongMeta, type Stream } from './types'
+import { searchProviders, type SearchProvider } from '../search'
+import { lxQuality } from './lx'
+const norm = (s: string) =>
+  s
+    .normalize('NFKC')
+    .toLowerCase()
+    .replace(/[\p{P}\p{Z}\s]/gu, '')
+function similarity(a: string, b: string) {
+  a = norm(a)
+  b = norm(b)
+  if (!a || !b) return 0
+  if (a === b) return 1
+  let prev = Array.from({ length: b.length + 1 }, (_, i) => i)
+  for (let i = 1; i <= a.length; i++) {
+    const row = [i]
+    for (let j = 1; j <= b.length; j++)
+      row.push(Math.min(row[j - 1] + 1, prev[j] + 1, prev[j - 1] + Number(a[i - 1] !== b[j - 1])))
+    prev = row
+  }
+  return 1 - prev[b.length] / Math.max(a.length, b.length)
+}
+const artists = (s: string) => s.split(/\s*(?:[、&/，,]|feat\.?|\sx\s)\s*/i).filter(Boolean)
+export function scoreMatch(a: SongMeta, b: SongMeta) {
+  const diff = Math.abs(a.duration - b.duration)
+  if (diff > 3 || !a.duration || !b.duration || [a.artist, b.artist].includes('未知歌手')) return 0
+  const mix = (s: string) =>
+    s
+      .toLowerCase()
+      .match(/\b(?:live|remix|instrumental|cover|acoustic)\b|现场|伴奏|翻唱/g)
+      ?.join() ?? ''
+  if (mix(a.title) !== mix(b.title)) return 0
+  const title = similarity(a.title, b.title)
+  const singer = Math.max(
+    0,
+    ...artists(a.artist).flatMap((x) => artists(b.artist).map((y) => similarity(x, y))),
+  )
+  if (title < 0.78 || singer < 0.72) return 0
+  return title * 0.52 + singer * 0.33 + 0.15 * (1 - diff / 4)
+}
+export type Resolution = { song: SongMeta; source: ISourcePlugin; stream: Stream }
+export type ResolutionOptions = {
+  lxOnly?: boolean
+  indexes?: SearchProvider[]
+  onAttempt?: (source: ISourcePlugin, candidate: SongMeta) => void
+  onLXFailure?: (reason: string) => void
+}
+export async function* resolveStreams(
+  song: SongMeta,
+  sources: ISourcePlugin[],
+  preferred: Quality = 'hires',
+  signal?: AbortSignal,
+  fallback = true,
+  options: ResolutionOptions = {},
+): AsyncGenerator<Resolution> {
+  const regular = sources.filter((s) => s.meta.protocol !== 'lx')
+  const home = regular.find((s) => s.meta.id === (song.sourceId ?? song.platform))
+  const platform = regular.find((s) => s.meta.id === song.platform)
+  const lx = sources.filter((s) => s.meta.protocol === 'lx')
+  // A slow, broken media URL should not consume the entire resolution deadline.
+  // Credit at most one download timeout across all candidates, never one per URL.
+  let lxDeadline: number | undefined
+  let mediaCredit = 16000
+  const levels = qualities.slice(qualities.indexOf(preferred))
+  let preview: Resolution | undefined
+  const attempt = async (source: ISourcePlugin, candidate: SongMeta, q: Quality, remaining: number) => {
+    signal?.throwIfAborted()
+    const isLX = source.meta.protocol === 'lx'
+    if (isLX) lxDeadline ??= Date.now() + 12000
+    // Keep lower qualities reachable even when a VIP track has no high-res stream.
+    const choices = isLX && (options.lxOnly || candidate.vip) ? remaining : 1
+    const timeout = isLX ? Math.min(7000, Math.floor(((lxDeadline ?? 0) - Date.now()) / choices)) : 15500
+    if (timeout <= 0) return
+    const controller = new AbortController()
+    const cancel = () => controller.abort()
+    signal?.addEventListener('abort', cancel, { once: true })
+    try {
+      options.onAttempt?.(source, candidate)
+      const stream = await timed(() => source.getMusicUrl(candidate, q, controller.signal), timeout)
+      signal?.throwIfAborted()
+      const item = { song: candidate, source, stream }
+      if (
+        stream.preview ||
+        (!isLX && candidate.preview) ||
+        (stream.duration && song.duration && stream.duration < song.duration - 3)
+      ) {
+        if (isLX) options.onLXFailure?.('LX 仅返回试听片段')
+        preview ??= { ...item, stream: { ...stream, preview: true } }
+      } else return item
+    } catch (error) {
+      signal?.throwIfAborted()
+      if (isLX)
+        options.onLXFailure?.(
+          error instanceof Error && error.message.includes('超时') ? 'LX 解析超时' : 'LX 未返回可用地址',
+        )
+      return
+    } finally {
+      signal?.removeEventListener('abort', cancel)
+      controller.abort()
+    }
+  }
+  async function* tryGroup(candidates: { t: SongMeta; source: ISourcePlugin }[]) {
+    // A catalog can omit formats. Probe those last rather than excluding them.
+    const attempts = candidates.flatMap(({ t, source }) => {
+      const isLX = source.meta.protocol === 'lx'
+      const supported = levels.filter(
+        (q) =>
+          source.meta.qualities.includes(q) &&
+          (!isLX || source.meta.abilities?.[t.platform]?.includes(q)),
+      )
+      const known = isLX
+        ? supported.filter((q) => t.details?.sizes?.[q] || t.details?.hashes?.[lxQuality(q)])
+        : []
+      const order = known.length ? [...known, ...supported.filter((q) => !known.includes(q))] : supported
+      return order.map((q, index) => ({
+        source,
+        t,
+        q,
+        remaining: order.length - index,
+        priority: levels.indexOf(q) + (known.length && !known.includes(q) ? levels.length : 0),
+      }))
+    })
+    attempts.sort((a, b) => a.priority - b.priority)
+    for (const { t, source, q, remaining } of attempts) {
+      const result = await attempt(source, t, q, remaining)
+      if (!result) continue
+      const handedOff = Date.now()
+      yield result
+      if (source.meta.protocol === 'lx' && lxDeadline !== undefined) {
+        const elapsed = Math.min(mediaCredit, Math.max(0, Date.now() - handedOff))
+        mediaCredit -= elapsed
+        lxDeadline += elapsed
+      }
+    }
+  }
+  const lxFor = (t: SongMeta) =>
+    lx.filter((s) => s.meta.supportedPlatforms.includes(t.platform)).map((source) => ({ source, t }))
+  // Source priority is stronger than bitrate. Do not request the official stream until LX is exhausted.
+  yield* tryGroup(lxFor(song))
+  const primary = [...new Set([home, platform])].flatMap((source) =>
+    source ? [{ source, t: song }] : [],
+  )
+  const cache = new Map<string, Promise<SongMeta[]>>()
+  const findCandidates = async <T extends SearchProvider>(providers: T[], onlyLX: boolean) => {
+    const searches = providers.flatMap((source) =>
+      source.meta.supportedPlatforms
+        .filter(
+          (p) =>
+            (p !== song.platform ||
+              (source.meta.id !== song.platform && source.meta.id !== song.sourceId)) &&
+            (!onlyLX || lx.some((s) => s.meta.supportedPlatforms.includes(p))),
+        )
+        .map(async (p) => {
+          try {
+            const key = source.meta.id + ':' + p
+            const job = cache.get(key) ?? source.search(song.title + ' ' + song.artist, p, 1, 12)
+            cache.set(key, job)
+            const list = await timed(() => job, onlyLX ? 4000 : 8500)
+            return list
+              .filter((t) => t.platform === p)
+              .map((t) => ({ source, t, score: scoreMatch(song, t) }))
+              .filter((r) => r.score >= 0.82)
+              .sort((a, b) => b.score - a.score)
+              .slice(0, 1)
+          } catch {
+            return []
+          }
+        }),
+    )
+    const matches = (await Promise.all(searches)).flat()
+    signal?.throwIfAborted()
+    return matches.sort((a, b) => b.score - a.score)
+  }
+  // Resolve matched platform IDs using the corresponding LX handler before handing off to official streams.
+  const canMatchLX =
+    fallback &&
+    lx.some((s) => s.meta.supportedPlatforms.some((p) => p !== song.platform)) &&
+    (!lxDeadline || Date.now() < lxDeadline)
+  const matched = canMatchLX
+    ? await findCandidates(
+        searchProviders(sources, options.indexes ?? []).filter((s) => s.meta.protocol !== 'lx'),
+        true,
+      )
+    : []
+  if (matched.length) yield* tryGroup(matched.flatMap(({ t }) => lxFor(t)))
+  signal?.throwIfAborted()
+  if (!options.lxOnly) {
+    yield* tryGroup(primary)
+    if (fallback) {
+      const extra = await findCandidates(regular, false)
+      yield* tryGroup(extra)
+    }
+  }
+  signal?.throwIfAborted()
+  if (preview) yield preview
+}

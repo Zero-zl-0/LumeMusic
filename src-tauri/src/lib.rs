@@ -1,0 +1,131 @@
+#[cfg(desktop)]
+mod desktop;
+#[cfg(desktop)]
+mod downloads;
+#[cfg(windows)]
+mod frame;
+mod http_proxy;
+#[cfg(desktop)]
+mod update;
+#[cfg(desktop)]
+use tauri::Manager;
+
+#[cfg(desktop)]
+fn setup_desktop(app: &tauri::App) -> tauri::Result<()> {
+    use tauri::{
+        menu::{Menu, MenuItem},
+        tray::{MouseButton, MouseButtonState, TrayIconBuilder, TrayIconEvent},
+    };
+    #[cfg(windows)]
+    if let Some(win) = app.get_webview_window("main") {
+        use tauri::{utils::WindowEffect, window::EffectsBuilder};
+        if let Err(err) = win.set_effects(
+            EffectsBuilder::new()
+                .effects([WindowEffect::Mica, WindowEffect::Acrylic])
+                .build(),
+        ) {
+            eprintln!("Window effects unavailable: {err}");
+        }
+        if let Err(e) = frame::fit_to_monitor(&win) {
+            eprintln!("Window sizing unavailable: {e}");
+            let _ = win.center();
+        }
+        frame::attach(&win);
+        win.show()?;
+        let _ = win.set_focus();
+    }
+    let open = MenuItem::with_id(app, "open", "显示 LumeMusic", true, None::<&str>)?;
+    let exit = MenuItem::with_id(app, "quit", "退出", true, None::<&str>)?;
+    let menu = Menu::with_items(app, &[&open, &exit])?;
+    fn show(app: &tauri::AppHandle) {
+        if let Some(w) = app.get_webview_window("main") {
+            let _ = w.show();
+            let _ = w.unminimize();
+            let _ = w.set_focus();
+        }
+    }
+    let mut tray = TrayIconBuilder::new()
+        .tooltip("LumeMusic")
+        .menu(&menu)
+        .show_menu_on_left_click(false);
+    if let Some(icon) = app.default_window_icon() {
+        tray = tray.icon(icon.clone());
+    }
+    tray.on_menu_event(|app, event| match event.id().as_ref() {
+        "open" => show(app),
+        "quit" => app.exit(0),
+        _ => {}
+    })
+    .on_tray_icon_event(|tray, event| {
+        if matches!(
+            event,
+            TrayIconEvent::Click {
+                button: MouseButton::Left,
+                button_state: MouseButtonState::Up,
+                ..
+            }
+        ) {
+            show(tray.app_handle());
+        }
+    })
+    .build(app)?;
+    Ok(())
+}
+
+#[cfg_attr(mobile, tauri::mobile_entry_point)]
+pub fn run() {
+    let app = tauri::Builder::default()
+        .plugin(tauri_plugin_http::init())
+        .plugin(tauri_plugin_sql::Builder::default().build());
+    #[cfg(mobile)]
+    let app = app.invoke_handler(tauri::generate_handler![
+        http_proxy::http_proxy,
+        http_proxy::media_bytes
+    ]);
+    #[cfg(desktop)]
+    let app = app
+        .manage(downloads::Downloads::default())
+        .manage(update::UpdateState::default())
+        .plugin(tauri_plugin_global_shortcut::Builder::new().build())
+        .invoke_handler(tauri::generate_handler![
+            http_proxy::http_proxy,
+            http_proxy::media_bytes,
+            desktop::open_platform,
+            desktop::platform_lists,
+            desktop::save_export,
+            desktop::open_link,
+            downloads::download_audio,
+            downloads::cancel_download,
+            downloads::download_directory,
+            update::update_check,
+            update::update_download,
+            update::update_install
+        ])
+        .on_window_event(|window, event| {
+            if window.label() == "main" && matches!(event, tauri::WindowEvent::Destroyed) {
+                window.app_handle().exit(0)
+            }
+        })
+        .setup(|app| {
+            setup_desktop(app)?;
+            Ok(())
+        });
+    let context = tauri::generate_context!();
+    #[cfg(windows)]
+    let context = {
+        let mut config = context;
+        if let Some(main) = config
+            .config_mut()
+            .app
+            .windows
+            .iter_mut()
+            .find(|w| w.label == "main")
+        {
+            // Only show the main window after sizing and clipping its client area.
+            main.visible = false;
+            main.shadow = false;
+        }
+        config
+    };
+    app.run(context).expect("LumeMusic 启动失败");
+}

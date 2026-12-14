@@ -1,0 +1,324 @@
+import { useEffect, useRef, useState, type ReactNode, type CSSProperties } from 'react'
+import { useQuery } from '@tanstack/react-query'
+import {
+  Download,
+  Heart,
+  ExternalLink,
+  Music2,
+  Play,
+  FolderPlus,
+  MinusCircle,
+  ListPlus,
+  X,
+  AudioLines,
+  Pause,
+} from 'lucide-react'
+import { DownloadSheet } from './Downloads'
+import { desktop, media } from '../adapters/platform'
+import { enqueue, like, liked, play, toggle, usePlayer } from '../store'
+import { Collect } from './CollectionDialogs'
+import { visit } from '../accounts'
+import { displayPlatform } from '../core/playlist/mixed'
+import { keyOf, remote, type SongMeta, type Track } from '../core/source-engine/types'
+export function time(s: number) {
+  const seconds = Number.isFinite(s) ? Math.max(0, Math.round(s)) : 0
+  return Math.floor(seconds / 60) + ':' + String(seconds % 60).padStart(2, '0')
+}
+export function Icon({
+  title,
+  children,
+  onClick,
+  className = '',
+  disabled = false,
+}: {
+  title: string
+  children: ReactNode
+  onClick: () => void
+  className?: string
+  disabled?: boolean
+}) {
+  return (
+    <button
+      type="button"
+      disabled={disabled}
+      className={'icon ' + className}
+      onClick={onClick}
+      title={title}
+      aria-label={title}
+    >
+      {children}
+    </button>
+  )
+}
+export function useCover(url?: string, visible = true) {
+  const online = url?.startsWith('https://') ?? false
+  const { data } = useQuery({
+    queryKey: ['cover', url],
+    queryFn: () => media(url ?? '', true),
+    enabled: online && visible,
+    staleTime: 1800000,
+    gcTime: 120000,
+    retry: false,
+  })
+  const [result, set] = useState<{ url?: string; src: string }>()
+  useEffect(() => {
+    if (!data) return
+    const src = URL.createObjectURL(data)
+    set({ url, src })
+    return () => URL.revokeObjectURL(src)
+  }, [data, url])
+  return online
+    ? result?.url === url
+      ? result?.src
+      : undefined
+    : url?.startsWith('/') && !url.startsWith('//')
+      ? url
+      : undefined
+}
+export function Art({ url, className = '' }: { url?: string; className?: string }) {
+  const root = useRef<HTMLSpanElement>(null)
+  const [visible, set] = useState(false)
+  const [failed, fail] = useState<string>()
+  const src = useCover(url, visible)
+  useEffect(() => {
+    if (!root.current || visible) return
+    const observer = new IntersectionObserver((entries) => {
+      if (entries[0]?.isIntersecting) set(true)
+    })
+    observer.observe(root.current)
+    return () => observer.disconnect()
+  }, [visible])
+  return (
+    <span ref={root} className={'art ' + className}>
+      {src && src !== failed ? (
+        <img
+          draggable={false}
+          src={src}
+          alt=""
+          onError={() => fail(src)}
+          style={{ objectPosition: src === '/moon.jpg' ? '81% center' : 'center' }}
+        />
+      ) : (
+        <Music2 />
+      )}
+    </span>
+  )
+}
+export function Favorite({ track }: { track: Track }) {
+  const active = usePlayer((s) => liked(track, s.favorites))
+  return (
+    <Icon
+      title={active ? '取消喜欢' : '喜欢'}
+      className={active ? 'loved' : ''}
+      onClick={() => like(track)}
+    >
+      <Heart fill={active ? 'currentColor' : 'none'} />
+    </Icon>
+  )
+}
+export function TrackList({
+  items,
+  rank = false,
+  grouped = false,
+  remove,
+}: {
+  items: Track[]
+  rank?: boolean
+  grouped?: boolean
+  remove?: (t: Track) => void
+}) {
+  const resolving = usePlayer((s) => s.resolving),
+    via = usePlayer((s) => s.via),
+    status = usePlayer((s) => s.status)
+  const showVip = items.some((t) => t.vip && remote(t))
+  const plugins = usePlayer((s) => s.plugins),
+    disabled = usePlayer((s) => s.disabled)
+  const lxPlatforms = new Set(
+    plugins.flatMap(({ meta }) =>
+      meta.protocol === 'lx' && !disabled.includes(meta.id) ? meta.supportedPlatforms : [],
+    ),
+  )
+  const showSite = items.some((t) => t.vip && remote(t) && lxPlatforms.has(t.platform))
+  const [download, selectDownload] = useState<SongMeta>()
+  const [collect, set] = useState<Track>()
+  const current = usePlayer((s) => s.current),
+    playing = usePlayer((s) => s.playing)
+  if (!items.length)
+    return (
+      <div className="empty">
+        <Music2 />
+        暂无歌曲
+      </div>
+    )
+  return (
+    <div className="songs">
+      {items.map((t, i) => {
+        const isCurrent = keyOf(t) === keyOf(current)
+        const live = isCurrent && playing
+        const pending = resolving?.id === keyOf(t)
+        const viaLX = remote(t) && lxPlatforms.has(t.platform)
+        const playRow = () => (isCurrent ? toggle() : void play(t, items))
+        const siteTitle = '在' + displayPlatform(t) + '官方网页使用会员权益播放'
+        return (
+          <div key={keyOf(t) + i} className={'song ' + (isCurrent ? 'current' : '')}>
+            <button
+              className="song-main"
+              onClick={playRow}
+              aria-label={(live ? '暂停 ' : '播放 ') + t.title}
+            >
+              {rank && <span className="rank">{i + 1}</span>}
+              <span className="relative">
+                <Art url={t.cover} />
+                <span className="song-play">
+                  {live ? <Pause fill="currentColor" /> : <Play fill="currentColor" />}
+                </span>
+              </span>
+              <span className="song-label">
+                <strong className="truncate">{t.title}</strong>
+                {!grouped && remote(t) && (
+                  <small className="origin" title="歌曲所属曲库">
+                    {displayPlatform(t)}
+                  </small>
+                )}
+                {pending ? (
+                  <small className="via">{resolving.label}</small>
+                ) : isCurrent && via ? (
+                  <small className="via" title={'播放音源 · ' + status}>
+                    {via}
+                  </small>
+                ) : null}
+                {live && <AudioLines size={16} />}
+              </span>
+              <span className="truncate singer">{t.artist}</span>
+              <span className="truncate album">{t.album || '单曲'}</span>
+            </button>
+            {showVip && (
+              <span className={'vip-slot' + (showSite ? ' has-site' : '')}>
+                {t.vip && remote(t) && (
+                  <>
+                    <button
+                      className="vip"
+                      title={viaLX ? (live ? '暂停播放' : '优先使用洛雪音源播放') : siteTitle}
+                      aria-label={
+                        viaLX
+                          ? (live ? '暂停 VIP 歌曲 ' : '优先使用洛雪播放 VIP 歌曲 ') + t.title
+                          : siteTitle
+                      }
+                      onClick={viaLX ? playRow : () => void visit(t.platform, t.id)}
+                    >
+                      VIP
+                    </button>
+                    {viaLX && (
+                      <button
+                        className="vip-site"
+                        title={siteTitle}
+                        aria-label={siteTitle}
+                        onClick={() => void visit(t.platform, t.id)}
+                      >
+                        <ExternalLink size={14} />
+                      </button>
+                    )}
+                  </>
+                )}
+              </span>
+            )}
+            <Favorite track={t} />
+            {desktop && remote(t) && (
+              <Icon
+                className="download-button"
+                title={'下载 ' + t.title}
+                onClick={() => selectDownload(t)}
+              >
+                <Download />
+              </Icon>
+            )}
+            <Icon title="添加到歌单" className="collect-button" onClick={() => set(t)}>
+              <FolderPlus />
+            </Icon>
+            {remove && (
+              <Icon title="从歌单移除" className="remove-button" onClick={() => remove(t)}>
+                <MinusCircle />
+              </Icon>
+            )}
+            <span className="song-time">{t.duration ? time(t.duration) : '–:–'}</span>
+            <Icon title="加入队列" onClick={() => enqueue(t)}>
+              <ListPlus />
+            </Icon>
+          </div>
+        )
+      })}
+      {download && <DownloadSheet song={download} close={() => selectDownload(undefined)} />}
+      {collect && <Collect items={[collect]} close={() => set(undefined)} />}
+    </div>
+  )
+}
+export function Modal({
+  title,
+  close,
+  children,
+  wide = false,
+}: {
+  title: string
+  close: () => void
+  children: ReactNode
+  wide?: boolean
+}) {
+  const dialog = useRef<HTMLDialogElement>(null)
+  useEffect(() => {
+    const d = dialog.current
+    d?.showModal()
+    return () => d?.close()
+  }, [])
+  return (
+    <dialog
+      ref={dialog}
+      className={'glass modal ' + (wide ? 'wide' : '')}
+      onCancel={(e) => {
+        e.preventDefault()
+        close()
+      }}
+      onClick={(e) => {
+        if (e.target === dialog.current) {
+          const r = dialog.current.getBoundingClientRect()
+          if (e.clientX < r.left || e.clientX > r.right || e.clientY < r.top || e.clientY > r.bottom)
+            close()
+        }
+      }}
+    >
+      <header>
+        <h2>{title}</h2>
+        <Icon title="关闭" onClick={close}>
+          <X />
+        </Icon>
+      </header>
+      {children}
+    </dialog>
+  )
+}
+export function Range({
+  label,
+  max = 1,
+  step = 0.01,
+  value,
+  change,
+}: {
+  label: string
+  max?: number
+  step?: number
+  value: number
+  change: (n: number) => void
+}) {
+  return (
+    <input
+      type="range"
+      min={0}
+      max={max || 1}
+      step={step}
+      value={value}
+      title={label}
+      aria-label={label}
+      onChange={(e) => change(Number(e.target.value))}
+      style={{ '--fill': Math.min(100, (100 * value) / (max || 1)) + '%' } as CSSProperties}
+    />
+  )
+}

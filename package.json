@@ -1,0 +1,47 @@
+{
+  "name": "lumemusic",
+  "private": true,
+  "version": "0.2.7",
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "check": "tsc --noEmit",
+    "build": "npm run check && vite build",
+    "test": "vitest run",
+    "tauri": "node scripts/tauri.mjs",
+    "desktop": "node scripts/tauri.mjs dev",
+    "bundle": "node scripts/tauri.mjs build --no-bundle",
+    "installer": "node scripts/tauri.mjs build --bundles nsis",
+    "format": "prettier --write src tests vite.config.ts"
+  },
+  "dependencies": {
+    "@jitl/quickjs-wasmfile-release-sync": "^0.31.0",
+    "@tanstack/react-query": "^5.85.0",
+    "@tauri-apps/api": "^2",
+    "@tauri-apps/plugin-global-shortcut": "^2",
+    "@tauri-apps/plugin-sql": "^2",
+    "fflate": "^0.8.2",
+    "immer": "^10",
+    "lucide-react": "^0.540.0",
+    "node-forge": "^1.3.2",
+    "quickjs-emscripten-core": "^0.31.0",
+    "react": "^19",
+    "react-dom": "^19",
+    "zod": "^4",
+    "zustand": "^5"
+  },
+  "devDependencies": {
+    "@tailwindcss/vite": "^4",
+    "@tauri-apps/cli": "^2",
+    "@types/node": "^24",
+    "@types/node-forge": "^1.3.11",
+    "@types/react": "^19",
+    "@types/react-dom": "^19",
+    "@vitejs/plugin-react": "^5",
+    "prettier": "^3.6.0",
+    "tailwindcss": "^4",
+    "typescript": "~5.9.2",
+    "vite": "^7",
+    "vitest": "^3.2.4"
+  }
+}

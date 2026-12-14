@@ -1,0 +1,179 @@
+.download-song,
+.download-folder,
+.download-levels button {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-width: 0;
+}
+.download-song .art {
+  width: 56px;
+  height: 56px;
+  border-radius: 12px;
+}
+.download-song strong {
+  font-size: 16px;
+}
+.download-song p,
+.download-folder,
+.download-status,
+.download-note,
+.download-levels button {
+  color: var(--muted);
+  font-size: 13px;
+}
+.download-song p,
+.download-status p {
+  margin-top: 5px;
+}
+.download-folder {
+  gap: 8px;
+  text-align: left;
+  color: var(--sub);
+  max-width: 100%;
+  padding: 5px 0;
+}
+.download-folder:hover {
+  color: var(--accent);
+}
+.download-folder svg {
+  width: 16px;
+  height: 16px;
+}
+.download-folder svg:last-child {
+  width: 14px;
+}
+.download-levels {
+  display: grid;
+  gap: 7px;
+  margin: 22px 0 14px;
+}
+.download-levels button {
+  padding: 13px 15px;
+  border-radius: 14px;
+  border: 1px solid var(--line);
+  background: var(--field);
+  gap: 11px;
+}
+.download-levels button:enabled:hover,
+.download-item:hover {
+  background: var(--hover);
+}
+.download-levels button[aria-pressed='true'] {
+  background: var(--chosen);
+  border-color: color-mix(in srgb, var(--accent) 53%, transparent);
+}
+.level-indicator {
+  display: grid;
+  place-items: center;
+  width: 18px;
+  height: 18px;
+  box-shadow: inset 0 0 0 1px var(--muted);
+  border-radius: 50%;
+}
+[aria-pressed='true'] .level-indicator {
+  box-shadow: none;
+  background: var(--accent);
+  color: var(--base);
+}
+.level-indicator svg {
+  width: 13px;
+  height: 13px;
+  stroke-width: 3;
+}
+.download-levels strong {
+  font-size: 14px;
+  color: var(--text);
+  width: 55px;
+  text-align: left;
+}
+.download-levels small {
+  margin-left: auto;
+  font-size: 12px;
+}
+.download-note {
+  margin: 0 0 10px;
+  line-height: 1.65;
+}
+.modal > .download-status {
+  padding: 20px 0;
+}
+.download-status {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.download-status strong {
+  white-space: nowrap;
+  color: var(--accent);
+}
+.download-status.failed strong {
+  color: #e8685d;
+}
+.download-status progress {
+  display: block;
+  width: 100%;
+  height: 6px;
+  border: 0;
+  border-radius: 9px;
+  overflow: hidden;
+  accent-color: var(--accent);
+  margin-top: 9px;
+}
+.download-status progress::-webkit-progress-bar {
+  background: var(--line);
+}
+.download-status progress::-webkit-progress-value {
+  background: var(--accent);
+}
+.download-items {
+  margin-top: 18px;
+}
+.download-item {
+  display: grid;
+  grid-template-columns: minmax(0, 2fr) minmax(0, 3fr) 80px;
+  align-items: center;
+  gap: 18px;
+  padding: 14px 12px;
+  border-radius: 16px;
+}
+.download-item > div:last-child {
+  justify-content: flex-end;
+}
+.download-item .art {
+  width: 45px;
+  height: 45px;
+}
+.download-item .download-song strong {
+  font-size: 14px;
+}
+.download-button:hover,
+.song .download-button:hover {
+  color: var(--accent);
+}
+@media (max-width: 970px) {
+  .download-item {
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: 10px;
+  }
+  .download-item .download-status {
+    grid-area: 2/1/3/3;
+  }
+  .song:has(.download-button) .song-time {
+    display: none;
+  }
+  .song:has(.download-button) .song-label .origin {
+    display: none;
+  }
+  .modal .song .icon.download-button {
+    display: inline-grid;
+  }
+}
+@media (max-width: 510px) {
+  .song:has(.download-button) .singer {
+    display: none;
+  }
+  .download-levels button {
+    gap: 7px;
+    padding: 12px 8px;
+  }
+}
