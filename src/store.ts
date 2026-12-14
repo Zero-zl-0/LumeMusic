@@ -20,6 +20,7 @@ import {
 } from './core/source-engine/types'
 import { decodeKrc, parseLyrics } from './core/lyrics'
 import type { Playlist } from './core/playlist/importer'
+import { advance, type PlayMode } from './core/playback'
 export const official = createOfficial(http)
 export const sandbox = new Sandbox(http)
 export const output = new AudioOutput()
@@ -48,7 +49,7 @@ interface State extends Preferences {
   status: string
   via: string
   resolving?: { id: string; label: string }
-  mode: 'loop' | 'repeat' | 'shuffle'
+  mode: PlayMode
   lyrics: Line[]
   cover?: string
   history: Track[]
@@ -260,13 +261,9 @@ export function move(dir: number, auto = false) {
   const { queue, current, mode } = state()
   if (!queue.length) return
   const index = queue.findIndex((t) => keyOf(t) === keyOf(current))
-  const step =
-    mode === 'repeat' && auto
-      ? 0
-      : mode === 'shuffle' && queue.length > 1
-        ? 1 + Math.floor(Math.random() * (queue.length - 1))
-        : dir
-  void play(queue[(index + step + queue.length) % queue.length], undefined, false, auto)
+  const next = advance(index, queue.length, mode, dir, auto)
+  if (next < 0) return
+  void play(queue[next], undefined, false, auto)
 }
 export function quality(level: Quality) {
   prefer({ quality: level })

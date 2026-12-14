@@ -14,6 +14,7 @@ import {
 import { move, prefer, seek, toggle, usePlayer } from '../store'
 import { Art, Favorite, Icon, Range, time } from './common'
 import type { Overlay } from './Sidebar'
+import { modeName, nextMode } from '../core/playback'
 function Timeline() {
   const duration = usePlayer((s) => s.duration),
     position = usePlayer((s) => s.position)
@@ -32,14 +33,7 @@ export function Transport() {
   return (
     <section className="transport">
       <div className="buttons">
-        <Icon
-          title="随机播放"
-          className={mode === 'shuffle' ? 'active' : ''}
-          onClick={() => usePlayer.setState({ mode: mode === 'shuffle' ? 'loop' : 'shuffle' })}
-        >
-          <Shuffle />
-        </Icon>
-        <Icon title="上一首" onClick={() => move(-1)}>
+        <Icon title="上一首" className="skip" onClick={() => move(-1)}>
           <SkipBack fill="currentColor" />
         </Icon>
         <Icon title={busy ? '取消加载' : playing ? '暂停' : '播放'} className="play" onClick={toggle}>
@@ -51,15 +45,15 @@ export function Transport() {
             <Play className="ml-0.5" fill="currentColor" />
           )}
         </Icon>
-        <Icon title="下一首" onClick={() => move(1)}>
+        <Icon title="下一首" className="skip" onClick={() => move(1)}>
           <SkipForward fill="currentColor" />
         </Icon>
         <Icon
-          title={mode === 'repeat' ? '列表循环' : '单曲循环'}
-          className={mode === 'repeat' ? 'active' : ''}
-          onClick={() => usePlayer.setState({ mode: mode === 'repeat' ? 'loop' : 'repeat' })}
+          title={modeName[mode] + ' · 点击切换'}
+          className={'mode' + (mode === 'loop' ? '' : ' active')}
+          onClick={() => usePlayer.setState({ mode: nextMode(mode) })}
         >
-          {mode === 'repeat' ? <Repeat1 /> : <Repeat />}
+          {mode === 'repeat' ? <Repeat1 /> : mode === 'shuffle' ? <Shuffle /> : <Repeat />}
         </Icon>
       </div>
       <Timeline />

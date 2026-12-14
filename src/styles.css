@@ -781,8 +781,7 @@ h2 {
 .buttons .icon {
   color: var(--text);
 }
-.buttons .icon:first-child:not(.active),
-.buttons .icon:last-child:not(.active) {
+.buttons .icon.mode:not(.active) {
   color: var(--muted);
 }
 .buttons .active {
@@ -804,13 +803,12 @@ h2 {
   width: 21px;
   height: 21px;
 }
-.buttons .icon:nth-child(even) svg {
+.buttons .skip svg {
   width: 19px;
   height: 19px;
   stroke-width: 2.5;
 }
-.buttons .icon:first-child svg,
-.buttons .icon:last-child svg {
+.buttons .mode svg {
   width: 18px;
   height: 18px;
 }
