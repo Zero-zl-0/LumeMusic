@@ -55,7 +55,7 @@ function Folder() {
 function Summary({ song }: { song: SongMeta }) {
   return (
     <div className="download-song">
-      <Art url={song.cover} />
+      <Art url={song.cover} track={song} />
       <div className="min-w-0">
         <div className="flex items-center gap-2">
           <strong className="truncate">{song.title}</strong>

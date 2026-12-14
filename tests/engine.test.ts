@@ -208,7 +208,8 @@ describe('歌词与适配器', () => {
     const { plugins } = createOfficial(async ({ url }) => ({
       url,
       status: 200,
-      body: JSON.stringify(bodies.shift()),
+      // NetEase search results without a cover also request song details.
+      body: JSON.stringify(url.includes('song/detail') ? { songs: [] } : bodies.shift()),
       headers: {},
       binary: false,
     }))

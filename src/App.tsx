@@ -107,7 +107,7 @@ function Home({ go }: Pick<Navigation, 'go'>) {
         {Array.from({ length: 6 }, (_, i) => moods[((offset + i) % 9) + 1]).map((p) => (
           <article key={p.id} className="card">
             <button className="w-full text-left" onClick={() => go(p.id)}>
-              <Art url={p.tracks[0].cover} />
+              <Art url={p.tracks[0].cover} track={p.tracks[0]} />
               <strong>{p.title}</strong>
               <small>{p.description}</small>
             </button>
@@ -152,7 +152,7 @@ function Listing({
   return (
     <>
       <div className="list-title">
-        {cover && <Art url={cover} />}
+        {cover && <Art url={cover} track={items[0]} />}
         <div className="min-w-0">
           <h1 className="truncate">{title}</h1>
           <p>{items.length} 首歌曲</p>

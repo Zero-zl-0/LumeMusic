@@ -84,7 +84,7 @@ export function Collect({
       {!!items.length &&
         lists.map((p) => (
           <button key={p.id} className="choose-list" disabled={busy} onClick={() => void commit(p)}>
-            <Art url={p.tracks[0]?.cover} />
+            <Art url={p.tracks[0]?.cover} track={p.tracks[0]} />
             <span className="truncate">{p.title}</span>
             <small>{p.tracks.length} 首</small>
             <ArrowRight />

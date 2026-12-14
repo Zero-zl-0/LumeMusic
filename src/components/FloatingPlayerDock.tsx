@@ -72,7 +72,7 @@ export function FloatingPlayerDock({ modal }: { modal: (v: Overlay) => void }) {
     <footer className={'glass dock ' + (playing ? 'playing' : '')}>
       <div className="now">
         <button title="展开播放页" onClick={() => modal('lyrics')}>
-          <Art url={cover || track.cover} />
+          <Art url={cover || track.cover} track={track} />
         </button>
         <button className="text-left min-w-0" onClick={() => modal('lyrics')}>
           <span className="dock-track" title={status ? '播放音源 · ' + status : undefined}>

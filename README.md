@@ -1,4 +1,4 @@
-# LumeMusic 0.2.11
+# LumeMusic 0.2.12
 
 Windows x64 首发的跨平台聚合播放器。项目使用 React 19、严格模式 TypeScript 5、Tailwind CSS 4、Vite、Tauri 2、Zustand + Immer、TanStack Query 和 SQLite。页面展示的十首器乐曲在设备上合成。歌名、艺名、专辑和插图是为这个项目创作的演示内容。
 
@@ -11,6 +11,12 @@ Windows 安装了 WebView2 Runtime 后可以直接运行发布目录中的 `Lume
 「本地音乐」接受多选文件，将音频副本保存在当前客户端的 IndexedDB 中，按文件名、大小和修改时间区分文件。按「歌手 - 歌曲名」命名可以自动拆分歌手。软件不修改原始音乐文件。SQLite 存储歌单、收藏、历史、歌词、插件及偏好。Windows 正式版数据库位于应用配置目录下的 `com.glassmusic.player/glassmusic.db`。
 
 源码、问题反馈和下载地址见 [Zero-zl-0/LumeMusic](https://github.com/Zero-zl-0/LumeMusic)。
+
+## 0.2.12 Windows 歌单封面补齐
+
+- 网易云搜索接口只返回专辑封面 ID 而不返回封面地址，导致搜到的歌曲以及由它们加入歌单、收藏、最近播放的曲目没有封面。搜索结果现在通过歌曲详情接口补齐封面和音质大小。
+- 已保存但缺少封面的曲目在列表、播放队列、底部播放器和听歌页显示时按平台重新获取封面并缓存：网易云使用歌曲详情，QQ 音乐用专辑 mid 拼接封面地址，酷狗和酷我使用对应接口。QQ 曲库中确实没有专辑的歌曲仍显示默认图标。
+- 新增缺失封面补齐与平台封面解析的单元测试，并同步更新搜索响应测试的模拟数据。
 
 ## 0.2.11 Windows 窗口四角与弹窗滚动修复
 
@@ -209,7 +215,7 @@ LumeMusic/
 │     ├─ FloatingPlayerDock.tsx · Immersive.tsx 播放控制、唱片转盘、歌词与评论
 │     ├─ SongComments.tsx                       评论列表、排序、翻页和歌曲评论弹窗
 │     └─ common.tsx                             歌曲列表、封面、对话框和控件
-└─ tests/engine.test.ts · lume.test.ts · lx-playback.test.ts · search.test.ts · downloads.test.ts · playback.test.ts · comments.test.ts · browser_smoke.py  单元测试与浏览器回归
+└─ tests/engine.test.ts · lume.test.ts · lx-playback.test.ts · search.test.ts · downloads.test.ts · playback.test.ts · comments.test.ts · covers.test.ts · browser_smoke.py  单元测试与浏览器回归
 ```
 
 ## 2. 原生代理和权限

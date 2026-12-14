@@ -17,7 +17,7 @@ import {
 import { CommentsDialog } from './SongComments'
 import { DownloadSheet } from './Downloads'
 import { desktop, media } from '../adapters/platform'
-import { enqueue, like, liked, play, toggle, usePlayer } from '../store'
+import { enqueue, like, liked, official, play, toggle, usePlayer } from '../store'
 import { Collect } from './CollectionDialogs'
 import { visit } from '../accounts'
 import { displayPlatform } from '../core/playlist/mixed'
@@ -77,11 +77,35 @@ export function useCover(url?: string, visible = true) {
       ? url
       : undefined
 }
-export function Art({ url, className = '' }: { url?: string; className?: string }) {
+// Songs saved without artwork (older search results, imported lists) look up
+// their cover from the platform once they scroll into view.
+export function useTrackCover(track?: Track, visible = true) {
+  const stored = track?.cover
+  const missing = !!track && !stored && remote(track)
+  const { data } = useQuery({
+    queryKey: ['track-cover', track ? keyOf(track) : ''],
+    queryFn: () => official.cover(track as SongMeta),
+    enabled: missing && visible,
+    staleTime: 24 * 3600000,
+    gcTime: 24 * 3600000,
+    retry: 1,
+  })
+  return stored || data || undefined
+}
+export function Art({
+  url,
+  track,
+  className = '',
+}: {
+  url?: string
+  track?: Track
+  className?: string
+}) {
   const root = useRef<HTMLSpanElement>(null)
   const [visible, set] = useState(false)
   const [failed, fail] = useState<string>()
-  const src = useCover(url, visible)
+  const resolved = useTrackCover(track, visible)
+  const src = useCover(url || resolved, visible)
   useEffect(() => {
     if (!root.current || visible) return
     const observer = new IntersectionObserver((entries) => {
@@ -171,7 +195,7 @@ export function TrackList({
             >
               {rank && <span className="rank">{i + 1}</span>}
               <span className="relative">
-                <Art url={t.cover} />
+                <Art url={t.cover} track={t} />
                 <span className="song-play">
                   {live ? <Pause fill="currentColor" /> : <Play fill="currentColor" />}
                 </span>

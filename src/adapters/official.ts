@@ -246,6 +246,21 @@ export function createOfficial(http: Http) {
       }
     })
     if (rows.length && !items.length) throw new Error(names[p] + ' 返回了无法识别的曲目')
+    // NetEase's web search only returns album picId, not a cover URL; fill
+    // missing covers from the song detail API so new results carry artwork.
+    if (p === 'netease' && items.some((item) => !item.cover)) {
+      try {
+        const extra = await neteaseDetails(items.filter((item) => !item.cover).map((item) => item.id))
+        for (const item of items) {
+          const detail = extra[item.id]
+          if (item.cover || !detail) continue
+          if (detail.cover) item.cover = detail.cover
+          if (detail.sizes) item.details = { ...item.details, sizes: detail.sizes }
+        }
+      } catch {
+        // Search stays usable when the detail request fails.
+      }
+    }
     return items
   }
   async function kgDetail(id: string) {
@@ -360,6 +375,46 @@ export function createOfficial(http: Http) {
       }
     }
   }
+  // Cover lookup for songs saved without artwork (older search results,
+  // imported lists, etc.).
+  async function cover(t: SongMeta): Promise<string> {
+    if (t.cover) return t.cover
+    const id = enc(t.id)
+    switch (t.platform) {
+      case 'netease': {
+        const row = arr((await get(base + 'song/detail?ids=%5B' + id + '%5D')).songs)[0]
+        return row ? (mapTrack('netease', row).cover ?? '') : ''
+      }
+      case 'qq': {
+        const payload = {
+          comm: { format: 'json', ct: 24, cv: 0 },
+          req: {
+            module: 'music.pf_song_detail_svr',
+            method: 'get_song_detail_yqq',
+            param: { song_mid: t.id },
+          },
+        }
+        const data = await get(
+          'https://u.y.qq.com/cgi-bin/musicu.fcg?format=json&data=' + enc(JSON.stringify(payload)),
+        )
+        const mid = str(obj(obj(obj(obj(data.req).data).track_info).album).mid)
+        return mid
+          ? (secure('https://y.gtimg.cn/music/photo_new/T002R300x300M000' + mid + '.jpg') ?? '')
+          : ''
+      }
+      case 'kugou':
+        return secure((await kgDetail(t.id)).img) ?? ''
+      case 'kuwo':
+        return (
+          secure(
+            await text(
+              'https://artistpicserver.kuwo.cn/pic.web?corp=kuwo&type=rid_pic&pictype=album&size=500&rid=' +
+                id,
+            ),
+          ) ?? ''
+        )
+    }
+  }
   const plugins: ISourcePlugin[] = platforms.map((p) => ({
     meta: {
       id: p,
@@ -379,25 +434,7 @@ export function createOfficial(http: Http) {
       platform === p ? search(p, keyword, page, limit) : Promise.resolve([]),
     getMusicUrl: music,
     getLyric: lyric,
-    async getPic(t) {
-      if (t.cover) return t.cover
-      if (p === 'netease')
-        return (
-          mapTrack(p, arr((await get(base + 'song/detail?ids=%5B' + enc(t.id) + '%5D')).songs)[0])
-            .cover ?? ''
-        )
-      if (p === 'kugou') return secure((await kgDetail(t.id)).img) ?? ''
-      if (p === 'kuwo')
-        return (
-          secure(
-            await text(
-              'https://artistpicserver.kuwo.cn/pic.web?corp=kuwo&type=rid_pic&pictype=album&size=500&rid=' +
-                enc(t.id),
-            ),
-          ) ?? ''
-        )
-      return ''
-    },
+    getPic: (t) => cover(t),
   }))
   async function kgList(path: string) {
     const html = await text(kg + path)
@@ -539,5 +576,5 @@ export function createOfficial(http: Http) {
     }
     return extras
   }
-  return { plugins, reader, charts, neteaseDetails }
+  return { plugins, reader, charts, neteaseDetails, cover }
 }

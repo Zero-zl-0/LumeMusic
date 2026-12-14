@@ -72,7 +72,7 @@ export function Sidebar({ page, go, modal }: Navigation) {
               className={'nav mini ' + (page === p.id ? 'selected' : '')}
               onClick={() => go(p.id)}
             >
-              <Art url={p.tracks[0]?.cover} />
+              <Art url={p.tracks[0]?.cover} track={p.tracks[0]} />
               <span className="truncate">{p.title}</span>
             </button>
           ))}

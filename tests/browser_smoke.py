@@ -68,6 +68,8 @@ def main():
             expect(disc).to_have_css("animation-play-state", "running")
             page.locator(".record").click()
             expect(disc).to_have_css("animation-play-state", "paused")
+            # The compositor can take a moment to settle on the paused frame.
+            page.wait_for_timeout(150)
             angle = disc.evaluate("el=>getComputedStyle(el).transform")
             page.wait_for_timeout(250)
             assert angle == disc.evaluate("el=>getComputedStyle(el).transform")

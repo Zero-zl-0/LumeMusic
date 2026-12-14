@@ -11,7 +11,7 @@ import {
 } from 'lucide-react'
 import { output, seek, usePlayer, loadLyrics, notify, toggle, prefer } from '../store'
 import { coverScale } from '../core/artwork'
-import { Icon, Range, useCover } from './common'
+import { Icon, Range, useCover, useTrackCover } from './common'
 import { desktop } from '../adapters/platform'
 import { keyOf, remote, type SongMeta } from '../core/source-engine/types'
 import { Transport } from './FloatingPlayerDock'
@@ -304,7 +304,8 @@ export function Immersive({ close }: { close: () => void }) {
   const [download, choose] = useState<SongMeta>()
   const input = useRef<HTMLInputElement>(null)
   const root = useRef<HTMLDivElement>(null)
-  const src = useCover(url)
+  const resolved = useTrackCover(t)
+  const src = useCover(url || resolved)
   const key = keyOf(t)
   const importFile = () => input.current?.click()
   useLayoutEffect(() => {
