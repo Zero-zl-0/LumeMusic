@@ -12,8 +12,18 @@ import {
   type Quality,
   type Lyrics,
 } from '../core/source-engine/types'
-import type { PlaylistReader, Target, Page } from '../core/playlist/importer'
+import { importPlaylist, type Playlist, type PlaylistReader, type Target, type Page } from '../core/playlist/importer'
 type Obj = Record<string, unknown>
+export type Recommendation = {
+  platform: Platform
+  id: string
+  title: string
+  cover?: string
+  author?: string
+  description?: string
+  playCount?: number
+  trackCount?: number
+}
 function obj(x: unknown): Obj {
   return x !== null && typeof x === 'object' && !Array.isArray(x) ? (x as Obj) : {}
 }
@@ -190,6 +200,65 @@ export function mapTrack(platform: Platform, item: Obj): SongMeta {
         : (album.picUrl ?? album.blurPicUrl ?? s.img ?? s.pic ?? s.imgurl ?? s.Image),
     ),
   })
+}
+function count(x: unknown) {
+  const n = Number(x)
+  return Number.isFinite(n) && n >= 0 ? n : undefined
+}
+export function mapRecommendations(platform: Platform, response: unknown, limit = 20) {
+  const box = obj(response)
+  let rows: Recommendation[]
+  if (platform === 'netease') {
+    rows = arr(box.result).map((item) => ({
+      platform,
+      id: str(item.id),
+      title: str(item.name) || names[platform] + '推荐歌单',
+      cover: secure(item.picUrl),
+      description: str(item.copywriter) || undefined,
+      playCount: count(item.playCount),
+      trackCount: count(item.trackCount),
+    }))
+  } else if (platform === 'qq') {
+    rows = arr(obj(obj(obj(box.playlist).data).FeedRsp).List).map((entry) => {
+      const basic = obj(obj(entry.Playlist).basic)
+      const cover = obj(basic.cover)
+      return {
+        platform,
+        id: str(basic.tid),
+        title: str(basic.title) || names[platform] + '推荐歌单',
+        cover: secure(cover.medium_url ?? cover.default_url),
+        description:
+          str(String(basic.desc ?? '').replace(/<br\s*\/?>/gi, ' ')).replace(/\s+/g, ' ').slice(0, 240) ||
+          undefined,
+        author: str(obj(basic.creator).nick) || undefined,
+        playCount: count(basic.play_cnt),
+        trackCount: count(basic.song_cnt),
+      }
+    })
+  } else if (platform === 'kugou') {
+    rows = arr(obj(obj(box.plist).list).info).map((item) => ({
+      platform,
+      id: str(item.specialid),
+      title: str(item.specialname) || names[platform] + '推荐歌单',
+      cover: secure(item.imgurl),
+      description: str(item.intro).slice(0, 240) || undefined,
+      author: str(item.username) || undefined,
+      playCount: count(item.playcount),
+      trackCount: count(item.songcount),
+    }))
+  } else {
+    rows = arr(obj(box.data).data).map((item) => ({
+      platform,
+      id: str(item.id),
+      title: str(item.name) || names[platform] + '推荐歌单',
+      cover: secure(item.img),
+      description: str(item.digest) || str(item.info) || undefined,
+      author: str(item.uname) || undefined,
+      playCount: count(item.listencnt),
+      trackCount: count(item.total),
+    }))
+  }
+  return rows.filter((item) => item.id && item.id !== '0').slice(0, Math.max(0, limit))
 }
 export function createOfficial(http: Http) {
   const text = async (url: string) => {
@@ -483,6 +552,39 @@ export function createOfficial(http: Http) {
         ).map((r) => mapTrack(p, r))
     }
   }
+  async function recommend(p: Platform, limit = 12) {
+    const n = Math.max(1, Math.min(30, Math.floor(limit)))
+    const url = {
+      netease: base + 'personalized/playlist?limit=' + n + '&offset=0',
+      qq:
+        'https://u.y.qq.com/cgi-bin/musicu.fcg?loginUin=0&hostUin=0&format=json&inCharset=utf-8&outCharset=utf-8&notice=0&platform=wk_v15.json&needNewCode=0&data=' +
+        enc(
+          JSON.stringify({
+            comm: { cv: 1602, ct: 20 },
+            playlist: {
+              module: 'music.playlist.PlaylistSquare',
+              method: 'GetRecommendWhole',
+              param: { IsReqFeed: true, FeedReq: { From: 0, Size: n } },
+            },
+          }),
+        ),
+      kugou: 'https://m.kugou.com/plist/index?json=true',
+      kuwo:
+        'https://wapi.kuwo.cn/api/pc/classify/playlist/getRcmPlayList?loginUid=0&loginSid=0&appUid=76039576&pn=0&rn=' +
+        n +
+        '&order=hot',
+    }[p]
+    const r = await get(url)
+    if (
+      (p === 'netease' && Number(r.code) !== 200) ||
+      (p === 'qq' && Number(r.code) !== 0) ||
+      (p === 'kuwo' && Number(r.code) !== 200)
+    )
+      throw new Error(names[p] + ' 推荐暂不可用')
+    const items = mapRecommendations(p, r, n)
+    if (!items.length) throw new Error(names[p] + ' 没有返回推荐歌单')
+    return items
+  }
   const cache = new Map<
     string,
     { time: number; promise: Promise<{ title: string; rows: Obj[]; total: number }> }
@@ -558,6 +660,19 @@ export function createOfficial(http: Http) {
     } else songs = slice.map((row) => mapTrack(p, row))
     return { title: data.title, total: data.total, songs, publicOnly: p === 'kugou' }
   }
+  async function playlist(platform: Platform, playlistId: string) {
+    let result: Playlist | undefined
+    await importPlaylist(
+      { platform, playlistId },
+      reader,
+      async (list) => {
+        result = list
+      },
+      () => {},
+    )
+    if (!result) throw new Error('歌单读取失败')
+    return result
+  }
   async function neteaseDetails(ids: string[]) {
     const extras: Record<string, { cover?: string; sizes?: NonNullable<SongMeta['details']>['sizes'] }> =
       {}
@@ -576,5 +691,5 @@ export function createOfficial(http: Http) {
     }
     return extras
   }
-  return { plugins, reader, charts, neteaseDetails, cover }
+  return { plugins, reader, charts, recommend, playlist, neteaseDetails, cover }
 }

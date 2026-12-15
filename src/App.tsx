@@ -47,6 +47,7 @@ import {
 import { Settings, Accounts, About } from './components/Preferences'
 import { UpdatePrompt } from './components/UpdatePrompt'
 import { PlayQueue } from './components/PlayQueue'
+import { Discover } from './components/Discover'
 import { checkForUpdate } from './update'
 import { Collect, ExportPlaylist } from './components/CollectionDialogs'
 import type { Playlist } from './core/playlist/importer'
@@ -235,6 +236,42 @@ function Listing({
     </>
   )
 }
+function RecommendedPlaylist({ platform, playlistId }: { platform: Platform; playlistId: string }) {
+  const q = useQuery({
+    queryKey: ['recommend-playlist', platform, playlistId],
+    retry: 1,
+    staleTime: 5 * 60 * 1000,
+    queryFn: async () => {
+      if (!native) throw new Error('在线歌单需要在客户端中查看')
+      const list = await official.playlist(platform, playlistId)
+      if (!list.tracks.length) throw new Error('歌单为空')
+      return list
+    },
+  })
+  if (q.isPending)
+    return (
+      <div className="empty">
+        <LoaderCircle className="animate-spin" />
+        正在加载歌单
+      </div>
+    )
+  if (q.isError)
+    return (
+      <div className="empty">
+        {message(q.error)}
+        <button className="sub" onClick={() => void q.refetch()}>
+          重试
+        </button>
+      </div>
+    )
+  return (
+    <Listing
+      title={q.data.title}
+      items={q.data.tracks}
+      cover={q.data.tracks[0]?.cover}
+    />
+  )
+}
 function Charts() {
   const [platform, set] = useState<Platform>('netease')
   const disabled = usePlayer((s) => s.disabled)
@@ -283,9 +320,20 @@ function Page(nav: Navigation) {
   const lists = usePlayer((s) => s.playlists),
     fav = usePlayer((s) => s.favorites),
     history = usePlayer((s) => s.history)
-  if (page === 'home') return <Home go={go} />
+  if (page === 'home') return native ? <Discover go={go} /> : <Home go={go} />
   if (page === 'downloads' && desktop) return <Downloads />
   if (page === 'charts') return <Charts />
+  if (page.startsWith('rec:')) {
+    const [, platform, ...rest] = page.split(':')
+    if (platforms.includes(platform as Platform) && rest.length)
+      return (
+        <RecommendedPlaylist
+          key={page}
+          platform={platform as Platform}
+          playlistId={rest.join(':')}
+        />
+      )
+  }
   if (page.startsWith('search:'))
     return <SearchResults key={page} term={page.slice(7)} manage={() => nav.modal('sources')} />
   if (page === 'library')

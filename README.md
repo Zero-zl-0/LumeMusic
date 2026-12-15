@@ -1,4 +1,4 @@
-# LumeMusic 0.3.2
+# LumeMusic 0.3.3
 
 Windows x64 与 Android 双端发布的跨平台聚合播放器。项目使用 React 19、严格模式 TypeScript 5、Tailwind CSS 4、Vite、Tauri 2、Zustand + Immer、TanStack Query 和 SQLite。页面展示的十首器乐曲在设备上合成。歌名、艺名、专辑和插图是为这个项目创作的演示内容。
 
@@ -11,6 +11,10 @@ Windows 安装了 WebView2 Runtime 后可以直接运行发布目录中的 `Lume
 「本地音乐」接受多选文件，将音频副本保存在当前客户端的 IndexedDB 中，按文件名、大小和修改时间区分文件。按「歌手 - 歌曲名」命名可以自动拆分歌手。软件不修改原始音乐文件。SQLite 存储歌单、收藏、历史、歌词、插件及偏好。Windows 正式版数据库位于应用配置目录下的 `com.lumemusic.player/lumemusic.db`。
 
 源码、问题反馈和下载地址见 [Zero-zl-0/LumeMusic](https://github.com/Zero-zl-0/LumeMusic)。
+
+## 0.3.3 发现音乐接入各平台推荐歌单并升级到 0.3.3
+
+- 「发现音乐」在原生客户端中展示网易云、QQ 音乐、酷狗和酷我的公开推荐歌单，支持切换平台、查看每日推荐歌单详情、立即播放和刷新；这些公开接口无需登录，浏览器预览继续显示离线演示内容。
 
 ## 0.3.2 快捷键、播放队列与数据标识更新
 
@@ -226,7 +230,7 @@ LumeMusic/
 │  ├─ main.tsx · App.tsx · store.ts             页面、查询缓存、队列与播放协调
 │  ├─ downloads.ts · downloads.css              下载队列与界面样式
 │  ├─ accounts.ts                               个人页观察、同步和失败重试
-│  ├─ styles.css · immersive.css · layers.css · library.css · search.css · queue.css · shortcuts.css     玻璃色板、听歌页、布局、动效和窄屏规则
+│  ├─ styles.css · immersive.css · layers.css · library.css · search.css · queue.css · shortcuts.css · discover.css     玻璃色板、听歌页、布局、动效和窄屏规则
 │  └─ components/
 │     ├─ AmbientFluidBackground.tsx             专辑色彩提取与动效
 │     ├─ Sidebar.tsx · TitleBar.tsx             导航、搜索和窗口操作
@@ -238,9 +242,10 @@ LumeMusic/
 │     ├─ FloatingPlayerDock.tsx · Immersive.tsx 播放控制、唱片转盘、歌词与评论
 │     ├─ PlayQueue.tsx                          播放队列管理、批量移除与拖动排序
 │     ├─ ShortcutSettings.tsx                   自定义快捷键录制、清除与校验
+│     ├─ Discover.tsx                           平台每日推荐歌单与发现页
 │     ├─ SongComments.tsx                       评论列表、排序、翻页和歌曲评论弹窗
 │     └─ common.tsx                             歌曲列表、封面、对话框和控件
-└─ tests/engine.test.ts · lume.test.ts · lx-playback.test.ts · search.test.ts · downloads.test.ts · playback.test.ts · queue.test.ts · shortcuts.test.ts · comments.test.ts · covers.test.ts · browser_smoke.py  单元测试与浏览器回归
+└─ tests/engine.test.ts · lume.test.ts · lx-playback.test.ts · search.test.ts · downloads.test.ts · playback.test.ts · queue.test.ts · shortcuts.test.ts · discover.test.ts · comments.test.ts · covers.test.ts · browser_smoke.py  单元测试与浏览器回归
 ```
 
 ## 2. 原生代理和权限

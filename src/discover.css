@@ -1,0 +1,59 @@
+.discover-head {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 16px;
+  flex-wrap: wrap;
+  margin: 8px 0 18px;
+}
+.discover-head h1 {
+  margin: 0;
+}
+.discover-head p {
+  margin: 4px 0 0;
+  color: var(--muted);
+  font-size: 13px;
+}
+.discover-tabs {
+  margin: 0;
+}
+.discover-refresh {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}
+.discover-open {
+  color: #fff;
+}
+.discover-head + .hero .hero-title {
+  font-size: clamp(26px, 2.7vw, 46px);
+  max-width: 76%;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+  text-align: left;
+}
+.discover-head + .hero .hero-copy p {
+  max-width: 72%;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+@media (max-width: 760px) {
+  .discover-head {
+    align-items: flex-start;
+    margin-top: 0;
+  }
+  .discover-head h1 {
+    font-size: 24px;
+  }
+  .discover-tabs {
+    width: 100%;
+  }
+  .discover-head + .hero .hero-title,
+  .discover-head + .hero .hero-copy p {
+    max-width: 88%;
+  }
+}
