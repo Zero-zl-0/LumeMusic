@@ -1,4 +1,4 @@
-# LumeMusic 0.3.1
+# LumeMusic 0.3.2
 
 Windows x64 与 Android 双端发布的跨平台聚合播放器。项目使用 React 19、严格模式 TypeScript 5、Tailwind CSS 4、Vite、Tauri 2、Zustand + Immer、TanStack Query 和 SQLite。页面展示的十首器乐曲在设备上合成。歌名、艺名、专辑和插图是为这个项目创作的演示内容。
 
@@ -12,12 +12,15 @@ Windows 安装了 WebView2 Runtime 后可以直接运行发布目录中的 `Lume
 
 源码、问题反馈和下载地址见 [Zero-zl-0/LumeMusic](https://github.com/Zero-zl-0/LumeMusic)。
 
+## 0.3.2 快捷键、播放队列与数据标识更新
+
+- 应用标识由 `com.glassmusic.player` 改为 `com.lumemusic.player`，SQLite 数据库名改为 `lumemusic.db`，浏览器本地键改为 `lumemusic-`，本地音频 IndexedDB 改为 `lumemusic-media`。Windows 桌面端首次启动会整体迁移旧标识目录中的配置、WebView 数据和平台登录数据，并重命名数据库；Android 包名变化后旧版数据不会自动迁移。
+- 播放队列支持清空、批量选择和移除歌曲，以及长按歌曲、鼠标直接拖动或拖动手柄调整队列中的播放顺序；清空后或移除后队列为空时停止播放。
+- 设置新增「快捷键」：可自定义播放/暂停、上一首和下一首快捷键，并可单独清除。桌面端在窗口失焦时也会全局生效，其他平台在应用内获得键盘焦点时生效；快捷键至少需要一个 Ctrl、Alt 或 Win/Cmd 修饰键，录制时按 Esc 取消。原有媒体键与空格播放/暂停保持可用。
+
 ## 0.3.1 Android 启动图标
 
 - Android 启动器图标改用 LumeMusic 标志：使用自适应图标（白色声波前景与品牌紫背景），并保留圆角与圆形旧式图标供 Android 7 使用。删除 Tauri 模板自带的默认图标资源。
-- 应用标识由 `com.glassmusic.player` 改为 `com.lumemusic.player`，SQLite 数据库名改为 `lumemusic.db`，浏览器本地键改为 `lumemusic-`，本地音频 IndexedDB 改为 `lumemusic-media`。Windows 桌面端首次启动会整体迁移旧标识目录中的配置、WebView 数据和平台登录数据，并重命名数据库；Android 包名变化后旧版数据不会自动迁移。
-- 播放队列支持清空、批量选择和移除歌曲，以及长按歌曲或拖动手柄调整队列中的播放顺序；清空后或移除后队列为空时停止播放。
-- 设置新增「快捷键」：可自定义播放/暂停、上一首和下一首快捷键，并可单独清除。桌面端在窗口失焦时也会全局生效，其他平台在应用内获得键盘焦点时生效；快捷键至少需要一个 Ctrl、Alt 或 Win/Cmd 修饰键，录制时按 Esc 取消。原有媒体键与空格播放/暂停保持可用。
 
 ## 0.3.0 Android 客户端与双端发布
 
