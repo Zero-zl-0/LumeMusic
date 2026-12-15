@@ -5,6 +5,8 @@ mod downloads;
 #[cfg(windows)]
 mod frame;
 mod http_proxy;
+#[cfg(desktop)]
+mod migrate;
 #[cfg(mobile)]
 mod mobile;
 mod platform;
@@ -72,6 +74,8 @@ fn setup_desktop(app: &tauri::App) -> tauri::Result<()> {
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
+    #[cfg(desktop)]
+    migrate::migrate_legacy_data();
     let app = tauri::Builder::default()
         .plugin(tauri_plugin_http::init())
         .plugin(tauri_plugin_opener::init())

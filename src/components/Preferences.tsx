@@ -6,6 +6,7 @@ import { desktop } from '../adapters/platform'
 import { openLink } from '../adapters/update'
 import { names, platforms, qualities } from '../core/source-engine/types'
 import { checkForUpdate, useUpdate } from '../update'
+import { ShortcutSettings } from './ShortcutSettings'
 const author = 'https://github.com/Zero-zl-0'
 const repository = 'https://github.com/Zero-zl-0/LumeMusic'
 export function About({ close }: { close: () => void }) {
@@ -159,6 +160,7 @@ export function Settings({
           on={lxOnly}
           toggle={() => prefer({ lxOnly: !lxOnly })}
         />
+        <ShortcutSettings />
         <h3>资料库与账号</h3>
         <Toggle
           label="记录搜索历史"

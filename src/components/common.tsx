@@ -294,11 +294,13 @@ export function Modal({
   close,
   children,
   wide = false,
+  toolbar,
 }: {
   title: string
   close: () => void
   children: ReactNode
   wide?: boolean
+  toolbar?: ReactNode
 }) {
   const dialog = useRef<HTMLDialogElement>(null)
   useEffect(() => {
@@ -328,6 +330,7 @@ export function Modal({
           <X />
         </Icon>
       </header>
+      {toolbar && <div className="modal-toolbar">{toolbar}</div>}
       <div className="modal-body">{children}</div>
     </dialog>
   )

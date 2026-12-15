@@ -21,6 +21,8 @@ import {
 import { decodeKrc, parseLyrics } from './core/lyrics'
 import type { Playlist } from './core/playlist/importer'
 import { advance, type PlayMode } from './core/playback'
+import { removeQueueTracks, reorderQueueTracks } from './core/queue'
+import { emptyShortcuts, type Shortcuts } from './core/shortcuts'
 export const official = createOfficial(http)
 export const sandbox = new Sandbox(http)
 export const output = new AudioOutput()
@@ -38,6 +40,7 @@ type Preferences = {
   volume: number
   quality: Quality
   disabled: string[]
+  shortcuts: Shortcuts
 }
 interface State extends Preferences {
   queue: Track[]
@@ -72,6 +75,7 @@ const defaults: Preferences = {
   crossfade: 1.5,
   volume: 0.68,
   disabled: [],
+  shortcuts: { ...emptyShortcuts },
   quality: 'hires',
 }
 export const usePlayer = create<State>()(
@@ -122,7 +126,14 @@ export async function init() {
       library.read<Playlist>('playlists'),
       library.read<PluginRecord>('plugins'),
     ])
-    update({ ...settings[0], history, favorites, playlists, plugins })
+    update({
+      ...settings[0],
+      shortcuts: { ...emptyShortcuts, ...settings[0]?.shortcuts },
+      history,
+      favorites,
+      playlists,
+      plugins,
+    })
     output.setVolume(state().volume)
   } catch (e) {
     notify('资料库打开失败 · ' + message(e))
@@ -220,6 +231,27 @@ export function enqueue(t: Track) {
   })
   notify('已在播放队列中')
 }
+export function removeFromQueue(keys: string[]) {
+  const remove = new Set(keys)
+  if (!remove.size) return
+  const old = state().queue
+  const next = removeQueueTracks(old, remove)
+  if (next.length === old.length) return
+  if (!next.length) stop()
+  update({ queue: next })
+  notify(next.length ? '已从播放队列移除 ' + (old.length - next.length) + ' 首' : '播放队列已清空')
+}
+export function clearQueue() {
+  if (!state().queue.length) return
+  stop()
+  update({ queue: [] })
+  notify('播放队列已清空')
+}
+export function reorderQueue(from: number, to: number) {
+  const old = state().queue
+  const next = reorderQueueTracks(old, from, to)
+  if (next !== old) update({ queue: next })
+}
 
 let operation: AbortController | undefined
 let autoStarted = false
@@ -259,7 +291,10 @@ export function seek(value: number) {
 }
 export function move(dir: number, auto = false) {
   const { queue, current, mode } = state()
-  if (!queue.length) return
+  if (!queue.length) {
+    if (auto) stop()
+    return
+  }
   const index = queue.findIndex((t) => keyOf(t) === keyOf(current))
   const next = advance(index, queue.length, mode, dir, auto)
   if (next < 0) return

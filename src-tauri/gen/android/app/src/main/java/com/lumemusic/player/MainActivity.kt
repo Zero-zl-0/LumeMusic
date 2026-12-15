@@ -1,4 +1,4 @@
-package com.glassmusic.player
+package com.lumemusic.player
 
 import android.os.Bundle
 import androidx.activity.enableEdgeToEdge

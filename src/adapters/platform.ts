@@ -3,8 +3,11 @@ import { getCurrentWindow } from '@tauri-apps/api/window'
 import { register, unregister } from '@tauri-apps/plugin-global-shortcut'
 import Database from '@tauri-apps/plugin-sql'
 import type { Http, HttpReply, Track } from '../core/source-engine/types'
+import { shortcutActions, type ShortcutAction, type Shortcuts } from '../core/shortcuts'
 export const native = isTauri()
 export const desktop = native && !/Android|iPhone|iPad/i.test(navigator.userAgent)
+export const mac =
+  /Macintosh|Mac OS X/i.test(navigator.userAgent) && !/Android|iPhone|iPad/i.test(navigator.userAgent)
 export const http: Http = async (request) => {
   if (!native) throw new Error('在线音源需要在 LumeMusic 桌面端或移动端使用')
   return invoke<HttpReply>('http_proxy', { request })
@@ -87,6 +90,72 @@ export async function bindMedia(controls: {
     if (registered.length) void unregister(registered)
   }
 }
+export type ShortcutFailure = { action: ShortcutAction; shortcut: string; error: string }
+let shortcutKeys: string[] = []
+let shortcutQueue: Promise<ShortcutFailure[]> = Promise.resolve([])
+let shortcutsSuspended = false
+let shortcutCapture: ((shortcut: string) => void) | undefined
+export function suspendShortcuts(value: boolean) {
+  shortcutsSuspended = value
+}
+export function setShortcutCapture(handler: ((shortcut: string) => void) | undefined) {
+  shortcutCapture = handler
+}
+export function bindPlaybackShortcuts(
+  shortcuts: Shortcuts,
+  controls: { toggle: () => void; next: () => void; previous: () => void },
+) {
+  if (!desktop) return Promise.resolve<ShortcutFailure[]>([])
+  const apply = async (): Promise<ShortcutFailure[]> => {
+    for (const shortcut of shortcutKeys) {
+      try {
+        await unregister(shortcut)
+      } catch (error) {
+        console.warn('撤销快捷键失败', shortcut, error)
+      }
+    }
+    shortcutKeys = []
+    const handlers: Record<ShortcutAction, () => void> = {
+      play: controls.toggle,
+      previous: controls.previous,
+      next: controls.next,
+    }
+    const failures: ShortcutFailure[] = []
+    const seen = new Set<string>()
+    for (const action of shortcutActions) {
+      const shortcut = shortcuts[action]?.trim()
+      if (!shortcut) continue
+      if (seen.has(shortcut)) {
+        failures.push({ action, shortcut, error: '与其他操作使用了相同的快捷键' })
+        continue
+      }
+      seen.add(shortcut)
+      try {
+        // Remove a stale registration left by a previous page or dev reload.
+        try {
+          await unregister(shortcut)
+        } catch {
+          // Not registered yet.
+        }
+        await register(shortcut, (event) => {
+          if (event.state !== 'Pressed') return
+          if (shortcutsSuspended) shortcutCapture?.(shortcut)
+          else handlers[action]()
+        })
+        shortcutKeys.push(shortcut)
+      } catch (error) {
+        failures.push({
+          action,
+          shortcut,
+          error: error instanceof Error ? error.message : String(error),
+        })
+      }
+    }
+    return failures
+  }
+  shortcutQueue = shortcutQueue.catch(() => []).then(apply)
+  return shortcutQueue
+}
 export const metadata = (t: Track) => {
   if ('mediaSession' in navigator)
     navigator.mediaSession.metadata = new MediaMetadata({
@@ -97,7 +166,7 @@ export const metadata = (t: Track) => {
 }
 let connection: Promise<Database> | undefined
 async function sql() {
-  const db = await Database.load('sqlite:glassmusic.db')
+  const db = await Database.load('sqlite:lumemusic.db')
   for (const table of ['playlists', 'history', 'favorites', 'plugins', 'settings', 'lyrics']) {
     await db.execute(
       'CREATE TABLE IF NOT EXISTS ' +
@@ -107,12 +176,86 @@ async function sql() {
   }
   return db
 }
-const blobs = new Promise<IDBDatabase>((resolve, reject) => {
-  const req = indexedDB.open('glassmusic-media', 1)
-  req.onupgradeneeded = () => req.result.createObjectStore('audio')
-  req.onerror = () => reject(req.error)
-  req.onsuccess = () => resolve(req.result)
-})
+const AUDIO_STORE = 'audio'
+const BLOBS_DATABASE = 'lumemusic-media'
+const LEGACY_BLOBS_DATABASE = 'glassmusic-media'
+function openAudioDatabase(name: string, version?: number) {
+  return new Promise<IDBDatabase>((resolve, reject) => {
+    const request = version === undefined ? indexedDB.open(name) : indexedDB.open(name, version)
+    request.onupgradeneeded = () => {
+      if (!request.result.objectStoreNames.contains(AUDIO_STORE))
+        request.result.createObjectStore(AUDIO_STORE)
+    }
+    request.onerror = () => reject(request.error)
+    request.onsuccess = () => resolve(request.result)
+  })
+}
+function countAudio(db: IDBDatabase) {
+  return new Promise<number>((resolve, reject) => {
+    const request = db.transaction(AUDIO_STORE).objectStore(AUDIO_STORE).count()
+    request.onsuccess = () => resolve(request.result)
+    request.onerror = () => reject(request.error)
+  })
+}
+function readAudio(db: IDBDatabase) {
+  return new Promise<[IDBValidKey, unknown][]>((resolve, reject) => {
+    const entries: [IDBValidKey, unknown][] = []
+    const request = db.transaction(AUDIO_STORE).objectStore(AUDIO_STORE).openCursor()
+    request.onerror = () => reject(request.error)
+    request.onsuccess = () => {
+      const cursor = request.result
+      if (!cursor) {
+        resolve(entries)
+        return
+      }
+      entries.push([cursor.key, cursor.value])
+      cursor.continue()
+    }
+  })
+}
+function writeAudio(db: IDBDatabase, entries: [IDBValidKey, unknown][]) {
+  return new Promise<void>((resolve, reject) => {
+    const transaction = db.transaction(AUDIO_STORE, 'readwrite')
+    const store = transaction.objectStore(AUDIO_STORE)
+    for (const [key, value] of entries) store.put(value, key)
+    transaction.oncomplete = () => resolve()
+    transaction.onerror = () => reject(transaction.error)
+    transaction.onabort = () => reject(transaction.error)
+  })
+}
+async function migrateAudioDatabase(current: IDBDatabase) {
+  if ((await countAudio(current)) > 0) return
+  if ('databases' in indexedDB) {
+    const databases = await indexedDB.databases()
+    if (!databases.some((db) => db.name === LEGACY_BLOBS_DATABASE)) return
+  }
+  const legacy = await openAudioDatabase(LEGACY_BLOBS_DATABASE)
+  let copied = false
+  try {
+    if (!legacy.objectStoreNames.contains(AUDIO_STORE)) return
+    const entries = await readAudio(legacy)
+    if (!entries.length) return
+    await writeAudio(current, entries)
+    copied = true
+  } finally {
+    legacy.close()
+  }
+  if (copied)
+    await new Promise<void>((resolve) => {
+      const request = indexedDB.deleteDatabase(LEGACY_BLOBS_DATABASE)
+      request.onsuccess = request.onerror = request.onblocked = () => resolve()
+    })
+}
+async function openBlobs() {
+  const current = await openAudioDatabase(BLOBS_DATABASE, 1)
+  try {
+    await migrateAudioDatabase(current)
+  } catch (error) {
+    console.warn('本地音乐索引迁移失败', error)
+  }
+  return current
+}
+const blobs = openBlobs()
 export async function localBlob(id: string, file?: File) {
   const db = await blobs
   return new Promise<File>((resolve, reject) => {
@@ -128,11 +271,21 @@ export async function localBlob(id: string, file?: File) {
   })
 }
 type Table = 'playlists' | 'history' | 'favorites' | 'plugins' | 'settings' | 'lyrics'
+const localKey = (table: Table) => 'lumemusic-' + table
+function localValues<T>(table: Table): Record<string, T> {
+  const key = localKey(table)
+  const current = localStorage.getItem(key)
+  if (current !== null) return JSON.parse(current) as Record<string, T>
+  const legacy = localStorage.getItem('glass-' + table)
+  if (legacy === null) return {}
+  localStorage.setItem(key, legacy)
+  localStorage.removeItem('glass-' + table)
+  return JSON.parse(legacy) as Record<string, T>
+}
 export const library = {
   async get<T>(table: Table, id: string): Promise<T | undefined> {
     if (!native) {
-      const values = JSON.parse(localStorage.getItem('glass-' + table) ?? '{}') as Record<string, T>
-      return values[id]
+      return localValues<T>(table)[id]
     }
     const db = await (connection ??= sql())
     const entries = await db.select<{ payload: string }[]>(
@@ -142,10 +295,7 @@ export const library = {
     return entries.length ? (JSON.parse(entries[0].payload) as T) : undefined
   },
   async read<T>(table: Table): Promise<T[]> {
-    if (!native)
-      return Object.values(
-        JSON.parse(localStorage.getItem('glass-' + table) ?? '{}') as Record<string, T>,
-      ).reverse()
+    if (!native) return Object.values(localValues<T>(table)).reverse()
     const db = await (connection ??= sql())
     const result = await db.select<{ payload: string }[]>(
       'SELECT payload FROM ' +
@@ -157,11 +307,10 @@ export const library = {
   },
   async put<T>(table: Table, id: string, data: T | null) {
     if (!native) {
-      const key = 'glass-' + table
-      const saved = JSON.parse(localStorage.getItem(key) ?? '{}') as Record<string, T>
+      const saved = localValues<T>(table)
       delete saved[id]
       if (data !== null) Object.defineProperty(saved, id, { value: data, enumerable: true })
-      localStorage.setItem(key, JSON.stringify(saved))
+      localStorage.setItem(localKey(table), JSON.stringify(saved))
       return
     }
     const db = await (connection ??= sql())

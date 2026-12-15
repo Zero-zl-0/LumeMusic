@@ -8,13 +8,16 @@ Windows x64 与 Android 双端发布的跨平台聚合播放器。项目使用 R
 
 Windows 安装了 WebView2 Runtime 后可以直接运行发布目录中的 `LumeMusic.exe`。当前构建没有代码签名。首次使用可在首页点击「立即播放」验证离线音频。按 Ctrl+K 聚焦搜索，按空格播放或暂停，点击底部封面查看频谱和歌词。播放页右上方可以关联本地 LRC、YRC 或 KRC 文件。点击时间轴可跳转，点击歌词行可定位到对应时间。
 
-「本地音乐」接受多选文件，将音频副本保存在当前客户端的 IndexedDB 中，按文件名、大小和修改时间区分文件。按「歌手 - 歌曲名」命名可以自动拆分歌手。软件不修改原始音乐文件。SQLite 存储歌单、收藏、历史、歌词、插件及偏好。Windows 正式版数据库位于应用配置目录下的 `com.glassmusic.player/glassmusic.db`。
+「本地音乐」接受多选文件，将音频副本保存在当前客户端的 IndexedDB 中，按文件名、大小和修改时间区分文件。按「歌手 - 歌曲名」命名可以自动拆分歌手。软件不修改原始音乐文件。SQLite 存储歌单、收藏、历史、歌词、插件及偏好。Windows 正式版数据库位于应用配置目录下的 `com.lumemusic.player/lumemusic.db`。
 
 源码、问题反馈和下载地址见 [Zero-zl-0/LumeMusic](https://github.com/Zero-zl-0/LumeMusic)。
 
 ## 0.3.1 Android 启动图标
 
 - Android 启动器图标改用 LumeMusic 标志：使用自适应图标（白色声波前景与品牌紫背景），并保留圆角与圆形旧式图标供 Android 7 使用。删除 Tauri 模板自带的默认图标资源。
+- 应用标识由 `com.glassmusic.player` 改为 `com.lumemusic.player`，SQLite 数据库名改为 `lumemusic.db`，浏览器本地键改为 `lumemusic-`，本地音频 IndexedDB 改为 `lumemusic-media`。Windows 桌面端首次启动会整体迁移旧标识目录中的配置、WebView 数据和平台登录数据，并重命名数据库；Android 包名变化后旧版数据不会自动迁移。
+- 播放队列支持清空、批量选择和移除歌曲，以及长按歌曲或拖动手柄调整队列中的播放顺序；清空后或移除后队列为空时停止播放。
+- 设置新增「快捷键」：可自定义播放/暂停、上一首和下一首快捷键，并可单独清除。桌面端在窗口失焦时也会全局生效，其他平台在应用内获得键盘焦点时生效；快捷键至少需要一个 Ctrl、Alt 或 Win/Cmd 修饰键，录制时按 Esc 取消。原有媒体键与空格播放/暂停保持可用。
 
 ## 0.3.0 Android 客户端与双端发布
 
@@ -155,7 +158,7 @@ Windows 播放测试关闭了全部内置播放源和跨平台换源。只测未
 
 ## 0.2 版使用指南
 
-- 首次启动采用浅色外观。为了沿用旧版 GlassMusic 的歌单、历史和偏好，应用标识、数据库名及本地键保持不变。旧版保存的深色外观可从「设置」切换。桌面主窗口、侧栏、播放条和大卡片使用 20 px 圆角，专辑封面使用 16 px。最大化时取消外窗裁切。
+- 首次启动采用浅色外观。应用标识、数据库名、本地键和本地音频 IndexedDB 已改用 LumeMusic 命名；Windows 首次启动新版本时会从旧版 GlassMusic 的 `com.glassmusic.player` 目录迁移歌单、历史、偏好、本地音频和平台登录数据。旧版保存的深色外观可从「设置」切换。桌面主窗口、侧栏、播放条和大卡片使用 20 px 圆角，专辑封面使用 16 px。最大化时取消外窗裁切。
 - 侧栏底部「设置」提供外观、背景动效、关闭到托盘、音质、音量、交叉淡化、自动换源、历史记录和网页同步开关。已保存的偏好在下次启动时生效，关闭历史记录不会删除此前的记录。
 - 在「我的歌单」旁按加号创建本地歌单。点击任一歌曲旁的文件夹加号，或在列表顶部选择「全部加入歌单」。同一歌单可以保存四个平台、脚本曲目、本地音乐和演示曲。混合歌单支持改名和移除曲目。同步和导入的列表可复制进混合歌单再编辑。
 - 在列表顶部「导出歌单」选择目标平台，按「导出 TXT」或「复制文本」。Windows 版写入下载目录并显示路径，同名文件自动编号。每行一条「歌名 - 歌手」。只保留目标平台的歌曲并按 ID 去重。不同平台、本地曲目、重复项和资料不全的条目都列在跳过清单中。关闭对话框前可以核对明细。导出不会修改云端歌单，仍需在目标平台提供的导入界面完成操作，具体格式和匹配结果取决于平台。
@@ -191,6 +194,7 @@ LumeMusic/
 │     ├─ mobile.rs · platform.rs                Android 外部链接与平台页面地址校验
 │     ├─ downloads.rs                           分块接收、文件校验、取消与保存
 │     ├─ frame.rs                               Windows DPI 感知的圆角裁切
+│     ├─ migrate.rs                             旧版标识数据目录与数据库迁移
 │     └─ http_proxy.rs                          HTTPS 代理与媒体字节传输
 ├─ src/
 │  ├─ core/
@@ -206,6 +210,8 @@ LumeMusic/
 │  │  ├─ lyrics.ts                              LRC、逐字与翻译时间轴
 │  │  ├─ artwork.ts                             方形封面成对黑边检测与圆形裁切
 │  │  ├─ playback.ts                            列表循环、单曲循环、随机播放的顺序计算
+│  │  ├─ queue.ts                               队列批量移除与拖动排序计算
+│  │  ├─ shortcuts.ts                           快捷键序列化、保留键校验与展示格式
 │  │  └─ studio.ts · studio.worker.ts           离线器乐编排与 WAV 合成
 │  ├─ adapters/
 │  │  ├─ official.ts                            四个平台的网页数据映射
@@ -217,7 +223,7 @@ LumeMusic/
 │  ├─ main.tsx · App.tsx · store.ts             页面、查询缓存、队列与播放协调
 │  ├─ downloads.ts · downloads.css              下载队列与界面样式
 │  ├─ accounts.ts                               个人页观察、同步和失败重试
-│  ├─ styles.css · immersive.css · layers.css · library.css · search.css     玻璃色板、听歌页、布局、动效和窄屏规则
+│  ├─ styles.css · immersive.css · layers.css · library.css · search.css · queue.css · shortcuts.css     玻璃色板、听歌页、布局、动效和窄屏规则
 │  └─ components/
 │     ├─ AmbientFluidBackground.tsx             专辑色彩提取与动效
 │     ├─ Sidebar.tsx · TitleBar.tsx             导航、搜索和窗口操作
@@ -227,9 +233,11 @@ LumeMusic/
 │     ├─ Preferences.tsx · CollectionDialogs.tsx 设置、平台账号、歌单编辑和导出
 │     ├─ PlaylistImportModal.tsx                导入进度、取消和错误提示
 │     ├─ FloatingPlayerDock.tsx · Immersive.tsx 播放控制、唱片转盘、歌词与评论
+│     ├─ PlayQueue.tsx                          播放队列管理、批量移除与拖动排序
+│     ├─ ShortcutSettings.tsx                   自定义快捷键录制、清除与校验
 │     ├─ SongComments.tsx                       评论列表、排序、翻页和歌曲评论弹窗
 │     └─ common.tsx                             歌曲列表、封面、对话框和控件
-└─ tests/engine.test.ts · lume.test.ts · lx-playback.test.ts · search.test.ts · downloads.test.ts · playback.test.ts · comments.test.ts · covers.test.ts · browser_smoke.py  单元测试与浏览器回归
+└─ tests/engine.test.ts · lume.test.ts · lx-playback.test.ts · search.test.ts · downloads.test.ts · playback.test.ts · queue.test.ts · shortcuts.test.ts · comments.test.ts · covers.test.ts · browser_smoke.py  单元测试与浏览器回归
 ```
 
 ## 2. 原生代理和权限
@@ -239,7 +247,7 @@ LumeMusic/
 - `http_proxy` 支持 HTTPS GET / HEAD / POST。超时限制为 0.5 至 30 秒。默认最大响应 4 MiB，上限 8 MiB。文本按响应字符集解码，二进制用 Base64 返回。
 - 代理按平台域名设置来源头和标识客户端的 User-Agent。每次重定向重新校验主机，固定已解析的公网 IP，拒绝 URL 凭据、IP 字面量、非 443 端口和明文降级。最多五次跳转。支持 Accept、Accept-Language、Content-Type、Range、If-None-Match、Cache-Control 与 X- 开头的自定义头。
 - `media_bytes` 通过二进制 IPC 返回封面或音频。封面上限 5 MiB，音频上限 96 MiB。当前完整缓冲后播放，大文件首播速度受网络影响。未实现分段播放、离线媒体缓存或 DRM。
-- Windows 尝试 Mica 和 Acrylic，系统不支持时保留 CSS 玻璃层。「隐藏到托盘」可通过托盘左键恢复，右上角关闭按钮默认退出程序，在设置中可改为隐藏到托盘。全局媒体键可能已被其他应用占用。
+- Windows 主窗口四角透明显示桌面，页面使用不透明底色，不启用 Mica 或 Acrylic 系统背景；圆角由 `frame.rs` 按显示器和缩放比例裁切，最大化时取消。「隐藏到托盘」可通过托盘左键恢复，右上角关闭按钮默认退出程序，在设置中可改为隐藏到托盘。全局媒体键可能已被其他应用占用。
 
 ## 3. 音源和沙盒
 

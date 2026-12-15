@@ -1,0 +1,219 @@
+.shell {
+  --danger: #ff8aa3;
+}
+.shell.light {
+  --danger: #b43a57;
+}
+.modal-toolbar {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  padding: 0 26px 14px;
+  flex: none;
+}
+.modal-toolbar .sub {
+  min-height: 34px;
+  padding: 6px 12px;
+  font-size: 13px;
+}
+.queue-hint {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  margin-right: auto;
+  color: var(--muted);
+  font-size: 12px;
+  white-space: nowrap;
+}
+.queue-hint svg {
+  width: 15px;
+  height: 15px;
+}
+.modal-toolbar .danger {
+  color: var(--danger);
+}
+.modal-toolbar .danger:hover:not(:disabled) {
+  background: var(--hover);
+  color: var(--danger);
+}
+.queue-list {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding-bottom: 2px;
+}
+.queue-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 56px;
+  padding: 6px 6px 6px 2px;
+  border-radius: 12px;
+  transition:
+    background 0.2s,
+    box-shadow 0.2s;
+  touch-action: pan-y;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
+}
+.queue-row:hover {
+  background: var(--hover);
+}
+.queue-row.current .queue-label strong,
+.queue-row.current .queue-index {
+  color: var(--accent);
+}
+.queue-row.selected,
+.queue-row.dragging {
+  background: var(--chosen);
+}
+.queue-row.dragging {
+  position: relative;
+  z-index: 1;
+  cursor: grabbing;
+  box-shadow:
+    0 8px 24px #0000002e,
+    inset 0 0 0 1px var(--edge);
+}
+.queue-leading {
+  width: 26px;
+  flex: none;
+  display: grid;
+  place-items: center;
+  color: var(--muted);
+}
+.queue-grip {
+  cursor: grab;
+  touch-action: none;
+}
+.queue-grip svg {
+  width: 16px;
+  height: 16px;
+}
+.queue-row.dragging .queue-grip {
+  cursor: grabbing;
+}
+.queue-select {
+  width: 17px;
+  height: 17px;
+  margin: 0;
+  accent-color: var(--accent);
+  cursor: pointer;
+}
+.queue-main {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 0;
+  border: 0;
+  background: none;
+  text-align: left;
+  color: inherit;
+}
+.queue-main:active {
+  transform: none;
+}
+.queue-index {
+  width: 22px;
+  flex: none;
+  display: grid;
+  place-items: center;
+  color: var(--muted);
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+  text-align: center;
+}
+.queue-index svg {
+  width: 16px;
+  height: 16px;
+}
+.queue-row .art {
+  width: 42px;
+  height: 42px;
+  border-radius: 9px;
+}
+.queue-label {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.queue-label strong {
+  font-size: 14px;
+  font-weight: 550;
+}
+.queue-label small {
+  color: var(--muted);
+  font-size: 12px;
+}
+.queue-duration {
+  width: 42px;
+  flex: none;
+  color: var(--muted);
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+  text-align: center;
+}
+.queue-row .queue-remove {
+  width: 30px;
+  height: 30px;
+  flex: none;
+}
+.queue-actions {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  flex: none;
+}
+.queue-actions .icon {
+  width: 30px;
+  height: 30px;
+}
+.queue-row .queue-remove:hover {
+  color: var(--danger);
+}
+body.queue-reordering {
+  cursor: grabbing;
+  user-select: none;
+}
+@media (max-width: 760px) {
+  .modal-toolbar {
+    padding: 0 18px 12px;
+  }
+  .modal-toolbar .sub {
+    min-height: 32px;
+    padding: 5px 10px;
+    font-size: 12px;
+  }
+  .queue-hint {
+    font-size: 11px;
+  }
+  .queue-row {
+    min-height: 54px;
+    gap: 6px;
+  }
+  .queue-main {
+    gap: 8px;
+  }
+  .queue-row .art {
+    width: 38px;
+    height: 38px;
+  }
+  .queue-label strong {
+    font-size: 13px;
+  }
+  .queue-label small {
+    font-size: 11px;
+  }
+  .queue-duration {
+    display: none;
+  }
+  .queue-row .queue-extra {
+    display: none;
+  }
+}

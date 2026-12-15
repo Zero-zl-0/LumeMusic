@@ -20,10 +20,16 @@ import { TitleBar } from './components/TitleBar'
 import { FloatingPlayerDock } from './components/FloatingPlayerDock'
 import { PlaylistImportModal } from './components/PlaylistImportModal'
 import { SourceManagerModal } from './components/SourceManagerModal'
-import { Art, Favorite, Icon, Modal, TrackList } from './components/common'
-import { bindFrame, bindMedia, native } from './adapters/platform'
+import { Art, Favorite, Icon, TrackList } from './components/common'
+import { bindFrame, bindMedia, bindPlaybackShortcuts, mac, native } from './adapters/platform'
 import { moods, tracks } from './core/studio'
 import { keyOf, message, names, platforms, type Platform, type Track } from './core/source-engine/types'
+import {
+  formatShortcut,
+  shortcutActions,
+  shortcutFromKeyboard,
+  type ShortcutAction,
+} from './core/shortcuts'
 import {
   addFiles,
   init,
@@ -40,12 +46,17 @@ import {
 } from './store'
 import { Settings, Accounts, About } from './components/Preferences'
 import { UpdatePrompt } from './components/UpdatePrompt'
+import { PlayQueue } from './components/PlayQueue'
 import { checkForUpdate } from './update'
 import { Collect, ExportPlaylist } from './components/CollectionDialogs'
 import type { Playlist } from './core/playlist/importer'
 const Immersive = lazy(() =>
   import('./components/Immersive').then(({ Immersive }) => ({ default: Immersive })),
 )
+function playbackShortcut(action: ShortcutAction) {
+  if (action === 'play') toggle()
+  else move(action === 'next' ? 1 : -1)
+}
 function Home({ go }: Pick<Navigation, 'go'>) {
   const [hero, slide] = useState(0),
     [offset, scroll] = useState(0)
@@ -338,7 +349,7 @@ function App() {
   const motion = usePlayer((s) => s.motion)
   const light = usePlayer((s) => s.light),
     notice = usePlayer((s) => s.notice),
-    queue = usePlayer((s) => s.queue)
+    shortcuts = usePlayer((s) => s.shortcuts)
   useEffect(() => {
     content.current?.scrollTo(0, 0)
   }, [page])
@@ -367,10 +378,31 @@ function App() {
       if (e.key === 'Escape' && !document.querySelector('dialog[open]')) modal(null)
       if (
         e.code === 'Space' &&
+        !e.ctrlKey &&
+        !e.altKey &&
+        !e.shiftKey &&
+        !e.metaKey &&
         !(e.target instanceof HTMLElement && e.target.closest('input,textarea,button,dialog'))
       ) {
         e.preventDefault()
         toggle()
+      }
+      if (
+        !desktop &&
+        !e.repeat &&
+        !e.isComposing &&
+        !(e.target instanceof HTMLElement && e.target.closest('input,textarea,select,[contenteditable]'))
+      ) {
+        const captured = shortcutFromKeyboard(e)
+        if ('shortcut' in captured) {
+          const action = shortcutActions.find(
+            (name) => state().shortcuts[name] === captured.shortcut,
+          )
+          if (action) {
+            e.preventDefault()
+            playbackShortcut(action)
+          }
+        }
       }
     }
     window.addEventListener('keydown', key)
@@ -381,6 +413,32 @@ function App() {
       window.removeEventListener('keydown', key)
     }
   }, [])
+  useEffect(() => {
+    if (!desktop) return
+    let active = true
+    void bindPlaybackShortcuts(shortcuts, {
+      toggle,
+      next: () => move(1),
+      previous: () => move(-1),
+    })
+      .then((failures) => {
+        if (!active || !failures.length) return
+        notify(
+          failures
+            .map(
+              (failure) =>
+                '快捷键 ' + formatShortcut(failure.shortcut, mac) + ' 注册失败：' + failure.error,
+            )
+            .join('；'),
+        )
+      })
+      .catch((error) => {
+        if (active) notify('快捷键注册失败 · ' + message(error))
+      })
+    return () => {
+      active = false
+    }
+  }, [shortcuts])
   const close = () => modal(null)
   return (
     <div className={'shell ' + (light ? 'light' : 'dark') + (motion ? '' : ' static-motion')}>
@@ -416,11 +474,7 @@ function App() {
       {overlay === 'about' && <About close={close} />}
       {overlay === 'sources' && <SourceManagerModal close={close} />}
       {overlay === 'import' && <PlaylistImportModal go={go} close={close} />}
-      {overlay === 'queue' && (
-        <Modal wide title={'播放队列 · ' + queue.length} close={close}>
-          <TrackList items={queue} />
-        </Modal>
-      )}
+      {overlay === 'queue' && <PlayQueue close={close} />}
       <UpdatePrompt />
       {notice && (
         <div role="status" className="toast glass">

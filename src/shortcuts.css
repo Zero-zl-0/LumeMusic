@@ -1,0 +1,55 @@
+.shortcut-option {
+  gap: 10px;
+}
+.shortcut-controls {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  flex: none;
+}
+.shortcut-button {
+  min-width: 138px;
+  min-height: 36px;
+  padding: 6px 12px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: var(--field);
+  color: var(--text);
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+  text-align: center;
+  white-space: nowrap;
+}
+.shortcut-button:hover {
+  background: var(--hover);
+}
+.shortcut-button.empty {
+  color: var(--muted);
+}
+.shortcut-button.recording {
+  border-color: var(--accent);
+  background: var(--chosen);
+  color: var(--accent);
+  box-shadow: 0 0 0 2px color-mix(in srgb, var(--accent) 20%, transparent);
+}
+.shortcut-clear {
+  width: 30px;
+  height: 30px;
+  flex: none;
+}
+.shortcut-hint {
+  margin: 10px 0 4px;
+}
+@media (max-width: 760px) {
+  .shortcut-option {
+    flex-wrap: wrap;
+  }
+  .shortcut-controls {
+    flex: 1 1 170px;
+    justify-content: flex-end;
+  }
+  .shortcut-button {
+    flex: 1;
+    min-width: 0;
+  }
+}

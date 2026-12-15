@@ -42,7 +42,12 @@ export function SearchBar({ go, page }: { go: (path: string) => void; page: stri
   useEffect(() => {
     function key(e: KeyboardEvent) {
       if (document.querySelector('dialog[open],.immersive')) return
-      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') {
+      if (
+        (e.ctrlKey || e.metaKey) &&
+        !e.altKey &&
+        !e.shiftKey &&
+        e.key.toLowerCase() === 'k'
+      ) {
         e.preventDefault()
         input.current?.focus()
         input.current?.select()
