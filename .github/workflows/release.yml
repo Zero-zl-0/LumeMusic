@@ -2,6 +2,11 @@ name: Release
 
 on:
   push:
+    branches: [main]
+    paths:
+      - '.github/workflows/release.yml'
+      - '.github/ci/**'
+      - 'src-tauri/gen/android/**'
     tags:
       - 'v*'
   workflow_dispatch:
@@ -11,13 +16,48 @@ on:
         required: true
 
 permissions:
-  contents: write
+  contents: read
+
+concurrency:
+  group: release-${{ inputs.tag || github.ref_name }}
+  cancel-in-progress: false
+
+env:
+  TAG: ${{ inputs.tag || github.ref_name }}
 
 jobs:
+  # Seed the default branch cache so future tags can restore it.
+  warm-gradle:
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v7
+      - name: 验证单端发布和双端补发
+        run: python3 -B .github/ci/test_publish.py
+      - uses: actions/cache@v5
+        id: gradle
+        with:
+          path: |
+            ~/.gradle/wrapper/dists
+            ~/.gradle/caches/modules-2
+          key: gradle-v1-${{ runner.os }}-${{ hashFiles('src-tauri/gen/android/**/*.gradle*', 'src-tauri/gen/android/gradle/wrapper/gradle-wrapper.properties', 'src-tauri/gen/android/gradle.properties') }}
+          restore-keys: gradle-v1-${{ runner.os }}-
+      - name: 预热 Kotlin 和 Android Gradle 插件
+        if: steps.gradle.outputs.cache-hit != 'true'
+        run: |
+          project=$(mktemp -d)
+          cp -r src-tauri/gen/android/buildSrc "$project/"
+          touch "$project/settings.gradle"
+          bash .github/ci/retry.sh bash src-tauri/gen/android/gradlew -p "$project" help --no-daemon
+
   windows:
+    if: github.event_name == 'workflow_dispatch' || github.ref_type == 'tag'
     runs-on: windows-latest
     steps:
       - uses: actions/checkout@v7
+        with:
+          ref: refs/tags/${{ env.TAG }}
+          persist-credentials: false
 
       - uses: actions/setup-node@v7
         with:
@@ -32,8 +72,6 @@ jobs:
 
       - name: 校验标签与版本号一致
         shell: bash
-        env:
-          TAG: ${{ github.event.inputs.tag || github.ref_name }}
         run: |
           version=$(node -p "require('./package.json').version")
           if [ "v$version" != "$TAG" ]; then
@@ -48,13 +86,18 @@ jobs:
 
       - uses: actions/upload-artifact@v7
         with:
+          if-no-files-found: error
           name: windows
           path: src-tauri/target/release/bundle/nsis/*.exe
 
   android:
+    if: github.event_name == 'workflow_dispatch' || github.ref_type == 'tag'
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v7
+        with:
+          ref: refs/tags/${{ env.TAG }}
+          persist-credentials: false
 
       - uses: actions/setup-node@v7
         with:
@@ -70,8 +113,6 @@ jobs:
           workspaces: src-tauri -> target
 
       - name: 校验标签与版本号一致
-        env:
-          TAG: ${{ github.event.inputs.tag || github.ref_name }}
         run: |
           version=$(node -p "require('./package.json').version")
           if [ "v$version" != "$TAG" ]; then
@@ -80,6 +121,22 @@ jobs:
           fi
 
       - run: npm ci
+
+      - uses: actions/cache@v5
+        id: gradle
+        with:
+          path: |
+            ~/.gradle/wrapper/dists
+            ~/.gradle/caches/modules-2
+          key: gradle-v1-${{ runner.os }}-${{ hashFiles('src-tauri/gen/android/**/*.gradle*', 'src-tauri/gen/android/gradle/wrapper/gradle-wrapper.properties', 'src-tauri/gen/android/gradle.properties') }}
+          restore-keys: gradle-v1-${{ runner.os }}-
+
+      # Use the workflow's scripts even when rebuilding older tags.
+      - uses: actions/checkout@v7
+        with:
+          path: .ci-tools
+          sparse-checkout: .github/ci
+          persist-credentials: false
 
       - name: 配置 Android NDK
         run: echo "NDK_HOME=$ANDROID_NDK_HOME" >> "$GITHUB_ENV"
@@ -99,7 +156,7 @@ jobs:
           printf 'keyAlias=%s\npassword=%s\nstoreFile=%s\n' "$KEY_ALIAS" "$KEY_PASSWORD" "$RUNNER_TEMP/lume-release.jks" > keystore.properties
 
       - name: 构建 Android APK
-        run: npm run tauri -- android build --apk
+        run: bash .ci-tools/.github/ci/retry.sh npm run tauri -- android build --apk
 
       - name: 收集 APK
         run: |
@@ -111,37 +168,39 @@ jobs:
 
       - uses: actions/upload-artifact@v7
         with:
+          if-no-files-found: error
           name: android
           path: artifacts/*.apk
 
   publish:
     needs: [windows, android]
+    if: >-
+      !cancelled() &&
+      (needs.windows.result == 'success' || needs.android.result == 'success')
+    permissions:
+      contents: write
     runs-on: ubuntu-24.04
     steps:
+      - uses: actions/checkout@v7
+        with:
+          sparse-checkout: .github/ci
+          persist-credentials: false
+
       - uses: actions/download-artifact@v8
+        if: ${{ !cancelled() && needs.windows.result == 'success' }}
         with:
-          path: artifacts
+          name: windows
+          path: artifacts/windows
 
-      - name: 生成校验文件
-        run: |
-          mkdir -p dist
-          cp artifacts/windows/*.exe dist/
-          cp artifacts/android/*.apk dist/
-          cd dist
-          sha256sum * > SHA256SUMS.txt
-          cat SHA256SUMS.txt
-
-      - name: 发布 GitHub Release
-        uses: softprops/action-gh-release@v3
+      - uses: actions/download-artifact@v8
+        if: ${{ !cancelled() && needs.android.result == 'success' }}
         with:
-          tag_name: ${{ github.event.inputs.tag || github.ref_name }}
-          name: LumeMusic ${{ github.event.inputs.tag || github.ref_name }}
-          generate_release_notes: true
-          body: |
-            Windows 安装包：下载 `LumeMusic_<版本>_x64-setup.exe` 安装即可；已安装的版本会在启动时自动检查更新，也可以在「设置 → 检查更新」中手动检查并下载安装。
+          name: android
+          path: artifacts/android
 
-            Android 安装包：下载 `LumeMusic_<版本>_android.apk`，在手机上允许安装未知来源应用后安装。Android 版支持搜索、播放、歌单、评论与洛雪音源，不含 Windows 端的系统托盘、桌面歌词与自动更新。
-          files: |
-            dist/*.exe
-            dist/*.apk
-            dist/SHA256SUMS.txt
+      - name: 发布可用安装包并合并校验文件
+        env:
+          GH_TOKEN: ${{ github.token }}
+          WINDOWS: ${{ needs.windows.result }}
+          ANDROID: ${{ needs.android.result }}
+        run: python3 .github/ci/publish.py
