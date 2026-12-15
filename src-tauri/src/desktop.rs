@@ -1,6 +1,8 @@
 use crate::platform::{allowed_link, Platform};
 use std::fs::OpenOptions;
 use std::io::Write;
+use std::sync::atomic::{AtomicU64, Ordering};
+use std::time::{Duration, Instant};
 use tauri::{webview::NewWindowResponse, Manager, WebviewUrl, WebviewWindow, WebviewWindowBuilder};
 use url::Url;
 
@@ -99,6 +101,177 @@ pub async fn platform_lists(
             .take(500)
             .collect(),
     ))
+}
+
+static DAILY_REQUEST: AtomicU64 = AtomicU64::new(0);
+
+async fn eval_json(window: &WebviewWindow, script: &str) -> Option<serde_json::Value> {
+    let (tx, rx) = tokio::sync::oneshot::channel();
+    let sender = std::sync::Mutex::new(Some(tx));
+    window
+        .eval_with_callback(script, move |data| {
+            if let Ok(mut guard) = sender.lock() {
+                if let Some(sender) = guard.take() {
+                    let _ = sender.send(data);
+                }
+            }
+        })
+        .ok()?;
+    let raw = tokio::time::timeout(Duration::from_secs(2), rx)
+        .await
+        .ok()?
+        .ok()?;
+    serde_json::from_str(&raw).ok()
+}
+
+async fn wait_daily_page(
+    web: &WebviewWindow,
+    expected_host: &str,
+    old_host: Option<&str>,
+    navigated: bool,
+) -> Result<(), String> {
+    let start = Instant::now();
+    loop {
+        if let Some(value) = eval_json(
+            web,
+            "JSON.stringify({ready:document.readyState,host:location.hostname})",
+        )
+        .await
+        {
+            if let Some(text) = value.as_str() {
+                if let Ok(state) = serde_json::from_str::<serde_json::Value>(text) {
+                    let ready =
+                        state.get("ready").and_then(|v| v.as_str()) == Some("complete");
+                    let host = state.get("host").and_then(|v| v.as_str()).unwrap_or("");
+                    let settled = if navigated {
+                        match old_host {
+                            Some(old) => host == expected_host || host != old,
+                            None => !host.is_empty(),
+                        }
+                    } else {
+                        host == expected_host
+                    };
+                    if ready && settled {
+                        return Ok(());
+                    }
+                }
+            }
+        }
+        if start.elapsed() >= Duration::from_secs(15) {
+            return Err("平台网页加载超时，请检查网络后重试".into());
+        }
+        tokio::time::sleep(Duration::from_millis(200)).await;
+    }
+}
+
+// Fetch account-specific daily recommendations inside the platform's own
+// WebView. Cookies stay in that WebView; only song metadata returns to IPC.
+#[tauri::command]
+pub async fn platform_daily(window: WebviewWindow, platform: Platform) -> Result<String, String> {
+    owner(&window)?;
+    let expected_host = match platform {
+        Platform::Netease => "music.163.com",
+        Platform::Qq => "y.qq.com",
+        Platform::Kugou | Platform::Kuwo => {
+            return Err("该平台网页登录暂不支持账号每日推荐，请使用公开推荐歌单".into())
+        }
+    };
+    let app = window.app_handle();
+    let label = platform.label();
+    let (key, name, home, _) = platform.site();
+    let (web, old_host, navigated) = if let Some(existing) = app.get_webview_window(&label) {
+        let old_host = existing
+            .url()
+            .ok()
+            .and_then(|url| url.host_str().map(str::to_string));
+        if old_host.as_deref() == Some(expected_host) {
+            (existing, old_host, false)
+        } else {
+            let url = Url::parse(home).map_err(|e| e.to_string())?;
+            existing.navigate(url).map_err(|e| e.to_string())?;
+            (existing, old_host, true)
+        }
+    } else {
+        let url = Url::parse(home).map_err(|e| e.to_string())?;
+        let dir = app
+            .path()
+            .app_local_data_dir()
+            .map_err(|e| e.to_string())?
+            .join("platforms")
+            .join(key);
+        std::fs::create_dir_all(&dir).map_err(|e| e.to_string())?;
+        let web = WebviewWindowBuilder::new(app, &label, WebviewUrl::External(url))
+            .title(format!("{name} · LumeMusic"))
+            .inner_size(1100., 760.)
+            .min_inner_size(750., 500.)
+            .data_directory(dir)
+            .center()
+            .visible(false)
+            .on_navigation(move |u| platform.allows(u))
+            .on_new_window(move |url, _| {
+                if platform.allows(&url) {
+                    NewWindowResponse::Allow
+                } else {
+                    NewWindowResponse::Deny
+                }
+            })
+            .build()
+            .map_err(|e| e.to_string())?;
+        (web, None, true)
+    };
+    if navigated {
+        tokio::time::sleep(Duration::from_millis(300)).await;
+    }
+    wait_daily_page(&web, expected_host, old_host.as_deref(), navigated).await?;
+    let request_id = format!("r{}", DAILY_REQUEST.fetch_add(1, Ordering::Relaxed));
+    web.eval(format!(
+        "window.__lumeDailyRequest = {:?};",
+        request_id
+    ))
+    .map_err(|e| e.to_string())?;
+    web.eval(include_str!("daily.js"))
+        .map_err(|e| e.to_string())?;
+    let start = Instant::now();
+    loop {
+        if let Some(value) = eval_json(
+            &web,
+            "window.__lumeDaily ? JSON.stringify(window.__lumeDaily) : ''",
+        )
+        .await
+        {
+            if let Some(text) = value.as_str() {
+                if !text.is_empty() {
+                    if let Ok(result) = serde_json::from_str::<serde_json::Value>(text) {
+                        let id_ok = result.get("id").and_then(|v| v.as_str())
+                            == Some(request_id.as_str());
+                        let done = result.get("state").and_then(|v| v.as_str()) == Some("done");
+                        if id_ok && done {
+                            if result.get("ok").and_then(|v| v.as_bool()) != Some(true) {
+                                return Err(result
+                                    .get("error")
+                                    .and_then(|v| v.as_str())
+                                    .unwrap_or("读取平台每日推荐失败")
+                                    .to_string());
+                            }
+                            let songs = result
+                                .get("songs")
+                                .cloned()
+                                .unwrap_or(serde_json::Value::Null);
+                            let empty = songs.as_array().map_or(true, |items| items.is_empty());
+                            if empty {
+                                return Err("平台没有返回每日推荐歌曲".into());
+                            }
+                            return Ok(songs.to_string());
+                        }
+                    }
+                }
+            }
+        }
+        if start.elapsed() >= Duration::from_secs(25) {
+            return Err("读取平台每日推荐超时，请检查登录状态后重试".into());
+        }
+        tokio::time::sleep(Duration::from_millis(250)).await;
+    }
 }
 
 #[tauri::command]

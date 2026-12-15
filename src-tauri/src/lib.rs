@@ -97,6 +97,7 @@ pub fn run() {
             http_proxy::media_bytes,
             desktop::open_platform,
             desktop::platform_lists,
+            desktop::platform_daily,
             desktop::save_export,
             desktop::open_link,
             downloads::download_audio,

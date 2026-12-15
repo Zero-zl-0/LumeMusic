@@ -2,8 +2,9 @@ import { useEffect, useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import { LoaderCircle, Play, RefreshCw, Sparkles } from 'lucide-react'
 import { Art, useCover } from './common'
-import { native } from '../adapters/platform'
+import { desktop, native } from '../adapters/platform'
 import type { Recommendation } from '../adapters/official'
+import { supportsDaily } from '../adapters/daily'
 import { notify, official, play, usePlayer } from '../store'
 import { message, names, platforms, type Platform } from '../core/source-engine/types'
 
@@ -80,6 +81,26 @@ export function Discover({ go }: { go: (id: string) => void }) {
           ))}
         </div>
       </div>
+      {desktop &&
+        (supportsDaily(platform) ? (
+          <div className="daily-entry">
+            <div>
+              <div className="eyebrow">
+                <Sparkles />
+                账号每日推荐
+              </div>
+              <strong>{names[platform]} · 我的每日推荐</strong>
+              <small>使用当前登录账号生成，每天更新</small>
+            </div>
+            <button className="primary" onClick={() => go('daily:' + platform)}>
+              打开今日推荐
+            </button>
+          </div>
+        ) : (
+          <p className="daily-unavailable">
+            {names[platform]}网页登录暂不支持账号每日推荐，下方展示公开推荐歌单。
+          </p>
+        ))}
       {q.isPending ? (
         <div className="empty">
           <LoaderCircle className="animate-spin" />

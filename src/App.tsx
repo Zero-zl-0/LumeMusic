@@ -48,6 +48,7 @@ import { Settings, Accounts, About } from './components/Preferences'
 import { UpdatePrompt } from './components/UpdatePrompt'
 import { PlayQueue } from './components/PlayQueue'
 import { Discover } from './components/Discover'
+import { dailyPlaylist } from './adapters/daily'
 import { checkForUpdate } from './update'
 import { Collect, ExportPlaylist } from './components/CollectionDialogs'
 import type { Playlist } from './core/playlist/importer'
@@ -272,6 +273,36 @@ function RecommendedPlaylist({ platform, playlistId }: { platform: Platform; pla
     />
   )
 }
+function DailyPlaylist({ platform }: { platform: Platform }) {
+  const q = useQuery({
+    queryKey: ['daily-playlist', platform],
+    retry: 1,
+    staleTime: 5 * 60 * 1000,
+    queryFn: async () => {
+      if (!desktop) throw new Error('账号每日推荐仅支持桌面客户端')
+      const list = await dailyPlaylist(platform)
+      if (!list.tracks.length) throw new Error('平台没有返回每日推荐歌曲')
+      return list
+    },
+  })
+  if (q.isPending)
+    return (
+      <div className="empty">
+        <LoaderCircle className="animate-spin" />
+        正在读取{names[platform]}每日推荐
+      </div>
+    )
+  if (q.isError)
+    return (
+      <div className="empty">
+        {message(q.error)}
+        <button className="sub" onClick={() => void q.refetch()}>
+          重试
+        </button>
+      </div>
+    )
+  return <Listing title={q.data.title} items={q.data.tracks} cover={q.data.tracks[0]?.cover} />
+}
 function Charts() {
   const [platform, set] = useState<Platform>('netease')
   const disabled = usePlayer((s) => s.disabled)
@@ -333,6 +364,11 @@ function Page(nav: Navigation) {
           playlistId={rest.join(':')}
         />
       )
+  }
+  if (page.startsWith('daily:')) {
+    const platform = page.slice('daily:'.length)
+    if (platforms.includes(platform as Platform))
+      return <DailyPlaylist key={page} platform={platform as Platform} />
   }
   if (page.startsWith('search:'))
     return <SearchResults key={page} term={page.slice(7)} manage={() => nav.modal('sources')} />

@@ -1,4 +1,4 @@
-# LumeMusic 0.3.3
+# LumeMusic 0.3.4
 
 Windows x64 与 Android 双端发布的跨平台聚合播放器。项目使用 React 19、严格模式 TypeScript 5、Tailwind CSS 4、Vite、Tauri 2、Zustand + Immer、TanStack Query 和 SQLite。页面展示的十首器乐曲在设备上合成。歌名、艺名、专辑和插图是为这个项目创作的演示内容。
 
@@ -11,6 +11,10 @@ Windows 安装了 WebView2 Runtime 后可以直接运行发布目录中的 `Lume
 「本地音乐」接受多选文件，将音频副本保存在当前客户端的 IndexedDB 中，按文件名、大小和修改时间区分文件。按「歌手 - 歌曲名」命名可以自动拆分歌手。软件不修改原始音乐文件。SQLite 存储歌单、收藏、历史、歌词、插件及偏好。Windows 正式版数据库位于应用配置目录下的 `com.lumemusic.player/lumemusic.db`。
 
 源码、问题反馈和下载地址见 [Zero-zl-0/LumeMusic](https://github.com/Zero-zl-0/LumeMusic)。
+
+## 0.3.4 实现当前登录账号的每日推荐功能
+
+- 「发现音乐」新增当前登录账号的每日推荐（桌面端）：网易云音乐读取账号每日推荐歌曲，QQ 音乐读取「今日私享」每日歌单，需要先在「平台账号」中登录对应平台。数据在平台独立的网页登录窗口内获取，只向主窗口返回歌曲元数据，不暴露 Cookie 或登录凭证；酷狗、酷我网页登录暂不支持账号每日推荐，继续使用公开推荐歌单。
 
 ## 0.3.3 发现音乐接入各平台推荐歌单并升级到 0.3.3
 
@@ -169,8 +173,9 @@ Windows 播放测试关闭了全部内置播放源和跨平台换源。只测未
 - 侧栏底部「设置」提供外观、背景动效、关闭到托盘、音质、音量、交叉淡化、自动换源、历史记录和网页同步开关。已保存的偏好在下次启动时生效，关闭历史记录不会删除此前的记录。
 - 在「我的歌单」旁按加号创建本地歌单。点击任一歌曲旁的文件夹加号，或在列表顶部选择「全部加入歌单」。同一歌单可以保存四个平台、脚本曲目、本地音乐和演示曲。混合歌单支持改名和移除曲目。同步和导入的列表可复制进混合歌单再编辑。
 - 在列表顶部「导出歌单」选择目标平台，按「导出 TXT」或「复制文本」。Windows 版写入下载目录并显示路径，同名文件自动编号。每行一条「歌名 - 歌手」。只保留目标平台的歌曲并按 ID 去重。不同平台、本地曲目、重复项和资料不全的条目都列在跳过清单中。关闭对话框前可以核对明细。导出不会修改云端歌单，仍需在目标平台提供的导入界面完成操作，具体格式和匹配结果取决于平台。
-- 点击标题栏头像或「设置 → 管理平台账号」。登录和退出均通过平台官方网页进行。每个平台有独立的网页数据目录，主窗口及脚本没有登录凭证读取接口。只有主窗口可调用本地代理、歌单读取和文件导出命令。
+- 点击标题栏头像或「设置 → 管理平台账号」。登录和退出均通过平台官方网页进行。每个平台有独立的网页数据目录，主窗口及用户音源脚本无法读取登录凭证；账号每日推荐命令只返回歌曲元数据。只有主窗口可调用本地代理、歌单读取、账号每日推荐和文件导出命令。
 - 登录后在官网进入自己的音乐或歌单页并保持打开。自动同步开启时，程序每隔约 4 秒检查一次已加载的个人页歌单链接，每次最多识别 500 个 ID。用公开接口获取详情，成功后单独保存为本地快照。页面滚动加载后可继续发现新列表。再次读取已有歌单请点账号行的刷新按钮。关闭自动同步可改为手动读取。云端删除、退出登录或切换账号不会清除本地快照。页面改版、第三方授权弹窗、私密歌单或官网要求使用原生 App 时可能无法读取。
+- 「发现音乐」的「账号每日推荐」使用平台网页登录态：网易云音乐读取每日推荐歌曲，QQ 音乐读取「今日私享」每日歌单；需要先在平台账号中登录对应平台。数据在独立的平台网页窗口中获取，只把歌曲列表返回播放器；酷狗、酷我网页登录暂不支持该功能。
 - VIP 标签根据网易云的 fee、QQ 的 payplay、酷狗的 Privilege 和酷我的 payInfo 等播放字段判定。字段不足时保留未标注状态，不能据此判断歌曲一定免费。0.2.5 的 VIP 按钮行为见上方更新说明。软件不会读取会员令牌或向自定义脚本提供登录状态。站内音频内核没有接入平台会员 SDK。
 
 ![混合歌单按平台导出预览](docs/export.png)
@@ -197,7 +202,7 @@ LumeMusic/
 │  └─ src/
 │     ├─ main.rs                                Windows 入口
 │     ├─ lib.rs                                 桌面托盘、特效、插件和移动入口
-│     ├─ desktop.rs · library.js                官网窗口、可见歌单识别和 TXT 导出
+│     ├─ desktop.rs · library.js · daily.js     官网窗口、歌单识别、账号每日推荐和 TXT 导出
 │     ├─ mobile.rs · platform.rs                Android 外部链接与平台页面地址校验
 │     ├─ downloads.rs                           分块接收、文件校验、取消与保存
 │     ├─ frame.rs                               Windows DPI 感知的圆角裁切
@@ -222,6 +227,7 @@ LumeMusic/
 │  │  └─ studio.ts · studio.worker.ts           离线器乐编排与 WAV 合成
 │  ├─ adapters/
 │  │  ├─ official.ts                            四个平台的网页数据映射
+│  │  ├─ daily.ts                               账号每日推荐读取与歌曲映射
 │  │  ├─ comments.ts                            四个平台的评论抓取、清洗与分页
 │  │  ├─ downloads.ts                           原生任务与进度通道
 │  │  ├─ platform.ts                            IPC、存储、窗口与媒体键
@@ -242,10 +248,10 @@ LumeMusic/
 │     ├─ FloatingPlayerDock.tsx · Immersive.tsx 播放控制、唱片转盘、歌词与评论
 │     ├─ PlayQueue.tsx                          播放队列管理、批量移除与拖动排序
 │     ├─ ShortcutSettings.tsx                   自定义快捷键录制、清除与校验
-│     ├─ Discover.tsx                           平台每日推荐歌单与发现页
+│     ├─ Discover.tsx                           平台推荐歌单、账号每日推荐与发现页
 │     ├─ SongComments.tsx                       评论列表、排序、翻页和歌曲评论弹窗
 │     └─ common.tsx                             歌曲列表、封面、对话框和控件
-└─ tests/engine.test.ts · lume.test.ts · lx-playback.test.ts · search.test.ts · downloads.test.ts · playback.test.ts · queue.test.ts · shortcuts.test.ts · discover.test.ts · comments.test.ts · covers.test.ts · browser_smoke.py  单元测试与浏览器回归
+└─ tests/engine.test.ts · lume.test.ts · lx-playback.test.ts · search.test.ts · downloads.test.ts · playback.test.ts · queue.test.ts · shortcuts.test.ts · discover.test.ts · daily.test.ts · comments.test.ts · covers.test.ts · browser_smoke.py  单元测试与浏览器回归
 ```
 
 ## 2. 原生代理和权限

@@ -1,4 +1,5 @@
 import {
+  keyOf,
   names,
   platforms,
   retry,
@@ -259,6 +260,19 @@ export function mapRecommendations(platform: Platform, response: unknown, limit 
     }))
   }
   return rows.filter((item) => item.id && item.id !== '0').slice(0, Math.max(0, limit))
+}
+export function mapDailySongs(platform: Platform, rows: unknown[]) {
+  const unique = new Map<string, SongMeta>()
+  for (const row of rows) {
+    try {
+      const song = mapTrack(platform, obj(row))
+      const key = keyOf(song)
+      if (song.id && song.title && !unique.has(key)) unique.set(key, song)
+    } catch {
+      // Skip malformed entries while keeping the rest of the daily list.
+    }
+  }
+  return [...unique.values()]
 }
 export function createOfficial(http: Http) {
   const text = async (url: string) => {
