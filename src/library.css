@@ -224,6 +224,34 @@ button.vip:hover {
 .account small {
   overflow-wrap: anywhere;
 }
+.account-name {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.status-pill {
+  display: inline-flex;
+  align-items: center;
+  padding: 3px 7px;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  background: var(--field);
+  color: var(--muted);
+  font-size: 11px;
+  line-height: 1.2;
+  font-weight: 500;
+}
+.status-pill.ok {
+  border-color: #3bb27355;
+  background: #3bb27326;
+  color: #7fe1ae;
+}
+.light .status-pill.ok {
+  border-color: #9ad8ba;
+  background: #d8f3e5;
+  color: #1d7d50;
+}
 .songs .modal {
   color: var(--text);
 }

@@ -351,7 +351,12 @@ function Page(nav: Navigation) {
   const lists = usePlayer((s) => s.playlists),
     fav = usePlayer((s) => s.favorites),
     history = usePlayer((s) => s.history)
-  if (page === 'home') return native ? <Discover go={go} /> : <Home go={go} />
+  if (page === 'home')
+    return native ? (
+      <Discover go={go} accounts={() => nav.modal('accounts')} />
+    ) : (
+      <Home go={go} />
+    )
   if (page === 'downloads' && desktop) return <Downloads />
   if (page === 'charts') return <Charts />
   if (page.startsWith('rec:')) {

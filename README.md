@@ -1,4 +1,4 @@
-# LumeMusic 0.3.4
+# LumeMusic 0.3.5
 
 Windows x64 与 Android 双端发布的跨平台聚合播放器。项目使用 React 19、严格模式 TypeScript 5、Tailwind CSS 4、Vite、Tauri 2、Zustand + Immer、TanStack Query 和 SQLite。页面展示的十首器乐曲在设备上合成。歌名、艺名、专辑和插图是为这个项目创作的演示内容。
 
@@ -11,6 +11,12 @@ Windows 安装了 WebView2 Runtime 后可以直接运行发布目录中的 `Lume
 「本地音乐」接受多选文件，将音频副本保存在当前客户端的 IndexedDB 中，按文件名、大小和修改时间区分文件。按「歌手 - 歌曲名」命名可以自动拆分歌手。软件不修改原始音乐文件。SQLite 存储歌单、收藏、历史、歌词、插件及偏好。Windows 正式版数据库位于应用配置目录下的 `com.lumemusic.player/lumemusic.db`。
 
 源码、问题反馈和下载地址见 [Zero-zl-0/LumeMusic](https://github.com/Zero-zl-0/LumeMusic)。
+
+## 0.3.5 登录反馈更明显，发现音乐顶部新增每日推荐大卡片，内置音源
+
+- 平台网页登录增加明显反馈：登录成功后会在平台网页窗口内弹出提示，窗口标题显示「请登录 / 已登录」，平台账号列表显示登录状态，主窗口也会提示返回「发现音乐」查看每日推荐。
+- 「发现音乐」顶部新增账号每日推荐大卡片，直接展示歌单封面、歌曲数量与立即播放、查看歌单按钮；登录成功后自动刷新。网易云音乐和 QQ 音乐支持账号每日推荐，酷狗与酷我继续显示公开推荐。
+- 软件内置 9 个 LX 音源：独家音源 v9、栖弦Dev1.1.2蛊、HYWmusic、K×H、豆包定制、星澜、屿溪、玉宁熙和长青。默认只开启独家音源 v9、栖弦和四个官方音源，其余内置 LX 音源默认关闭；音源管理按「已开启 LX → 已开启自定义 → 官方 → 未开启」排列，内置音源不可删除或覆盖。
 
 ## 0.3.4 实现当前登录账号的每日推荐功能
 
@@ -202,13 +208,14 @@ LumeMusic/
 │  └─ src/
 │     ├─ main.rs                                Windows 入口
 │     ├─ lib.rs                                 桌面托盘、特效、插件和移动入口
-│     ├─ desktop.rs · library.js · daily.js     官网窗口、歌单识别、账号每日推荐和 TXT 导出
+│     ├─ desktop.rs · library.js · daily.js · login.js     官网窗口、歌单识别、账号每日推荐、登录检测和 TXT 导出
 │     ├─ mobile.rs · platform.rs                Android 外部链接与平台页面地址校验
 │     ├─ downloads.rs                           分块接收、文件校验、取消与保存
 │     ├─ frame.rs                               Windows DPI 感知的圆角裁切
 │     ├─ migrate.rs                             旧版标识数据目录与数据库迁移
 │     └─ http_proxy.rs                          HTTPS 代理与媒体字节传输
 ├─ src/
+│  ├─ builtin-sources.ts · builtin-sources/       内置 LX 音源清单与脚本
 │  ├─ core/
 │  │  ├─ source-engine/
 │  │  │  ├─ types.ts                            领域类型、运行时契约、超时与重试

@@ -19,7 +19,15 @@ export function SourceManagerModal({ close }: { close: () => void }) {
     ...custom.filter((p) => p.meta.protocol === 'lx'),
     ...official.plugins,
     ...custom.filter((p) => p.meta.protocol !== 'lx'),
-  ]
+  ].sort((a, b) => {
+    const rank = (source: ISourcePlugin) => {
+      const on = !disabled.includes(source.meta.id)
+      const kind =
+        source.meta.protocol === 'lx' ? 0 : official.plugins.includes(source) ? 2 : 1
+      return (on ? 0 : 3) + kind
+    }
+    return rank(a) - rank(b)
+  })
   async function run(action: () => Promise<void>) {
     setBusy(true)
     setNote('')
@@ -41,8 +49,11 @@ export function SourceManagerModal({ close }: { close: () => void }) {
         if (source.meta.protocol === 'lx') {
           const script = plugins.find((p) => p.meta.id === id)
           if (!script) throw Error('音源不存在')
-          await sandbox.inspect(script.code)
-          status = 'LX 初始化正常'
+          if (script.builtin) status = '内置音源，已就绪'
+          else {
+            await sandbox.inspect(script.code)
+            status = 'LX 初始化正常'
+          }
         } else await source.search('piano', source.meta.supportedPlatforms[0], 1, 1)
       } catch (e) {
         status = '检测失败'
@@ -52,6 +63,8 @@ export function SourceManagerModal({ close }: { close: () => void }) {
     })
   async function review(record: PluginRecord, original?: PluginRecord) {
     if (original && original.meta.id !== record.meta.id) throw new Error('订阅音源 ID 已变更')
+    if (plugins.some((p) => p.meta.id === record.meta.id && p.builtin))
+      throw new Error('该音源为软件内置音源，不能覆盖')
     if (plugins.some((p) => p.hash === record.hash)) setNote('已是当前版本')
     else setPending(record)
   }
@@ -75,7 +88,9 @@ export function SourceManagerModal({ close }: { close: () => void }) {
           onClick={() => prefer({ lxOnly: !only })}
         />
       </div>
-      <p className="hint">支持洛雪 LX Music 和 LumeMusic 的 .js 文件。LX 检测仅验证脚本初始化。</p>
+      <p className="hint">
+        支持洛雪 LX Music 和 LumeMusic 的 .js 文件。LX 检测仅验证脚本初始化。内置音源可启用或停用，不能删除或覆盖。
+      </p>
       <div className="fields">
         <input
           ref={file}
@@ -164,6 +179,7 @@ export function SourceManagerModal({ close }: { close: () => void }) {
             <div className="grow min-w-0">
               <strong>
                 {s.meta.name}
+                {entry?.builtin && <span className="tag">内置</span>}
                 {s.meta.protocol === 'lx' && (
                   <span className="tag lx">
                     {on ? (only ? 'LX · 已启用' : 'LX · 优先') : 'LX · 已停用'}
@@ -187,7 +203,7 @@ export function SourceManagerModal({ close }: { close: () => void }) {
                 <RefreshCw />
               </Icon>
             )}
-            {entry && (
+            {entry && !entry.builtin && (
               <Icon title="删除自定义音源" onClick={() => void run(() => uninstall(id))}>
                 <Trash2 />
               </Icon>

@@ -23,6 +23,7 @@ import type { Playlist } from './core/playlist/importer'
 import { advance, type PlayMode } from './core/playback'
 import { removeQueueTracks, reorderQueueTracks } from './core/queue'
 import { emptyShortcuts, type Shortcuts } from './core/shortcuts'
+import { builtinSourceIds, builtinSources, defaultBuiltinDisabledIds } from './builtin-sources'
 export const official = createOfficial(http)
 export const sandbox = new Sandbox(http)
 export const output = new AudioOutput()
@@ -40,6 +41,7 @@ type Preferences = {
   volume: number
   quality: Quality
   disabled: string[]
+  sourceDefaults: number
   shortcuts: Shortcuts
 }
 interface State extends Preferences {
@@ -74,7 +76,8 @@ const defaults: Preferences = {
   autoSync: true,
   crossfade: 1.5,
   volume: 0.68,
-  disabled: [],
+  disabled: [...defaultBuiltinDisabledIds],
+  sourceDefaults: 1,
   shortcuts: { ...emptyShortcuts },
   quality: 'hires',
 }
@@ -126,15 +129,22 @@ export async function init() {
       library.read<Playlist>('playlists'),
       library.read<PluginRecord>('plugins'),
     ])
+    const stored = settings[0]
+    const migrating = stored?.sourceDefaults !== 1
     update({
-      ...settings[0],
-      shortcuts: { ...emptyShortcuts, ...settings[0]?.shortcuts },
+      ...stored,
+      disabled: migrating
+        ? Array.from(new Set([...(stored?.disabled ?? []), ...defaultBuiltinDisabledIds]))
+        : (stored?.disabled ?? [...defaultBuiltinDisabledIds]),
+      sourceDefaults: 1,
+      shortcuts: { ...emptyShortcuts, ...stored?.shortcuts },
       history,
       favorites,
       playlists,
-      plugins,
+      plugins: [...builtinSources, ...plugins.filter((plugin) => !builtinSourceIds.has(plugin.meta.id))],
     })
     output.setVolume(state().volume)
+    if (migrating) prefer({})
   } catch (e) {
     notify('资料库打开失败 · ' + message(e))
   } finally {
@@ -152,12 +162,16 @@ export function toggleSource(id: string) {
   prefer({ disabled: disabled.includes(id) ? disabled.filter((x) => x !== id) : [...disabled, id] })
 }
 export async function install(record: PluginRecord) {
+  if (state().plugins.some((plugin) => plugin.meta.id === record.meta.id && plugin.builtin))
+    throw new Error('该音源为软件内置音源，不能覆盖')
   await library.put('plugins', record.meta.id, record)
   update((s) => {
     s.plugins = [record, ...s.plugins.filter((p) => p.meta.id !== record.meta.id)]
   })
 }
 export async function uninstall(id: string) {
+  if (state().plugins.some((plugin) => plugin.meta.id === id && plugin.builtin))
+    throw new Error('内置音源不能删除')
   await library.put('plugins', id, null)
   update((s) => {
     s.plugins = s.plugins.filter((p) => p.meta.id !== id)

@@ -114,7 +114,13 @@ export interface HttpReply {
   binary: boolean
 }
 export type Http = (req: HttpRequest) => Promise<HttpReply>
-export type PluginRecord = { meta: SourceMeta; code: string; subscription?: string; hash: string }
+export type PluginRecord = {
+  meta: SourceMeta
+  code: string
+  subscription?: string
+  hash: string
+  builtin?: boolean
+}
 export function keyOf(t: Track) {
   return [t.platform, t.sourceId ?? '', t.id].join(':')
 }

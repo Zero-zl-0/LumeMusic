@@ -104,6 +104,7 @@ pub async fn platform_lists(
 }
 
 static DAILY_REQUEST: AtomicU64 = AtomicU64::new(0);
+static LOGIN_REQUEST: AtomicU64 = AtomicU64::new(0);
 
 async fn eval_json(window: &WebviewWindow, script: &str) -> Option<serde_json::Value> {
     let (tx, rx) = tokio::sync::oneshot::channel();
@@ -271,6 +272,62 @@ pub async fn platform_daily(window: WebviewWindow, platform: Platform) -> Result
             return Err("读取平台每日推荐超时，请检查登录状态后重试".into());
         }
         tokio::time::sleep(Duration::from_millis(250)).await;
+    }
+}
+
+// Read-only login-state probe for the account page; this never returns cookies.
+#[tauri::command]
+pub async fn platform_login(window: WebviewWindow, platform: Platform) -> Result<bool, String> {
+    owner(&window)?;
+    let Some(web) = window.app_handle().get_webview_window(&platform.label()) else {
+        return Ok(false);
+    };
+    let (_, name, _, _) = platform.site();
+    let request_id = format!("l{}", LOGIN_REQUEST.fetch_add(1, Ordering::Relaxed));
+    if web
+        .eval(format!("window.__lumeLoginRequest = {:?};", request_id))
+        .is_err()
+    {
+        return Ok(false);
+    }
+    if web.eval(include_str!("login.js")).is_err() {
+        return Ok(false);
+    }
+    let start = Instant::now();
+    loop {
+        if let Some(value) = eval_json(
+            &web,
+            "window.__lumeLogin ? JSON.stringify(window.__lumeLogin) : ''",
+        )
+        .await
+        {
+            if let Some(text) = value.as_str() {
+                if !text.is_empty() {
+                    if let Ok(result) = serde_json::from_str::<serde_json::Value>(text) {
+                        let id_ok = result.get("id").and_then(|v| v.as_str())
+                            == Some(request_id.as_str());
+                        let done = result.get("state").and_then(|v| v.as_str()) == Some("done");
+                        if id_ok && done {
+                            let logged = result
+                                .get("logged")
+                                .and_then(|v| v.as_bool())
+                                .unwrap_or(false);
+                            let title = if logged {
+                                format!("{name} · 已登录 · LumeMusic")
+                            } else {
+                                format!("{name} · 请登录 · LumeMusic")
+                            };
+                            let _ = web.set_title(&title);
+                            return Ok(logged);
+                        }
+                    }
+                }
+            }
+        }
+        if start.elapsed() >= Duration::from_secs(4) {
+            return Ok(false);
+        }
+        tokio::time::sleep(Duration::from_millis(200)).await;
     }
 }
 

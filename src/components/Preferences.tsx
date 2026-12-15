@@ -53,7 +53,7 @@ export function Accounts({ close }: { close: () => void }) {
     <Modal title="平台账号" close={close} wide>
       <p className="hint">
         {desktop
-          ? '在独立的官方网页中登录或退出账号。请进入「我的音乐」查看歌单，保持网页打开，LumeMusic 会导入页面中可识别且可公开读取的歌单。'
+          ? '在独立的官方网页中登录或退出账号。登录成功后会自动提示，返回「发现音乐」即可查看账号每日推荐；进入「我的音乐」并保持网页打开可同步可公开读取的歌单。'
           : '请在 Windows 客户端登录各平台。'}
       </p>
       <Toggle label="自动同步网页可见歌单" on={sync} toggle={() => prefer({ autoSync: !sync })} />
@@ -63,7 +63,11 @@ export function Accounts({ close }: { close: () => void }) {
           <div key={p} className="provider account">
             <span className={'provider-logo p' + i}>{['网', 'Q', 'K', '酷'][i]}</span>
             <div className="grow min-w-0">
-              <strong>{names[p]}</strong>
+              <div className="account-name">
+                <strong>{names[p]}</strong>
+                {account?.logged === true && <span className="status-pill ok">已登录</span>}
+                {account?.logged === false && <span className="status-pill">未登录</span>}
+              </div>
               <small>{account?.summary ?? '登录和会员状态由官方网页管理'}</small>
             </div>
             {account?.open && (

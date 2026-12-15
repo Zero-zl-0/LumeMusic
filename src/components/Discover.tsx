@@ -4,7 +4,8 @@ import { LoaderCircle, Play, RefreshCw, Sparkles } from 'lucide-react'
 import { Art, useCover } from './common'
 import { desktop, native } from '../adapters/platform'
 import type { Recommendation } from '../adapters/official'
-import { supportsDaily } from '../adapters/daily'
+import { dailyPlaylist, supportsDaily } from '../adapters/daily'
+import { useSites } from '../accounts'
 import { notify, official, play, usePlayer } from '../store'
 import { message, names, platforms, type Platform } from '../core/source-engine/types'
 
@@ -27,11 +28,18 @@ function metaText(item: Recommendation) {
   )
 }
 
-export function Discover({ go }: { go: (id: string) => void }) {
+export function Discover({
+  go,
+  accounts,
+}: {
+  go: (id: string) => void
+  accounts: () => void
+}) {
   const [platform, setPlatform] = useState<Platform>('netease')
   const [hero, setHero] = useState(0)
   const [busy, setBusy] = useState<string>()
   const disabled = usePlayer((s) => s.disabled)
+  const site = useSites((s) => s[platform])
   const q = useQuery({
     queryKey: ['recommend', platform, disabled],
     staleTime: 15 * 60 * 1000,
@@ -43,6 +51,20 @@ export function Discover({ go }: { go: (id: string) => void }) {
     },
   })
   const items = q.data ?? []
+  const daily = useQuery({
+    queryKey: ['daily-playlist', platform],
+    enabled: desktop && supportsDaily(platform),
+    retry: 1,
+    staleTime: 5 * 60 * 1000,
+    queryFn: async () => {
+      const list = await dailyPlaylist(platform)
+      if (!list.tracks.length) throw new Error('平台没有返回每日推荐歌曲')
+      return list
+    },
+  })
+  const dailyList = daily.data
+  const dailyError = daily.isError ? message(daily.error) : ''
+  const dailyLoading = daily.isPending || (daily.isFetching && !dailyList)
   const active = Math.min(hero, Math.max(0, items.length - 1))
   const top = items[active]
   const cover = useCover(top?.cover)
@@ -52,6 +74,9 @@ export function Discover({ go }: { go: (id: string) => void }) {
   useEffect(() => {
     if (hero > 0 && hero >= items.length) setHero(0)
   }, [hero, items.length])
+  useEffect(() => {
+    if (site?.logged) void daily.refetch()
+  }, [site?.logged, platform])
   const start = async (item: Recommendation) => {
     const key = item.platform + ':' + item.id
     if (busy) return
@@ -71,7 +96,7 @@ export function Discover({ go }: { go: (id: string) => void }) {
       <div className="discover-head">
         <div>
           <h1>发现音乐</h1>
-          <p>来自各个平台的每日推荐歌单</p>
+          <p>账号每日推荐与各平台公开推荐歌单</p>
         </div>
         <div className="tabs discover-tabs">
           {platforms.map((p) => (
@@ -83,19 +108,82 @@ export function Discover({ go }: { go: (id: string) => void }) {
       </div>
       {desktop &&
         (supportsDaily(platform) ? (
-          <div className="daily-entry">
-            <div>
-              <div className="eyebrow">
-                <Sparkles />
-                账号每日推荐
-              </div>
-              <strong>{names[platform]} · 我的每日推荐</strong>
-              <small>使用当前登录账号生成，每天更新</small>
-            </div>
-            <button className="primary" onClick={() => go('daily:' + platform)}>
-              打开今日推荐
-            </button>
-          </div>
+          <section className="daily-feature">
+            {dailyLoading ? (
+              <>
+                <div className="daily-cover daily-cover-placeholder">
+                  <LoaderCircle className="animate-spin" />
+                </div>
+                <div className="daily-feature-copy">
+                  <div className="eyebrow">
+                    <Sparkles />
+                    今日为你推荐
+                  </div>
+                  <h2>{names[platform]} · 每日推荐</h2>
+                  <p>正在检测登录状态并读取账号推荐…</p>
+                </div>
+              </>
+            ) : daily.isError ? (
+              <>
+                <div className="daily-cover daily-cover-placeholder">
+                  <Sparkles />
+                </div>
+                <div className="daily-feature-copy">
+                  <div className="eyebrow">
+                    <Sparkles />
+                    今日为你推荐
+                  </div>
+                  <h2>{names[platform]} · 每日推荐</h2>
+                  <p>{dailyError}</p>
+                  <div className="daily-feature-actions">
+                    <button className="primary" onClick={accounts}>
+                      去登录
+                    </button>
+                    <button className="sub" onClick={() => void daily.refetch()}>
+                      重新检测
+                    </button>
+                  </div>
+                </div>
+              </>
+            ) : dailyList ? (
+              <>
+                <button
+                  className="daily-cover"
+                  onClick={() => go('daily:' + platform)}
+                  aria-label={'打开' + names[platform] + '每日推荐'}
+                >
+                  <Art url={dailyList.tracks[0]?.cover} track={dailyList.tracks[0]} />
+                  <span className="daily-cover-play">
+                    <Play fill="currentColor" />
+                  </span>
+                </button>
+                <div className="daily-feature-copy">
+                  <div className="eyebrow">
+                    <Sparkles />
+                    今日为你推荐
+                    <span className="status-pill ok">已登录</span>
+                  </div>
+                  <h2>{names[platform]} · 每日推荐</h2>
+                  <p>{dailyList.tracks.length} 首歌曲 · 根据你的音乐口味每天更新</p>
+                  <div className="daily-feature-actions">
+                    <button
+                      className="primary"
+                      onClick={() =>
+                        dailyList.tracks.length > 0 &&
+                        void play(dailyList.tracks[0], dailyList.tracks)
+                      }
+                    >
+                      <Play fill="currentColor" />
+                      立即播放
+                    </button>
+                    <button className="sub" onClick={() => go('daily:' + platform)}>
+                      查看歌单
+                    </button>
+                  </div>
+                </div>
+              </>
+            ) : null}
+          </section>
         ) : (
           <p className="daily-unavailable">
             {names[platform]}网页登录暂不支持账号每日推荐，下方展示公开推荐歌单。
@@ -122,7 +210,7 @@ export function Discover({ go }: { go: (id: string) => void }) {
             <div className="hero-copy">
               <div className="eyebrow">
                 <Sparkles />
-                {names[platform]} · 每日推荐
+                {names[platform]} · 公开推荐
               </div>
               <button className="hero-title" onClick={() => go(route(top))}>
                 {top.title}
@@ -160,7 +248,7 @@ export function Discover({ go }: { go: (id: string) => void }) {
             )}
           </section>
           <div className="section-heading">
-            <h2>{names[platform]} · 每日推荐歌单</h2>
+            <h2>{names[platform]} · 公开推荐歌单</h2>
             <button
               className="plain discover-refresh"
               disabled={q.isFetching}

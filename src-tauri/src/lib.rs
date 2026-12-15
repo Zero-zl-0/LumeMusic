@@ -98,6 +98,7 @@ pub fn run() {
             desktop::open_platform,
             desktop::platform_lists,
             desktop::platform_daily,
+            desktop::platform_login,
             desktop::save_export,
             desktop::open_link,
             downloads::download_audio,

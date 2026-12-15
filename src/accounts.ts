@@ -1,6 +1,6 @@
 import { create } from 'zustand'
 import { desktop } from './adapters/platform'
-import { openPlatform, platformLists } from './adapters/sites'
+import { openPlatform, platformLists, platformLogin } from './adapters/sites'
 import { importPlaylist } from './core/playlist/importer'
 import { message, names, type Platform } from './core/source-engine/types'
 import { notify, official, savePlaylist, state, stop } from './store'
@@ -8,6 +8,7 @@ interface Session {
   open: boolean
   summary: string
   busy: boolean
+  logged?: boolean
 }
 export const useSites = create<Partial<Record<Platform, Session>>>(() => ({}))
 const watched = new Map<
@@ -15,7 +16,18 @@ const watched = new Map<
   { seen: Set<string>; running: boolean; timer?: ReturnType<typeof setTimeout>; force: boolean }
 >()
 function set(p: Platform, summary: string, busy = false, open = true) {
-  useSites.setState({ [p]: { open, summary, busy } })
+  useSites.setState({ [p]: { open, summary, busy, logged: useSites.getState()[p]?.logged } })
+}
+function setLogged(p: Platform, logged: boolean) {
+  const current = useSites.getState()[p]
+  useSites.setState({
+    [p]: {
+      open: current?.open ?? true,
+      summary: current?.summary ?? '',
+      busy: current?.busy ?? false,
+      logged,
+    },
+  })
 }
 export async function visit(p: Platform, id?: string) {
   try {
@@ -23,7 +35,7 @@ export async function visit(p: Platform, id?: string) {
     if (id) stop()
     const entry = watched.get(p)
     if (!entry) {
-      set(p, '已打开平台网页，请在网页内登录')
+      set(p, '已打开登录窗口，请在网页中登录，成功后会自动提示')
       watched.set(p, { seen: new Set(), running: false, force: false })
       void scan(p)
     } else if (!id) void scan(p)
@@ -39,11 +51,25 @@ export async function scan(p: Platform, force = false) {
   clearTimeout(observer.timer)
   observer.running = true
   try {
+    let logged: boolean | undefined
     const ids = await platformLists(p)
     if (ids === null) {
       watched.delete(p)
       set(p, '网页已关闭，登录状态由平台管理', false, false)
       return
+    }
+    try {
+      logged = await platformLogin(p)
+      const previous = useSites.getState()[p]?.logged
+      setLogged(p, logged)
+      if (logged && previous !== true) {
+        set(p, '已登录', false, true)
+        notify(names[p] + ' · 登录成功，返回「发现音乐」查看每日推荐')
+      } else if (!logged && previous === true) {
+        notify(names[p] + ' · 已退出登录')
+      }
+    } catch (error) {
+      console.warn('登录状态检测失败', p, error)
     }
     const manual = observer.force
     if (!manual && !state().autoSync) {
@@ -55,7 +81,13 @@ export async function scan(p: Platform, force = false) {
       return
     }
     if (!ids.length) {
-      if (!observer.seen.size || manual) set(p, '登录后进入「我的音乐」或「我的歌单」，等待页面展示歌单')
+      if (!observer.seen.size || manual)
+        set(
+          p,
+          logged
+            ? '已登录，进入「我的音乐」或「我的歌单」等待页面展示歌单'
+            : '登录后进入「我的音乐」或「我的歌单」，等待页面展示歌单',
+        )
       return
     }
     if (manual) {

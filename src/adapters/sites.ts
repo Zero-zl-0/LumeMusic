@@ -8,6 +8,9 @@ export function openPlatform(platform: Platform, song?: string) {
 export function platformLists(platform: Platform) {
   return invoke<string[] | null>('platform_lists', { platform })
 }
+export function platformLogin(platform: Platform) {
+  return invoke<boolean>('platform_login', { platform })
+}
 export async function saveText(title: string, platform: Platform, text: string) {
   const filename = title + '-' + names[platform]
   const content = '\ufeff' + text + '\r\n'
