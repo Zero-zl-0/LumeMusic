@@ -15,6 +15,9 @@ import { move, prefer, seek, toggle, usePlayer } from '../store'
 import { Art, Favorite, Icon, Range, time } from './common'
 import type { Overlay } from './Sidebar'
 import { modeName, nextMode } from '../core/playback'
+import { keyOf } from '../core/source-engine/types'
+import { desktop } from '../adapters/platform'
+import { CaptionButton } from './CaptionButton'
 function Timeline() {
   const duration = usePlayer((s) => s.duration),
     position = usePlayer((s) => s.position)
@@ -75,7 +78,11 @@ export function FloatingPlayerDock({ modal }: { modal: (v: Overlay) => void }) {
           <Art url={cover || track.cover} track={track} />
         </button>
         <button className="text-left min-w-0" onClick={() => modal('lyrics')}>
-          <span className="dock-track" title={status ? '播放音源 · ' + status : undefined}>
+          <span
+            className="dock-track"
+            key={keyOf(track)}
+            title={status ? '播放音源 · ' + status : undefined}
+          >
             <strong className="truncate block">{track.title}</strong>
             {via && <small className="via">{via}</small>}
           </span>
@@ -98,9 +105,13 @@ export function FloatingPlayerDock({ modal }: { modal: (v: Overlay) => void }) {
           </Icon>
           <Range label="音量" value={volume} change={(v) => prefer({ volume: v })} />
         </div>
-        <Icon title="歌词" className="lyric-button" onClick={() => modal('lyrics')}>
-          词
-        </Icon>
+        {desktop ? (
+          <CaptionButton compact />
+        ) : (
+          <Icon title="歌词" className="lyric-button" onClick={() => modal('lyrics')}>
+            词
+          </Icon>
+        )}
         <Icon title="播放队列" onClick={() => modal('queue')}>
           <ListMusic />
         </Icon>

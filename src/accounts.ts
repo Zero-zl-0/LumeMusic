@@ -1,6 +1,6 @@
 import { create } from 'zustand'
 import { desktop } from './adapters/platform'
-import { openPlatform, platformLists, platformLogin } from './adapters/sites'
+import { openPlatform, platformLists, platformLogin, type Profile } from './adapters/sites'
 import { importPlaylist } from './core/playlist/importer'
 import { message, names, type Platform } from './core/source-engine/types'
 import { notify, official, savePlaylist, state, stop } from './store'
@@ -9,6 +9,13 @@ interface Session {
   summary: string
   busy: boolean
   logged?: boolean
+  account?: string
+  nickname?: string
+  avatar?: string
+  revision?: number
+  synced?: string[]
+  checking?: boolean
+  problem?: string
 }
 export const useSites = create<Partial<Record<Platform, Session>>>(() => ({}))
 const watched = new Map<
@@ -16,18 +23,42 @@ const watched = new Map<
   { seen: Set<string>; running: boolean; timer?: ReturnType<typeof setTimeout>; force: boolean }
 >()
 function set(p: Platform, summary: string, busy = false, open = true) {
-  useSites.setState({ [p]: { open, summary, busy, logged: useSites.getState()[p]?.logged } })
+  useSites.setState({ [p]: { ...useSites.getState()[p], open, summary, busy } })
 }
-function setLogged(p: Platform, logged: boolean) {
+function applyProfile(p: Platform, profile: Profile) {
   const current = useSites.getState()[p]
+  const identity = profile.account || profile.nickname || profile.avatar
+  const previous = current?.account || current?.nickname || current?.avatar
+  const changed = current?.logged !== profile.logged || previous !== identity
+  if (changed) watched.get(p)?.seen.clear()
   useSites.setState({
     [p]: {
-      open: current?.open ?? true,
+      open: current?.open ?? false,
       summary: current?.summary ?? '',
       busy: current?.busy ?? false,
-      logged,
+      revision: (current?.revision ?? 0) + Number(changed),
+      synced: changed ? [] : current?.synced,
+      ...profile,
     },
   })
+}
+export async function restoreProfile(p: Platform, force = false) {
+  const current = useSites.getState()[p]
+  if (!desktop || current?.checking || (!force && current?.logged !== undefined)) return
+  if (watched.has(p)) {
+    await scan(p)
+    return
+  }
+  useSites.setState({
+    [p]: { open: false, busy: false, summary: '', ...current, checking: true, problem: undefined },
+  })
+  try {
+    const profile = await platformLogin(p, true)
+    if (!watched.has(p)) applyProfile(p, profile)
+  } catch (error) {
+    if (!watched.has(p))
+      useSites.setState({ [p]: { ...useSites.getState()[p], checking: false, problem: message(error) } })
+  }
 }
 export async function visit(p: Platform, id?: string) {
   try {
@@ -56,20 +87,28 @@ export async function scan(p: Platform, force = false) {
     if (ids === null) {
       watched.delete(p)
       set(p, '网页已关闭，登录状态由平台管理', false, false)
+      useSites.setState({ [p]: { ...useSites.getState()[p], checking: false } })
+      await restoreProfile(p, true)
       return
     }
     try {
-      logged = await platformLogin(p)
+      const profile = await platformLogin(p)
+      logged = profile.logged
       const previous = useSites.getState()[p]?.logged
-      setLogged(p, logged)
+      applyProfile(p, profile)
       if (logged && previous !== true) {
         set(p, '已登录', false, true)
-        notify(names[p] + ' · 登录成功，返回「发现音乐」查看每日推荐')
+        notify(names[p] + ' · 登录成功，返回「发现音乐」查看专属推荐')
       } else if (!logged && previous === true) {
         notify(names[p] + ' · 已退出登录')
       }
     } catch (error) {
       console.warn('登录状态检测失败', p, error)
+      return
+    }
+    if (!logged) {
+      set(p, '登录后进入「我的音乐」或「我的歌单」')
+      return
     }
     const manual = observer.force
     if (!manual && !state().autoSync) {
@@ -81,13 +120,7 @@ export async function scan(p: Platform, force = false) {
       return
     }
     if (!ids.length) {
-      if (!observer.seen.size || manual)
-        set(
-          p,
-          logged
-            ? '已登录，进入「我的音乐」或「我的歌单」等待页面展示歌单'
-            : '登录后进入「我的音乐」或「我的歌单」，等待页面展示歌单',
-        )
+      if (!observer.seen.size || manual) set(p, '已登录，进入「我的音乐」或「我的歌单」等待页面展示歌单')
       return
     }
     if (manual) {
@@ -108,6 +141,9 @@ export async function scan(p: Platform, force = false) {
           async (list) => savePlaylist({ ...list, id: 'sync:' + list.id }),
           () => {},
         )
+        const current = useSites.getState()[p]
+        const synced = [...new Set([...(current?.synced ?? []), 'sync:' + p + ':' + playlistId])]
+        useSites.setState({ [p]: { ...current, synced } })
         saved++
       } catch {
         failed++

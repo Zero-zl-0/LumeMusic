@@ -206,13 +206,6 @@
   background: var(--record-glow);
   box-shadow: 0 0 55px 15px var(--record-glow);
   opacity: 0.28;
-  animation: halo 4s ease-in-out infinite alternate paused;
-}
-@keyframes halo {
-  to {
-    opacity: 0.52;
-    transform: scale(1.055);
-  }
 }
 .record {
   display: block;
@@ -316,7 +309,6 @@
     0 0 0 4px #fff4;
 }
 .is-playing .record-spin,
-.is-playing .turntable:before,
 .is-playing .listening-bg i {
   animation-play-state: running;
 }
@@ -465,7 +457,7 @@
   overflow: auto;
   min-height: 0;
   scrollbar-width: none;
-  padding: 46vh 8px;
+  padding: 50cqh 8px;
   mask-image: linear-gradient(transparent, #000 19%, #000 79%, transparent);
   overscroll-behavior: contain;
 }
@@ -508,11 +500,6 @@
   font-weight: 530;
   margin-top: 7px;
   opacity: 0.76;
-}
-.lyrics .focus span {
-  background: linear-gradient(to right, var(--accent) var(--progress), var(--text) var(--progress));
-  background-clip: text;
-  color: transparent;
 }
 .instrumental,
 .comments-empty {
@@ -838,9 +825,6 @@
   }
   .detail-badges:empty {
     display: none;
-  }
-  .lyrics {
-    padding-block: 40vh;
   }
   .lyrics button {
     text-align: center;

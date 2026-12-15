@@ -99,6 +99,7 @@ pub fn run() {
             desktop::platform_lists,
             desktop::platform_daily,
             desktop::platform_login,
+            desktop::caption_window,
             desktop::save_export,
             desktop::open_link,
             downloads::download_audio,

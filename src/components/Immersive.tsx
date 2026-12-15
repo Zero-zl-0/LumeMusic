@@ -1,6 +1,7 @@
 import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties } from 'react'
 import {
   ChevronDown,
+  AudioLines,
   FileMusic,
   MessageCircle,
   MicVocal,
@@ -11,13 +12,16 @@ import {
 } from 'lucide-react'
 import { output, seek, usePlayer, loadLyrics, notify, toggle, prefer } from '../store'
 import { coverScale } from '../core/artwork'
-import { Icon, Range, useCover, useTrackCover } from './common'
+import { Icon, Range, time, useCover, useTrackCover } from './common'
 import { desktop } from '../adapters/platform'
-import { keyOf, remote, type SongMeta } from '../core/source-engine/types'
+import { keyOf, remote, type SongMeta, type Line } from '../core/source-engine/types'
 import { Transport } from './FloatingPlayerDock'
 import { DownloadSheet } from './Downloads'
 import { WindowControls } from './TitleBar'
 import { SongComments } from './SongComments'
+import { CaptionButton } from './CaptionButton'
+import { LyricText } from './LyricText'
+import { lyricIndex } from '../core/lyrics'
 
 function useMotion() {
   const enabled = usePlayer((s) => s.motion)
@@ -75,65 +79,159 @@ function Spectrum({ mini = false }: { mini?: boolean }) {
   return <canvas ref={ref} aria-hidden width={mini ? 60 : 680} height={mini ? 52 : 166} />
 }
 
-function ActiveWords({ words }: { words: import('../core/source-engine/types').Word[] }) {
-  const position = usePlayer((s) => s.position) * 1000
-  return (
-    <>
-      {words.map((w, j) => (
-        <span
-          key={j}
-          style={
-            {
-              '--progress':
-                Math.max(0, Math.min(100, ((position - w.start) * 100) / Math.max(1, w.end - w.start))) +
-                '%',
-            } as CSSProperties
-          }
-        >
-          {w.text}
-        </span>
-      ))}
-    </>
-  )
+// One canvas layer follows the actual audio. A slow bass envelope keeps the
+// pulse sensitive to transients without swelling throughout a loud song.
+function RecordPulse() {
+  const ref = useRef<HTMLCanvasElement>(null)
+  const playing = usePlayer((s) => s.playing)
+  const motion = useMotion()
+  const light = usePlayer((s) => s.light)
+  useEffect(() => {
+    const canvas = ref.current
+    const table = canvas?.parentElement
+    const ctx = canvas?.getContext('2d')
+    if (!canvas || !ctx || !table || !playing || !motion) return
+    const count = 168
+    const levels = new Float32Array(count)
+    const bins = new Uint8Array(256)
+    const radius = 415
+    const gradient = ctx.createLinearGradient(60, 100, 940, 860)
+    gradient.addColorStop(0, light ? '#6f51b5' : '#d1bdff')
+    gradient.addColorStop(0.48, light ? '#7177b9' : '#a4d3ff')
+    gradient.addColorStop(1, light ? '#a35b97' : '#ffd2e6')
+    ctx.strokeStyle = gradient
+    ctx.lineWidth = 3.7
+    ctx.lineCap = 'round'
+    const rays = Array.from({ length: count }, (_, i) => {
+      const a = (i * 2 * Math.PI) / count
+      return { x: Math.sin(a), y: Math.cos(a), bin: 1 + Math.round((94 * (1 - Math.cos(a))) / 2) }
+    })
+    let frame = 0,
+      last = 0,
+      average = 0,
+      beat = 0
+    const draw = (now: number) => {
+      frame = requestAnimationFrame(draw)
+      if (now - last < 32 || !output.analyser) return
+      last = now
+      output.analyser.getByteFrequencyData(bins)
+      const bass = (bins[1] + bins[2] + bins[3]) / 765
+      average += 0.065 * (bass - average)
+      beat = Math.max(beat * 0.85, Math.min(1, Math.max(0, bass - average) * 3.6))
+      table.style.setProperty('--pulse', beat.toFixed(3))
+      ctx.clearRect(0, 0, 1000, 1000)
+      for (let i = 0; i < count; i++) {
+        const { x, y, bin } = rays[i]
+        const amplitude = ((bins[bin - 1] + 2 * bins[bin] + bins[bin + 1]) / 1020) ** 2
+        levels[i] += (amplitude - levels[i]) * (amplitude > levels[i] ? 0.52 : 0.15)
+        const extent = radius + 3 + levels[i] * 56 + beat * 8
+        ctx.globalAlpha = 0.18 + 0.62 * levels[i]
+        ctx.beginPath()
+        ctx.moveTo(500 + x * radius, 500 + y * radius)
+        ctx.lineTo(500 + x * extent, 500 + y * extent)
+        ctx.stroke()
+      }
+    }
+    frame = requestAnimationFrame(draw)
+    return () => {
+      cancelAnimationFrame(frame)
+      table.style.removeProperty('--pulse')
+    }
+  }, [playing, motion, light])
+  return <canvas className="beat-orbit" ref={ref} width={1000} height={1000} aria-hidden />
 }
+
+function ActiveWords({ line }: { line: Line }) {
+  const position = usePlayer((s) => s.position) * 1000
+  return <LyricText line={line} position={position} />
+}
+
 function LyricsPane({ importFile }: { importFile: () => void }) {
   const lines = usePlayer((s) => s.lyrics)
   const current = usePlayer((s) => s.current)
   const motion = useMotion()
-  const index = usePlayer((s) => s.lyrics.findLastIndex((line) => line.start <= s.position * 1000))
+  const active = usePlayer((s) => lyricIndex(s.lyrics, s.position * 1000))
   const pane = useRef<HTMLDivElement>(null)
-  const active = Math.max(index, 0)
-  const scrollTimer = useRef<ReturnType<typeof setTimeout>>(undefined)
-  function center(smooth: boolean) {
+  const frame = useRef(0)
+  const timer = useRef<number>(0)
+  const [browsing, setBrowsing] = useState(false)
+  const trail = useRef<Animation[]>([])
+  const cancel = () => {
+    cancelAnimationFrame(frame.current)
+    for (const animation of trail.current) animation.cancel()
+    trail.current = []
+  }
+  const center = (smooth: boolean) => {
+    cancel()
     const root = pane.current
-    const row = root?.querySelector<HTMLElement>('.focus')
-    if (!root || !row) return
-    root.scrollTo({
-      top: row.offsetTop + (row.offsetHeight - root.clientHeight) / 2,
-      behavior: smooth ? 'smooth' : 'instant',
-    })
+    const row = root?.querySelector<HTMLElement>('.focus') ?? root?.firstElementChild
+    if (!root || !(row instanceof HTMLElement)) return
+    const start = root.scrollTop
+    const target = Math.max(
+      0,
+      Math.min(
+        root.scrollHeight - root.clientHeight,
+        row.offsetTop + (row.offsetHeight - root.clientHeight) / 2,
+      ),
+    )
+    const delta = target - start
+    if (!smooth || Math.abs(delta) < 2 || Math.abs(delta) > root.clientHeight * 1.5) {
+      root.scrollTop = target
+      return
+    }
+    const then = performance.now()
+    const duration = Math.min(620, 340 + Math.abs(delta) * 1.3)
+    // Let the incoming lines lag the active line slightly without changing the scroll target.
+    let neighbour = delta > 0 ? row.nextElementSibling : row.previousElementSibling
+    for (let n = 1; neighbour && n <= 3; n++) {
+      const lag = Math.sign(delta) * Math.min(5 * n, Math.abs(delta) * 0.08 * n)
+      trail.current.push(
+        neighbour.animate(
+          [{ translate: '0 0' }, { translate: '0 ' + lag + 'px', offset: 0.27 }, { translate: '0 0' }],
+          { duration: duration + 45 * n, easing: 'ease-out' },
+        ),
+      )
+      neighbour = delta > 0 ? neighbour.nextElementSibling : neighbour.previousElementSibling
+    }
+    const scroll = (now: number) => {
+      const t = Math.min(1, Math.max(0, (now - then) / duration))
+      root.scrollTop = start + delta * (1 - (1 - t) ** 4)
+      if (t < 1) frame.current = requestAnimationFrame(scroll)
+    }
+    frame.current = requestAnimationFrame(scroll)
   }
   useLayoutEffect(() => {
     const root = pane.current
     if (!root) return
-    center(false)
-    const observer = new ResizeObserver(() => center(false))
+    setBrowsing(false)
+    const resize = () => {
+      if (!timer.current) center(false)
+    }
+    resize()
+    const observer = new ResizeObserver(resize)
     observer.observe(root)
     return () => {
       observer.disconnect()
-      clearTimeout(scrollTimer.current)
-      scrollTimer.current = undefined
+      window.clearTimeout(timer.current)
+      timer.current = 0
+      cancel()
     }
   }, [lines])
-  useEffect(() => {
-    if (!scrollTimer.current) center(motion)
+  useLayoutEffect(() => {
+    if (!timer.current) center(motion)
+    return cancel
   }, [active, motion])
+  const resume = () => {
+    window.clearTimeout(timer.current)
+    timer.current = 0
+    setBrowsing(false)
+    center(motion)
+  }
   const browse = () => {
-    clearTimeout(scrollTimer.current)
-    scrollTimer.current = setTimeout(() => {
-      scrollTimer.current = undefined
-      center(motion)
-    }, 3200)
+    cancel()
+    setBrowsing(true)
+    window.clearTimeout(timer.current)
+    timer.current = window.setTimeout(resume, 3600)
   }
   if (!lines.length)
     return (
@@ -147,31 +245,47 @@ function LyricsPane({ importFile }: { importFile: () => void }) {
       </div>
     )
   return (
-    <div ref={pane} className="lyrics" onWheel={browse} onTouchMove={browse}>
-      {lines.map((line, i) => {
-        const offset = Math.abs(i - active)
-        return (
-          <button
-            key={i}
-            onClick={() => {
-              clearTimeout(scrollTimer.current)
-              scrollTimer.current = undefined
-              seek(line.start / 1000)
-              if (i === active) center(motion)
-            }}
-            className={offset === 0 ? 'focus' : offset === 1 ? 'near' : ''}
-            aria-current={offset === 0 ? 'true' : undefined}
-          >
-            {line.words.length && offset === 0 ? (
-              <ActiveWords words={line.words} />
-            ) : (
-              line.text || line.words.map((w) => w.text).join('')
-            )}
-            {line.translation && <small>{line.translation}</small>}
-          </button>
-        )
-      })}
-    </div>
+    <>
+      <div
+        ref={pane}
+        className={'lyrics' + (browsing ? ' browsing' : '')}
+        onWheel={browse}
+        onTouchMove={browse}
+        onKeyDown={(e) => {
+          if (['PageDown', 'PageUp', 'ArrowDown', 'ArrowUp', 'Home', 'End', 'Tab'].includes(e.key))
+            browse()
+        }}
+      >
+        {lines.map((line, i) => {
+          const distance = Math.abs(i - active)
+          const focus = i === active
+          return (
+            <button
+              key={i}
+              className={focus ? 'focus' : distance === 1 ? 'near' : distance === 2 ? 'mid' : ''}
+              aria-current={focus ? 'true' : undefined}
+              title={'从 ' + time(line.start / 1000) + ' 开始播放'}
+              onClick={() => {
+                window.clearTimeout(timer.current)
+                timer.current = 0
+                setBrowsing(false)
+                seek(line.start / 1000)
+                if (focus) center(motion)
+              }}
+            >
+              {focus && line.words.length > 0 ? <ActiveWords line={line} /> : line.text}
+              {line.translation && <small>{line.translation}</small>}
+            </button>
+          )
+        })}
+      </div>
+      {browsing && (
+        <button className="lyric-return" onClick={resume}>
+          <AudioLines />
+          回到当前歌词
+        </button>
+      )}
+    </>
   )
 }
 
@@ -193,13 +307,34 @@ function Cover({ src }: { src?: string }) {
         onError={() => error(true)}
         onLoad={(e) => {
           const image = e.currentTarget
-          if (Math.abs(image.naturalWidth - image.naturalHeight) > 2) return
+
           const canvas = document.createElement('canvas')
           canvas.width = canvas.height = 80
           const ctx = canvas.getContext('2d')
           if (!ctx) return
           ctx.drawImage(image, 0, 0, 80, 80)
-          image.style.transform = 'scale(' + coverScale(ctx.getImageData(0, 0, 80, 80).data, 80) + ')'
+          const pixels = ctx.getImageData(0, 0, 80, 80).data
+          if (Math.abs(image.naturalWidth - image.naturalHeight) <= 2)
+            image.style.transform = 'scale(' + coverScale(pixels, 80) + ')'
+          let sum = 0,
+            r = 0,
+            g = 0,
+            b = 0
+          for (let i = 0; i < pixels.length; i += 16) {
+            const [red, green, blue] = [pixels[i], pixels[i + 1], pixels[i + 2]]
+            const weight = Math.max(red, green, blue) - Math.min(red, green, blue)
+            sum += weight
+            r += red * weight
+            g += green * weight
+            b += blue * weight
+          }
+          if (sum > 4000)
+            image
+              .closest<HTMLElement>('.turntable')
+              ?.style.setProperty(
+                '--record-glow',
+                'rgb(' + [r, g, b].map((value) => Math.round(54 + (0.76 * value) / sum)).join(' ') + ')',
+              )
         }}
       />
     </span>
@@ -373,12 +508,14 @@ export function Immersive({ close }: { close: () => void }) {
           <Icon title="导入本地歌词" onClick={importFile}>
             <FileMusic />
           </Icon>
+          {desktop && <CaptionButton />}
           <WindowControls />
         </div>
       </div>
       <div className="listening-grid">
         <section className="big-disc" aria-label="播放控制">
-          <div className="turntable">
+          <div className="turntable" key={key}>
+            <RecordPulse />
             <button
               className="record"
               title={playing ? '暂停当前歌曲' : '播放当前歌曲'}

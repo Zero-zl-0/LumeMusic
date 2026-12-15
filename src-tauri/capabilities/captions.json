@@ -1,0 +1,6 @@
+{
+  "identifier": "captions",
+  "windows": ["desktop-lyrics"],
+  "platforms": ["windows", "macOS", "linux"],
+  "permissions": ["core:window:allow-start-dragging"]
+}

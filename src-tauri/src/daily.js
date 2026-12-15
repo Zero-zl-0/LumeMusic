@@ -1,29 +1,97 @@
 ;(async () => {
   const requestId = window.__lumeDailyRequest || ''
+  const playlists = window.__lumePlaylists === true
+  window.__lumeDaily ||= {}
   const finish = (value) => {
-    window.__lumeDaily = { id: requestId, state: 'done', ...value }
+    window.__lumeDaily[requestId] = { id: requestId, state: 'done', ...value }
   }
-  window.__lumeDaily = { id: requestId, state: 'pending' }
+  setTimeout(() => delete window.__lumeDaily?.[requestId], 30000)
   try {
     const host = location.hostname
     let songs
     if (host === 'music.163.com') {
       songs = await neteaseDaily()
     } else if (host === 'y.qq.com') {
-      songs = await qqDaily()
-    } else if (host === 'kugou.com' || host.endsWith('.kugou.com') || host === 'kuwo.cn' || host.endsWith('.kuwo.cn')) {
-      throw new Error('该平台网页登录暂不支持账号每日推荐，请使用公开推荐歌单')
+      songs = playlists ? await qqRecommendedLists() : await qqDaily()
+    } else if (
+      host === 'kugou.com' ||
+      host.endsWith('.kugou.com') ||
+      host === 'kuwo.cn' ||
+      host.endsWith('.kuwo.cn')
+    ) {
+      songs = personalSections()
     } else {
       throw new Error('请先在「平台账号」中登录并打开该平台网页')
     }
-    if (!Array.isArray(songs) || !songs.length) throw new Error('平台没有返回每日推荐歌曲')
+    if (!Array.isArray(songs) || (!playlists && !songs.length))
+      throw new Error('平台没有返回每日推荐歌曲')
     finish({ ok: true, songs: songs.slice(0, 100) })
   } catch (error) {
     finish({ ok: false, error: error && error.message ? error.message : String(error) })
   }
 
+  // Only include links in explicitly personalized sections, never homepage charts.
+  function personalSections() {
+    const items = []
+    for (const heading of document.querySelectorAll('h1,h2,h3,h4,[class*="title"],[class*="Title"]')) {
+      if (
+        !/^(为你推荐|专属推荐|猜你喜欢|个性化推荐|私人推荐|为你精选)$/.test(heading.textContent.trim())
+      )
+        continue
+      const section = heading.closest('section') || heading.parentElement?.parentElement
+      if (!section || section === document.body) continue
+      for (const link of section.querySelectorAll('a[href]')) {
+        const url = new URL(link.href)
+        if (url.origin !== location.origin) continue
+        const id = url.pathname.match(
+          /\/(?:playlist_detail|playlist|special\/single|songlist)\/(\d+)/,
+        )?.[1]
+        if (!id) continue
+        const image = link.querySelector('img')
+        items.push({
+          id,
+          title: link.title || image?.alt || link.textContent.trim(),
+          cover: image?.currentSrc || image?.src,
+        })
+      }
+    }
+    return items.slice(0, 24)
+  }
+
+  // The daily feed can contain only shortcuts. Request playlists separately
+  // using the current QQ session, never the anonymous GetRecommendWhole feed.
+  async function qqRecommendedLists() {
+    const { playlist } = await qqMusicu({
+      playlist: {
+        module: 'music.playlist.PlaylistSquare',
+        method: 'GetRecommendFeed',
+        param: { From: 0, Size: 18 },
+      },
+    })
+    if (!playlist?.data || Number(playlist.code ?? 0) !== 0 || Number(playlist.data.retcode ?? 0) !== 0)
+      throw new Error('QQ 音乐歌单推荐请求失败')
+    if (!Array.isArray(playlist.data.List)) throw new Error('QQ 音乐歌单推荐格式异常')
+    return playlist.data.List.flatMap((entry) => {
+      const basic = entry?.Playlist?.basic
+      if (!basic?.tid || !basic.title) return []
+      const cover = basic.cover
+      return [
+        {
+          id: String(basic.tid),
+          title: basic.title,
+          cover: cover?.medium_url || cover?.default_url || cover?.big_url || cover?.small_url,
+          author: basic.creator?.nick,
+          trackCount: basic.song_cnt,
+          playCount: basic.play_cnt,
+        },
+      ]
+    })
+  }
+
   function cookieValue(name) {
-    const match = document.cookie.match(new RegExp('(?:^|;\\s*)' + name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '=([^;]*)'))
+    const match = document.cookie.match(
+      new RegExp('(?:^|;\\s*)' + name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '=([^;]*)'),
+    )
     return match ? match[1] : ''
   }
 
@@ -38,7 +106,13 @@
 
   async function aesEncrypt(text, key) {
     const encoder = new TextEncoder()
-    const material = await crypto.subtle.importKey('raw', encoder.encode(key), { name: 'AES-CBC' }, false, ['encrypt'])
+    const material = await crypto.subtle.importKey(
+      'raw',
+      encoder.encode(key),
+      { name: 'AES-CBC' },
+      false,
+      ['encrypt'],
+    )
     const encrypted = await crypto.subtle.encrypt(
       { name: 'AES-CBC', iv: encoder.encode('0102030405060708') },
       material,
@@ -82,7 +156,8 @@
     const accountResponse = await fetch('https://music.163.com/api/nuser/account/get', {
       credentials: 'include',
     })
-    if (accountResponse.ok) {
+    if (!accountResponse.ok) throw new Error('账号状态暂时无法确认')
+    {
       const account = await accountResponse.json()
       if (!account || !account.account) throw new Error('请先在「平台账号」中登录网易云音乐')
     }
@@ -91,16 +166,30 @@
     const params = await aesEncrypt(await aesEncrypt(text, '0CoJUm6Qyw8W8jud'), secret)
     const encSecKey = rsaEncrypt(secret.split('').reverse().join(''))
     const body = new URLSearchParams({ params, encSecKey })
-    const response = await fetch('https://music.163.com/weapi/v3/discovery/recommend/songs', {
-      method: 'POST',
-      credentials: 'include',
-      headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
-      body: body.toString(),
-    })
+    const response = await fetch(
+      'https://music.163.com/weapi/' +
+        (playlists ? 'v1/discovery/recommend/resource' : 'v3/discovery/recommend/songs'),
+      {
+        method: 'POST',
+        credentials: 'include',
+        headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+        body: body.toString(),
+      },
+    )
     if (!response.ok) throw new Error('网易云每日推荐请求失败 (' + response.status + ')')
     const data = await response.json()
     if (data.code === 301 || data.code === 302) throw new Error('请先在「平台账号」中登录网易云音乐')
-    if (data.code !== 200) throw new Error(data.message || data.msg || '网易云每日推荐失败 (' + data.code + ')')
+    if (data.code !== 200)
+      throw new Error(data.message || data.msg || '网易云每日推荐失败 (' + data.code + ')')
+    if (playlists)
+      return (data.recommend || []).map((item) => ({
+        id: String(item.id),
+        title: item.name,
+        cover: item.picUrl || item.coverImgUrl,
+        author: item.creator?.nickname,
+        trackCount: item.trackCount,
+        playCount: item.playcount ?? item.playCount,
+      }))
     return (data.data && (data.data.dailySongs || data.data.recommendSongs || data.data.songs)) || []
   }
 
@@ -131,6 +220,7 @@
     const rawUin = qqCookieValue(cookies, ['musicid', 'uin', 'wxuin', 'qqmusic_uin'])
     const digits = rawUin.replace(/^[oO]0*/, '')
     const uin = digits || rawUin || '0'
+    if (!key || uin === '0') throw new Error('请先登录 QQ 音乐')
     const hash = gtk(key)
     const comm = {
       cv: 4747474,
@@ -156,9 +246,9 @@
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ comm, ...entries }),
     })
-    if (!response.ok) throw new Error('QQ 音乐每日推荐请求失败 (' + response.status + ')')
+    if (!response.ok) throw new Error('QQ 音乐推荐请求失败 (' + response.status + ')')
     const data = await response.json()
-    if (Number(data.code || 0) !== 0) throw new Error('QQ 音乐每日推荐请求失败 (' + data.code + ')')
+    if (Number(data.code || 0) !== 0) throw new Error('QQ 音乐推荐请求失败 (' + data.code + ')')
     for (const name of Object.keys(entries)) {
       const node = data[name]
       if (node && Number(node.code) === 1000) throw new Error('请先在「平台账号」中登录 QQ 音乐')

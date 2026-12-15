@@ -62,3 +62,14 @@ export function parseLyrics(data: Lyrics) {
   }
   return lines
 }
+
+export function lyricIndex(lines: readonly Line[], milliseconds: number) {
+  let lo = 0,
+    hi = lines.length
+  while (lo < hi) {
+    const mid = (lo + hi) >>> 1
+    if (lines[mid].start <= milliseconds) lo = mid + 1
+    else hi = mid
+  }
+  return lo - 1
+}

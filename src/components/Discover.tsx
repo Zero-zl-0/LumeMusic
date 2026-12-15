@@ -1,11 +1,23 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
-import { LoaderCircle, Play, RefreshCw, Sparkles } from 'lucide-react'
+import {
+  LoaderCircle,
+  Play,
+  RefreshCw,
+  Sparkles,
+  ChevronLeft,
+  ChevronRight,
+  UserRound,
+  Headphones,
+  ListMusic,
+} from 'lucide-react'
 import { Art, useCover } from './common'
 import { desktop, native } from '../adapters/platform'
 import type { Recommendation } from '../adapters/official'
 import { dailyPlaylist, supportsDaily } from '../adapters/daily'
-import { useSites } from '../accounts'
+import { accountMixes, personalRecommendations } from '../adapters/personal'
+import type { Playlist } from '../core/playlist/importer'
+import { useSites, restoreProfile, visit } from '../accounts'
 import { notify, official, play, usePlayer } from '../store'
 import { message, names, platforms, type Platform } from '../core/source-engine/types'
 
@@ -28,266 +40,305 @@ function metaText(item: Recommendation) {
   )
 }
 
-export function Discover({
-  go,
-  accounts,
-}: {
-  go: (id: string) => void
-  accounts: () => void
-}) {
-  const [platform, setPlatform] = useState<Platform>('netease')
+type Card = Recommendation & { list?: Playlist }
+let selected: Platform | undefined
+
+function PlatformAvatar({ url, name }: { url?: string; name?: string }) {
+  const src = useCover(url)
+  const [failed, setFailed] = useState<string>()
+  return (
+    <span className="platform-avatar" aria-hidden="true">
+      {src && failed !== src ? (
+        <img src={src} alt="" onError={() => setFailed(src)} />
+      ) : name ? (
+        Array.from(name)[0]
+      ) : (
+        <UserRound />
+      )}
+    </span>
+  )
+}
+
+export function Discover({ go, accounts }: { go: (id: string) => void; accounts: () => void }) {
+  const [choice, setPlatform] = useState<Platform | undefined>(selected)
   const [hero, setHero] = useState(0)
   const [busy, setBusy] = useState<string>()
-  const disabled = usePlayer((s) => s.disabled)
-  const site = useSites((s) => s[platform])
+  const sessions = useSites()
+  const platform = choice ?? platforms.find((p) => sessions[p]?.logged) ?? 'netease'
+  const site = sessions[platform]
+  const personal = !!site?.logged
+  const checking =
+    desktop &&
+    (site?.logged === undefined ||
+      (!choice && !personal && platforms.some((p) => sessions[p]?.checking)))
+  const disabled = usePlayer((s) => s.disabled.includes(platform))
+  const library = usePlayer((s) => s.playlists)
+  useEffect(() => {
+    for (const p of platforms) void restoreProfile(p)
+  }, [])
+  useEffect(() => setHero(0), [platform, site?.revision])
   const q = useQuery({
-    queryKey: ['recommend', platform, disabled],
+    queryKey: ['recommend', platform, personal ? 'account' : 'public', site?.revision],
+    enabled: !checking && !disabled,
     staleTime: 15 * 60 * 1000,
     retry: 1,
-    queryFn: async () => {
-      if (!native) throw new Error('平台推荐歌单需要在 LumeMusic 客户端中查看')
-      if (disabled.includes(platform)) throw new Error('该平台音源已停用，可在音源管理中开启')
-      return official.recommend(platform, 12)
+    queryFn: () => {
+      if (!native) throw new Error('请在客户端中查看推荐歌单')
+      return personal ? personalRecommendations(platform) : official.recommend(platform, 15)
     },
   })
-  const items = q.data ?? []
+  const hasDaily = personal && supportsDaily(platform) && !disabled
   const daily = useQuery({
-    queryKey: ['daily-playlist', platform],
-    enabled: desktop && supportsDaily(platform),
-    retry: 1,
+    queryKey: ['daily-playlist', platform, site?.revision],
+    enabled: hasDaily,
     staleTime: 5 * 60 * 1000,
-    queryFn: async () => {
-      const list = await dailyPlaylist(platform)
-      if (!list.tracks.length) throw new Error('平台没有返回每日推荐歌曲')
-      return list
-    },
+    retry: 1,
+    queryFn: () => dailyPlaylist(platform),
   })
-  const dailyList = daily.data
-  const dailyError = daily.isError ? message(daily.error) : ''
-  const dailyLoading = daily.isPending || (daily.isFetching && !dailyList)
-  const active = Math.min(hero, Math.max(0, items.length - 1))
-  const top = items[active]
-  const cover = useCover(top?.cover)
-  useEffect(() => {
-    setHero(0)
-  }, [platform])
-  useEffect(() => {
-    if (hero > 0 && hero >= items.length) setHero(0)
-  }, [hero, items.length])
-  useEffect(() => {
-    if (site?.logged) void daily.refetch()
-  }, [site?.logged, platform])
-  const start = async (item: Recommendation) => {
-    const key = item.platform + ':' + item.id
+  const mixes = useMemo(
+    () => accountMixes(platform, site?.synced, library),
+    [platform, site?.synced, library],
+  )
+  const local = personal && !q.isPending && !q.data?.length && mixes.length > 0
+  const cards: Card[] =
+    disabled || checking
+      ? []
+      : local
+        ? mixes.map((list) => ({
+            platform,
+            id: list.id,
+            title: list.title,
+            cover: list.tracks[0]?.cover,
+            list,
+            trackCount: list.tracks.length,
+            author: '收藏精选',
+          }))
+        : (q.data ?? [])
+  const dailyList = hasDaily ? daily.data : undefined
+  const slides = dailyList ? [] : cards.slice(0, Math.min(3, cards.length))
+  const active = hero % Math.max(1, slides.length)
+  const feature = slides[active]
+  const grid = !personal && cards.length > 6 ? cards.slice(3) : cards
+  const cover = useCover(dailyList?.tracks[0]?.cover ?? feature?.cover)
+  const link = (item: Card) =>
+    item.list ? ['account-mix', platform, site?.revision, item.id].join(':') : route(item)
+  const start = async (item: Card) => {
     if (busy) return
-    setBusy(key)
+    setBusy(link(item))
     try {
-      const list = await official.playlist(item.platform, item.id)
+      const list = item.list ?? (await official.playlist(item.platform, item.id))
       if (!list.tracks.length) throw new Error('歌单没有可播放的歌曲')
-      void play(list.tracks[0], list.tracks)
+      if (useSites.getState()[platform]?.revision === site?.revision)
+        void play(list.tracks[0], list.tracks)
     } catch (error) {
       notify(error)
     } finally {
       setBusy(undefined)
     }
   }
+  const refresh = async () => {
+    await restoreProfile(platform, true)
+    if (useSites.getState()[platform]?.revision !== site?.revision || checking || disabled) return
+    void q.refetch()
+    if (hasDaily) void daily.refetch()
+  }
+  const loading = q.isFetching || daily.isFetching || site?.checking || (checking && !site?.problem)
+  const openFeature = () => go(dailyList ? 'daily:' + platform : link(feature))
   return (
-    <>
+    <div className="discovery">
       <div className="discover-head">
-        <div>
-          <h1>发现音乐</h1>
-          <p>账号每日推荐与各平台公开推荐歌单</p>
-        </div>
-        <div className="tabs discover-tabs">
-          {platforms.map((p) => (
-            <button key={p} className={platform === p ? 'chosen' : ''} onClick={() => setPlatform(p)}>
-              {names[p]}
-            </button>
-          ))}
+        <h1>发现音乐</h1>
+        <div className="discover-tabs" role="group" aria-label="音乐平台">
+          {platforms.map((p) => {
+            const user = sessions[p]
+            const label =
+              names[p] + (user?.logged ? ' · 已登录' + (user.nickname ? ' · ' + user.nickname : '') : '')
+            return (
+              <button
+                key={p}
+                title={label}
+                aria-label={label}
+                aria-pressed={platform === p}
+                onClick={() => {
+                  selected = p
+                  setPlatform(p)
+                }}
+              >
+                {user?.logged && <PlatformAvatar url={user.avatar} name={user.nickname} />}
+                {names[p]}
+              </button>
+            )
+          })}
         </div>
       </div>
-      {desktop &&
-        (supportsDaily(platform) ? (
-          <section className="daily-feature">
-            {dailyLoading ? (
-              <>
-                <div className="daily-cover daily-cover-placeholder">
-                  <LoaderCircle className="animate-spin" />
-                </div>
-                <div className="daily-feature-copy">
-                  <div className="eyebrow">
-                    <Sparkles />
-                    今日为你推荐
-                  </div>
-                  <h2>{names[platform]} · 每日推荐</h2>
-                  <p>正在检测登录状态并读取账号推荐…</p>
-                </div>
-              </>
-            ) : daily.isError ? (
-              <>
-                <div className="daily-cover daily-cover-placeholder">
-                  <Sparkles />
-                </div>
-                <div className="daily-feature-copy">
-                  <div className="eyebrow">
-                    <Sparkles />
-                    今日为你推荐
-                  </div>
-                  <h2>{names[platform]} · 每日推荐</h2>
-                  <p>{dailyError}</p>
-                  <div className="daily-feature-actions">
-                    <button className="primary" onClick={accounts}>
-                      去登录
-                    </button>
-                    <button className="sub" onClick={() => void daily.refetch()}>
-                      重新检测
-                    </button>
-                  </div>
-                </div>
-              </>
-            ) : dailyList ? (
-              <>
-                <button
-                  className="daily-cover"
-                  onClick={() => go('daily:' + platform)}
-                  aria-label={'打开' + names[platform] + '每日推荐'}
-                >
-                  <Art url={dailyList.tracks[0]?.cover} track={dailyList.tracks[0]} />
-                  <span className="daily-cover-play">
-                    <Play fill="currentColor" />
-                  </span>
-                </button>
-                <div className="daily-feature-copy">
-                  <div className="eyebrow">
-                    <Sparkles />
-                    今日为你推荐
-                    <span className="status-pill ok">已登录</span>
-                  </div>
-                  <h2>{names[platform]} · 每日推荐</h2>
-                  <p>{dailyList.tracks.length} 首歌曲 · 根据你的音乐口味每天更新</p>
-                  <div className="daily-feature-actions">
-                    <button
-                      className="primary"
-                      onClick={() =>
-                        dailyList.tracks.length > 0 &&
-                        void play(dailyList.tracks[0], dailyList.tracks)
-                      }
-                    >
-                      <Play fill="currentColor" />
-                      立即播放
-                    </button>
-                    <button className="sub" onClick={() => go('daily:' + platform)}>
-                      查看歌单
-                    </button>
-                  </div>
-                </div>
-              </>
-            ) : null}
-          </section>
-        ) : (
-          <p className="daily-unavailable">
-            {names[platform]}网页登录暂不支持账号每日推荐，下方展示公开推荐歌单。
-          </p>
-        ))}
-      {q.isPending ? (
-        <div className="empty">
-          <LoaderCircle className="animate-spin" />
-          正在加载{names[platform]}推荐歌单
-        </div>
-      ) : q.isError ? (
-        <div className="empty">
-          {message(q.error)}
-          <button className="sub" onClick={() => void q.refetch()}>
-            重试
-          </button>
-        </div>
-      ) : top ? (
-        <>
-          <section
-            className={'hero h' + (active % 3)}
-            style={cover ? { backgroundImage: 'url(' + cover + ')' } : undefined}
-          >
-            <div className="hero-copy">
-              <div className="eyebrow">
-                <Sparkles />
-                {names[platform]} · 公开推荐
-              </div>
-              <button className="hero-title" onClick={() => go(route(top))}>
-                {top.title}
-              </button>
-              <p>{metaText(top)}</p>
-              <div className="hero-actions">
-                <button
-                  className="start"
-                  disabled={busy === top.platform + ':' + top.id}
-                  onClick={() => void start(top)}
-                >
-                  {busy === top.platform + ':' + top.id ? (
-                    <LoaderCircle className="animate-spin" />
-                  ) : (
-                    <Play fill="currentColor" />
-                  )}
-                  立即播放
-                </button>
-                <button className="sub discover-open" onClick={() => go(route(top))}>
-                  查看歌单
-                </button>
-              </div>
+      {dailyList || feature ? (
+        <section className="spotlight" key={platform + ':' + (dailyList?.id ?? feature.id)}>
+          {cover && <div className="spotlight-haze" style={{ backgroundImage: 'url(' + cover + ')' }} />}
+          <div className="spotlight-info">
+            <div className="spotlight-label">
+              <Sparkles />
+              {dailyList
+                ? '今日专属 · ' + names[platform]
+                : personal
+                  ? local
+                    ? '你的收藏'
+                    : '为你精选'
+                  : '编辑精选 · ' + names[platform]}
             </div>
-            {items.length > 1 && (
-              <div className="dots">
-                {items.slice(0, 3).map((item, n) => (
-                  <button
-                    key={item.id}
-                    aria-label={'推荐第 ' + (n + 1) + ' 页'}
-                    className={n === active ? 'on' : ''}
-                    onClick={() => setHero(n)}
-                  />
-                ))}
-              </div>
-            )}
-          </section>
-          <div className="section-heading">
-            <h2>{names[platform]} · 公开推荐歌单</h2>
-            <button
-              className="plain discover-refresh"
-              disabled={q.isFetching}
-              onClick={() => void q.refetch()}
-            >
-              <RefreshCw className={q.isFetching ? 'animate-spin' : ''} />
+            <button className="spotlight-title" onClick={openFeature}>
+              {dailyList ? '每日推荐' : feature.title}
+            </button>
+            <p>
+              {dailyList
+                ? dailyList.tracks.length + ' 首歌曲 · 根据你的听歌偏好，每日更新'
+                : metaText(feature)}
+            </p>
+            <div className="spotlight-actions">
+              <button
+                disabled={!!busy}
+                onClick={() =>
+                  dailyList ? void play(dailyList.tracks[0], dailyList.tracks) : void start(feature)
+                }
+              >
+                {feature && busy === link(feature) ? (
+                  <LoaderCircle className="animate-spin" />
+                ) : (
+                  <Play fill="currentColor" />
+                )}
+                立即播放
+              </button>
+              <button onClick={openFeature}>
+                <ListMusic />
+                查看歌单
+              </button>
+            </div>
+          </div>
+          <button className="spotlight-jacket" aria-label="打开精选歌单" onClick={openFeature}>
+            <span className="spotlight-vinyl" />
+            <Art url={dailyList?.tracks[0]?.cover ?? feature?.cover} track={dailyList?.tracks[0]} />
+          </button>
+          {slides.length > 1 && (
+            <div className="spotlight-switch">
+              <button
+                aria-label="上一张"
+                onClick={() => setHero((active + slides.length - 1) % slides.length)}
+              >
+                <ChevronLeft />
+              </button>
+              <span>
+                {active + 1} / {slides.length}
+              </span>
+              <button aria-label="下一张" onClick={() => setHero((active + 1) % slides.length)}>
+                <ChevronRight />
+              </button>
+            </div>
+          )}
+        </section>
+      ) : (
+        !disabled &&
+        loading && (
+          <div className="spotlight-placeholder">
+            <LoaderCircle className="animate-spin" />
+            {checking ? '正在确认账号' : '正在加载推荐'}
+          </div>
+        )
+      )}
+      <div className="section-heading">
+        <h2>
+          {local ? '根据你的收藏生成' : personal ? '为你推荐' : checking ? '推荐歌单' : '精选歌单'}
+        </h2>
+        <div className="discover-tools">
+          {desktop && !personal && !checking && (
+            <button onClick={() => void visit(platform)}>
+              <UserRound />
+              登录获取专属推荐
+            </button>
+          )}
+          {!disabled && (
+            <button disabled={loading} onClick={() => void refresh()}>
+              <RefreshCw className={loading ? 'animate-spin' : ''} />
               刷新
             </button>
+          )}
+        </div>
+      </div>
+      {disabled ? (
+        <div className="discover-note">该平台音源已停用，请在音源管理中开启</div>
+      ) : checking ? (
+        site?.problem && (
+          <div className="discover-note">
+            暂时无法确认登录状态
+            <button className="sub" onClick={accounts}>
+              平台账号
+            </button>
           </div>
-          <div className="cards">
-            {items.map((item) => {
-              const key = item.platform + ':' + item.id
-              return (
-                <article key={key} className="card">
-                  <button className="w-full text-left" onClick={() => go(route(item))}>
-                    <Art url={item.cover} />
+        )
+      ) : (
+        <>
+          {hasDaily && daily.isError && (
+            <div className="discover-note">
+              {message(daily.error)}
+              <button className="sub" onClick={accounts}>
+                检查账号
+              </button>
+            </div>
+          )}
+          {grid.length ? (
+            <div className="cards">
+              {grid.map((item) => (
+                <article className="card" key={link(item)}>
+                  <button className="w-full text-left" onClick={() => go(link(item))}>
+                    <span className="discovery-art">
+                      <Art url={item.cover} track={item.list?.tracks[0]} />
+                      {!!item.playCount && (
+                        <span className="discovery-count">
+                          <Headphones />
+                          {countText(item.playCount)}
+                        </span>
+                      )}
+                    </span>
                     <strong title={item.title}>{item.title}</strong>
-                    <small title={metaText(item)}>{metaText(item)}</small>
+                    <small>
+                      {[item.author, item.trackCount ? item.trackCount + ' 首' : '']
+                        .filter(Boolean)
+                        .join(' · ') || names[platform]}
+                    </small>
                   </button>
                   <button
-                    aria-label={'播放 ' + item.title}
                     className="quick-play"
-                    disabled={busy === key}
+                    aria-label={'播放 ' + item.title}
+                    disabled={!!busy}
                     onClick={() => void start(item)}
                   >
-                    {busy === key ? (
+                    {busy === link(item) ? (
                       <LoaderCircle className="animate-spin" />
                     ) : (
                       <Play fill="currentColor" />
                     )}
                   </button>
                 </article>
-              )
-            })}
-          </div>
+              ))}
+            </div>
+          ) : (
+            !q.isPending && (
+              <div role="status" className="discover-note">
+                {personal
+                  ? q.isError
+                    ? '暂时无法读取账号推荐，请检查登录状态后刷新。'
+                    : '平台暂未提供专属歌单，可在「我的音乐」同步歌单，按收藏生成推荐。'
+                  : q.isError
+                    ? message(q.error)
+                    : '平台暂无推荐歌单'}
+                {personal && (
+                  <button onClick={() => void visit(platform)} className="sub">
+                    打开我的音乐
+                  </button>
+                )}
+              </div>
+            )
+          )}
         </>
-      ) : (
-        <div className="empty">平台没有返回推荐歌单</div>
       )}
-    </>
+    </div>
   )
 }

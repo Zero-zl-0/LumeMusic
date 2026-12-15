@@ -8,8 +8,39 @@ export function openPlatform(platform: Platform, song?: string) {
 export function platformLists(platform: Platform) {
   return invoke<string[] | null>('platform_lists', { platform })
 }
-export function platformLogin(platform: Platform) {
-  return invoke<boolean>('platform_login', { platform })
+export interface Profile {
+  logged: boolean
+  nickname?: string
+  avatar?: string
+  account?: string
+}
+export async function platformLogin(platform: Platform, restore = false): Promise<Profile> {
+  const data = await invoke<Profile>('platform_login', { platform, restore })
+  if (!data.logged) return { logged: false }
+  let avatar: string | undefined
+  if (data.avatar) {
+    try {
+      const url = new URL(data.avatar.replace(/^http:/, 'https:'))
+      if (
+        url.protocol === 'https:' &&
+        !url.username &&
+        !url.password &&
+        !url.port &&
+        /(^|\.)(126\.net|163\.com|qq\.com|qlogo\.cn|gtimg\.cn|kgimg\.com|kugou\.com|kuwo\.cn)$/.test(
+          url.hostname,
+        )
+      )
+        avatar = url.href
+    } catch {
+      avatar = undefined
+    }
+  }
+  return {
+    logged: true,
+    nickname: data.nickname?.trim() || undefined,
+    avatar,
+    account: data.account || undefined,
+  }
 }
 export async function saveText(title: string, platform: Platform, text: string) {
   const filename = title + '-' + names[platform]

@@ -12,8 +12,10 @@ import {
   ListPlus,
   X,
   AudioLines,
+  GripVertical,
   Pause,
 } from 'lucide-react'
+import { useRowSort } from './useRowSort'
 import { CommentsDialog } from './SongComments'
 import { DownloadSheet } from './Downloads'
 import { desktop, media, native } from '../adapters/platform'
@@ -146,13 +148,17 @@ export function TrackList({
   items,
   rank = false,
   grouped = false,
+  reorder,
   remove,
 }: {
   items: Track[]
   rank?: boolean
   grouped?: boolean
+  reorder?: (from: number, to: number) => void
   remove?: (t: Track) => void
 }) {
+  const sortable = reorder && items.length > 1 ? reorder : undefined
+  const sorting = useRowSort(items, sortable)
   const resolving = usePlayer((s) => s.resolving),
     via = usePlayer((s) => s.via),
     status = usePlayer((s) => s.status)
@@ -178,7 +184,7 @@ export function TrackList({
       </div>
     )
   return (
-    <div className="songs">
+    <div className={sortable ? 'songs sortable' : 'songs'} {...sorting}>
       {items.map((t, i) => {
         const isCurrent = keyOf(t) === keyOf(current)
         const live = isCurrent && playing
@@ -187,7 +193,16 @@ export function TrackList({
         const playRow = () => (isCurrent ? toggle() : void play(t, items))
         const siteTitle = '在' + displayPlatform(t) + '官方网页使用会员权益播放'
         return (
-          <div key={keyOf(t) + i} className={'song ' + (isCurrent ? 'current' : '')}>
+          <div
+            key={sortable ? keyOf(t) : keyOf(t) + i}
+            data-sort-index={sortable ? i : undefined}
+            className={'song ' + (isCurrent ? 'current' : '')}
+          >
+            {sortable && (
+              <span className="sort-grip song-grip" title="拖动排序，按 Esc 取消" aria-hidden>
+                <GripVertical />
+              </span>
+            )}
             <button
               className="song-main"
               onClick={playRow}

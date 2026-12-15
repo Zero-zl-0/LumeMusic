@@ -18,6 +18,7 @@ import { Sidebar, type Overlay, type Navigation } from './components/Sidebar'
 import { SearchResults } from './components/SearchResults'
 import { TitleBar } from './components/TitleBar'
 import { FloatingPlayerDock } from './components/FloatingPlayerDock'
+import { useDesktopLyrics } from './components/CaptionButton'
 import { PlaylistImportModal } from './components/PlaylistImportModal'
 import { SourceManagerModal } from './components/SourceManagerModal'
 import { Art, Favorite, Icon, TrackList } from './components/common'
@@ -38,6 +39,7 @@ import {
   official,
   play,
   savePlaylist,
+  reorderPlaylist,
   state,
   stop,
   tick,
@@ -48,6 +50,8 @@ import { Settings, Accounts, About } from './components/Preferences'
 import { UpdatePrompt } from './components/UpdatePrompt'
 import { PlayQueue } from './components/PlayQueue'
 import { Discover } from './components/Discover'
+import { useSites } from './accounts'
+import { accountMixes } from './adapters/personal'
 import { dailyPlaylist } from './adapters/daily'
 import { checkForUpdate } from './update'
 import { Collect, ExportPlaylist } from './components/CollectionDialogs'
@@ -161,6 +165,7 @@ function Listing({
   const input = useRef<HTMLInputElement>(null)
   const [panel, set] = useState<'export' | 'collect' | 'edit'>()
   const editable = list?.id.startsWith('mix:')
+  const owned = usePlayer((s) => !!list && s.playlists.includes(list))
   const close = () => set(undefined)
   return (
     <>
@@ -168,7 +173,10 @@ function Listing({
         {cover && <Art url={cover} track={items[0]} />}
         <div className="min-w-0">
           <h1 className="truncate">{title}</h1>
-          <p>{items.length} 首歌曲</p>
+          <p>
+            {items.length} 首歌曲
+            {owned && items.length > 1 && <span className="sort-hint"> · 拖动歌曲排序</span>}
+          </p>
           <div className="flex gap-3 flex-wrap">
             {items.length > 0 && (
               <button className="primary" onClick={() => void play(items[0], items)}>
@@ -220,6 +228,7 @@ function Listing({
       ) : null}
       <TrackList
         items={items}
+        reorder={owned && list ? (from, to) => reorderPlaylist(list, from, to) : undefined}
         remove={
           editable && list
             ? (t) => {
@@ -265,17 +274,13 @@ function RecommendedPlaylist({ platform, playlistId }: { platform: Platform; pla
         </button>
       </div>
     )
-  return (
-    <Listing
-      title={q.data.title}
-      items={q.data.tracks}
-      cover={q.data.tracks[0]?.cover}
-    />
-  )
+  return <Listing title={q.data.title} items={q.data.tracks} cover={q.data.tracks[0]?.cover} />
 }
 function DailyPlaylist({ platform }: { platform: Platform }) {
+  const site = useSites((s) => s[platform])
   const q = useQuery({
-    queryKey: ['daily-playlist', platform],
+    queryKey: ['daily-playlist', platform, site?.revision],
+    enabled: !!site?.logged,
     retry: 1,
     staleTime: 5 * 60 * 1000,
     queryFn: async () => {
@@ -285,6 +290,7 @@ function DailyPlaylist({ platform }: { platform: Platform }) {
       return list
     },
   })
+  if (!site?.logged) return <div className="empty">请登录后查看每日推荐</div>
   if (q.isPending)
     return (
       <div className="empty">
@@ -346,28 +352,33 @@ function Charts() {
     </>
   )
 }
+function AccountMix({ page }: { page: string }) {
+  const [, p, revision, id] = page.split(':')
+  const platform = p as Platform
+  const site = useSites((s) => s[platform])
+  const lists = usePlayer((s) => s.playlists)
+  const list =
+    site?.logged &&
+    String(site.revision) === revision &&
+    accountMixes(platform, site.synced, lists).find((item) => item.id === id)
+  if (!list) return <div className="empty">账号歌单已更新，请返回发现音乐</div>
+  return <Listing title={list.title} items={list.tracks} cover={list.tracks[0]?.cover} />
+}
 function Page(nav: Navigation) {
   const { page, go } = nav
   const lists = usePlayer((s) => s.playlists),
     fav = usePlayer((s) => s.favorites),
     history = usePlayer((s) => s.history)
   if (page === 'home')
-    return native ? (
-      <Discover go={go} accounts={() => nav.modal('accounts')} />
-    ) : (
-      <Home go={go} />
-    )
+    return native ? <Discover go={go} accounts={() => nav.modal('accounts')} /> : <Home go={go} />
   if (page === 'downloads' && desktop) return <Downloads />
   if (page === 'charts') return <Charts />
+  if (page.startsWith('account-mix:')) return <AccountMix page={page} />
   if (page.startsWith('rec:')) {
     const [, platform, ...rest] = page.split(':')
     if (platforms.includes(platform as Platform) && rest.length)
       return (
-        <RecommendedPlaylist
-          key={page}
-          platform={platform as Platform}
-          playlistId={rest.join(':')}
-        />
+        <RecommendedPlaylist key={page} platform={platform as Platform} playlistId={rest.join(':')} />
       )
   }
   if (page.startsWith('daily:')) {
@@ -423,6 +434,7 @@ function Page(nav: Navigation) {
   )
 }
 function App() {
+  useDesktopLyrics()
   const [pages, setPages] = useState(['home']),
     [index, jump] = useState(0),
     [overlay, modal] = useState<Overlay>(null)
@@ -484,9 +496,7 @@ function App() {
       ) {
         const captured = shortcutFromKeyboard(e)
         if ('shortcut' in captured) {
-          const action = shortcutActions.find(
-            (name) => state().shortcuts[name] === captured.shortcut,
-          )
+          const action = shortcutActions.find((name) => state().shortcuts[name] === captured.shortcut)
           if (action) {
             e.preventDefault()
             playbackShortcut(action)

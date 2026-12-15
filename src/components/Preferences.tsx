@@ -53,7 +53,7 @@ export function Accounts({ close }: { close: () => void }) {
     <Modal title="平台账号" close={close} wide>
       <p className="hint">
         {desktop
-          ? '在独立的官方网页中登录或退出账号。登录成功后会自动提示，返回「发现音乐」即可查看账号每日推荐；进入「我的音乐」并保持网页打开可同步可公开读取的歌单。'
+          ? '在官方网页中登录或退出账号。登录后「发现音乐」会显示头像和账号推荐。进入「我的音乐」并保持网页打开，可同步平台允许读取的歌单。若平台未提供专属歌单，播放器会根据本次登录同步的收藏生成推荐。'
           : '请在 Windows 客户端登录各平台。'}
       </p>
       <Toggle label="自动同步网页可见歌单" on={sync} toggle={() => prefer({ autoSync: !sync })} />
@@ -115,7 +115,7 @@ export function Settings({
       <div className="options">
         <h3>外观与窗口</h3>
         <Toggle label="浅色模式" on={light} toggle={() => prefer({ light: !light })} />
-        <Toggle label="背景和封面动效" on={motion} toggle={() => prefer({ motion: !motion })} />
+        <Toggle label="界面动效与音乐律动" on={motion} toggle={() => prefer({ motion: !motion })} />
         {desktop && (
           <Toggle
             label="关闭主窗口时隐藏到托盘"

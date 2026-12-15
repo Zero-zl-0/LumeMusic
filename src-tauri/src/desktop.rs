@@ -13,6 +13,67 @@ fn owner(win: &WebviewWindow) -> Result<(), String> {
         Err("仅限播放器主窗口".into())
     }
 }
+
+#[derive(serde::Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum CaptionAction {
+    Show,
+    Hide,
+    Lock,
+    Unlock,
+}
+
+// Only the main player controls the floating window. Hiding it preserves the
+// position picked by the listener without storing coordinates across monitors.
+#[tauri::command]
+pub async fn caption_window(window: WebviewWindow, action: CaptionAction) -> Result<(), String> {
+    owner(&window)?;
+    let app = window.app_handle();
+    let label = "desktop-lyrics";
+    let view = if let Some(view) = app.get_webview_window(label) {
+        view
+    } else if matches!(&action, CaptionAction::Show) {
+        let monitor = window
+            .current_monitor()
+            .map_err(|e| e.to_string())?
+            .or(window.primary_monitor().map_err(|e| e.to_string())?)
+            .ok_or("无法获取显示器信息")?;
+        let area = monitor.work_area();
+        let dpi = monitor.scale_factor();
+        let width = (area.size.width as f64 / dpi * 0.78).min(880.0);
+        let height = 152.0;
+        let view = WebviewWindowBuilder::new(app, label, WebviewUrl::App("index.html".into()))
+            .title("桌面歌词 · LumeMusic")
+            .decorations(false)
+            .shadow(false)
+            .transparent(true)
+            .always_on_top(true)
+            .skip_taskbar(true)
+            .resizable(false)
+            .focused(false)
+            .visible(false)
+            .inner_size(width, height)
+            .build()
+            .map_err(|e| e.to_string())?;
+        let x = area.position.x + (area.size.width as i32 - (width * dpi).round() as i32) / 2;
+        let y = area.position.y
+            + (area.size.height as i32 - ((height + 32.0) * dpi).round() as i32).max(0);
+        view.set_position(tauri::PhysicalPosition::new(x, y))
+            .map_err(|e| e.to_string())?;
+        view
+    } else {
+        return Err("桌面歌词已关闭".into());
+    };
+    match action {
+        CaptionAction::Show => view
+            .set_ignore_cursor_events(false)
+            .and_then(|_| view.show()),
+        CaptionAction::Hide => view.hide(),
+        CaptionAction::Lock => view.set_ignore_cursor_events(true),
+        CaptionAction::Unlock => view.set_ignore_cursor_events(false),
+    }
+    .map_err(|e| e.to_string())
+}
 #[tauri::command]
 pub async fn open_platform(
     window: WebviewWindow,
@@ -125,12 +186,7 @@ async fn eval_json(window: &WebviewWindow, script: &str) -> Option<serde_json::V
     serde_json::from_str(&raw).ok()
 }
 
-async fn wait_daily_page(
-    web: &WebviewWindow,
-    expected_host: &str,
-    old_host: Option<&str>,
-    navigated: bool,
-) -> Result<(), String> {
+async fn wait_daily_page(web: &WebviewWindow, expected_host: &str) -> Result<(), String> {
     let start = Instant::now();
     loop {
         if let Some(value) = eval_json(
@@ -141,18 +197,9 @@ async fn wait_daily_page(
         {
             if let Some(text) = value.as_str() {
                 if let Ok(state) = serde_json::from_str::<serde_json::Value>(text) {
-                    let ready =
-                        state.get("ready").and_then(|v| v.as_str()) == Some("complete");
+                    let ready = state.get("ready").and_then(|v| v.as_str()) == Some("complete");
                     let host = state.get("host").and_then(|v| v.as_str()).unwrap_or("");
-                    let settled = if navigated {
-                        match old_host {
-                            Some(old) => host == expected_host || host != old,
-                            None => !host.is_empty(),
-                        }
-                    } else {
-                        host == expected_host
-                    };
-                    if ready && settled {
+                    if ready && host == expected_host {
                         return Ok(());
                     }
                 }
@@ -165,33 +212,23 @@ async fn wait_daily_page(
     }
 }
 
-// Fetch account-specific daily recommendations inside the platform's own
-// WebView. Cookies stay in that WebView; only song metadata returns to IPC.
-#[tauri::command]
-pub async fn platform_daily(window: WebviewWindow, platform: Platform) -> Result<String, String> {
-    owner(&window)?;
-    let expected_host = match platform {
-        Platform::Netease => "music.163.com",
-        Platform::Qq => "y.qq.com",
-        Platform::Kugou | Platform::Kuwo => {
-            return Err("该平台网页登录暂不支持账号每日推荐，请使用公开推荐歌单".into())
-        }
-    };
+async fn account_view(
+    window: &WebviewWindow,
+    platform: Platform,
+    expected_host: &str,
+) -> Result<WebviewWindow, String> {
     let app = window.app_handle();
     let label = platform.label();
     let (key, name, home, _) = platform.site();
-    let (web, old_host, navigated) = if let Some(existing) = app.get_webview_window(&label) {
+    let web = if let Some(existing) = app.get_webview_window(&label) {
         let old_host = existing
             .url()
             .ok()
             .and_then(|url| url.host_str().map(str::to_string));
-        if old_host.as_deref() == Some(expected_host) {
-            (existing, old_host, false)
-        } else {
-            let url = Url::parse(home).map_err(|e| e.to_string())?;
-            existing.navigate(url).map_err(|e| e.to_string())?;
-            (existing, old_host, true)
+        if old_host.as_deref() != Some(expected_host) {
+            return Err("请先在平台网页完成登录并返回音乐页面".into());
         }
+        existing
     } else {
         let url = Url::parse(home).map_err(|e| e.to_string())?;
         let dir = app
@@ -218,25 +255,44 @@ pub async fn platform_daily(window: WebviewWindow, platform: Platform) -> Result
             })
             .build()
             .map_err(|e| e.to_string())?;
-        (web, None, true)
+        web
     };
-    if navigated {
-        tokio::time::sleep(Duration::from_millis(300)).await;
-    }
-    wait_daily_page(&web, expected_host, old_host.as_deref(), navigated).await?;
+    wait_daily_page(&web, expected_host).await?;
+    Ok(web)
+}
+
+// Fetch account-specific daily recommendations inside the platform's own
+// WebView. Cookies stay in that WebView; only music metadata returns to IPC.
+#[tauri::command]
+pub async fn platform_daily(
+    window: WebviewWindow,
+    platform: Platform,
+    playlists: Option<bool>,
+) -> Result<String, String> {
+    owner(&window)?;
+    let expected_host = match platform {
+        Platform::Netease => "music.163.com",
+        Platform::Qq => "y.qq.com",
+        Platform::Kugou if playlists == Some(true) => "www.kugou.com",
+        Platform::Kuwo if playlists == Some(true) => "www.kuwo.cn",
+        Platform::Kugou | Platform::Kuwo => {
+            return Err("该平台网页登录暂不支持账号每日推荐，请使用公开推荐歌单".into())
+        }
+    };
+    let web = account_view(&window, platform, expected_host).await?;
     let request_id = format!("r{}", DAILY_REQUEST.fetch_add(1, Ordering::Relaxed));
     web.eval(format!(
-        "window.__lumeDailyRequest = {:?};",
-        request_id
+        "window.__lumeDailyRequest = {:?}; window.__lumePlaylists = {}; {}",
+        request_id,
+        playlists.unwrap_or(false),
+        include_str!("daily.js")
     ))
     .map_err(|e| e.to_string())?;
-    web.eval(include_str!("daily.js"))
-        .map_err(|e| e.to_string())?;
     let start = Instant::now();
     loop {
         if let Some(value) = eval_json(
             &web,
-            "window.__lumeDaily ? JSON.stringify(window.__lumeDaily) : ''",
+            &format!("(() => {{ const k = {:?}; const v = window.__lumeDaily?.[k]; if (!v) return ''; delete window.__lumeDaily[k]; return JSON.stringify(v); }})()", request_id),
         )
         .await
         {
@@ -259,7 +315,7 @@ pub async fn platform_daily(window: WebviewWindow, platform: Platform) -> Result
                                 .cloned()
                                 .unwrap_or(serde_json::Value::Null);
                             let empty = songs.as_array().map_or(true, |items| items.is_empty());
-                            if empty {
+                            if empty && playlists != Some(true) {
                                 return Err("平台没有返回每日推荐歌曲".into());
                             }
                             return Ok(songs.to_string());
@@ -277,21 +333,44 @@ pub async fn platform_daily(window: WebviewWindow, platform: Platform) -> Result
 
 // Read-only login-state probe for the account page; this never returns cookies.
 #[tauri::command]
-pub async fn platform_login(window: WebviewWindow, platform: Platform) -> Result<bool, String> {
+pub async fn platform_login(
+    window: WebviewWindow,
+    platform: Platform,
+    restore: Option<bool>,
+) -> Result<serde_json::Value, String> {
     owner(&window)?;
-    let Some(web) = window.app_handle().get_webview_window(&platform.label()) else {
-        return Ok(false);
+    let (key, name, home, _) = platform.site();
+    let app = window.app_handle();
+    let home_url = Url::parse(home).map_err(|e| e.to_string())?;
+    let host = home_url.host_str().ok_or("平台网址无效")?;
+    let web = if let Some(web) = app.get_webview_window(&platform.label()) {
+        web
+    } else if restore == Some(true)
+        && app
+            .path()
+            .app_local_data_dir()
+            .map_err(|e| e.to_string())?
+            .join("platforms")
+            .join(key)
+            .is_dir()
+    {
+        account_view(&window, platform, host).await?
+    } else {
+        return Ok(serde_json::json!({"logged":false}));
     };
-    let (_, name, _, _) = platform.site();
+    let url = web.url().map_err(|e| e.to_string())?;
+    if !platform.allows(&url) || url.host_str() != Some(host) {
+        return Err("等待返回平台主页".into());
+    }
     let request_id = format!("l{}", LOGIN_REQUEST.fetch_add(1, Ordering::Relaxed));
     if web
         .eval(format!("window.__lumeLoginRequest = {:?};", request_id))
         .is_err()
     {
-        return Ok(false);
+        return Err("暂时无法确认平台登录状态".into());
     }
     if web.eval(include_str!("login.js")).is_err() {
-        return Ok(false);
+        return Err("暂时无法确认平台登录状态".into());
     }
     let start = Instant::now();
     loop {
@@ -304,28 +383,39 @@ pub async fn platform_login(window: WebviewWindow, platform: Platform) -> Result
             if let Some(text) = value.as_str() {
                 if !text.is_empty() {
                     if let Ok(result) = serde_json::from_str::<serde_json::Value>(text) {
-                        let id_ok = result.get("id").and_then(|v| v.as_str())
-                            == Some(request_id.as_str());
+                        let id_ok =
+                            result.get("id").and_then(|v| v.as_str()) == Some(request_id.as_str());
                         let done = result.get("state").and_then(|v| v.as_str()) == Some("done");
                         if id_ok && done {
                             let logged = result
                                 .get("logged")
                                 .and_then(|v| v.as_bool())
-                                .unwrap_or(false);
+                                .ok_or("暂时无法确认平台登录状态")?;
                             let title = if logged {
                                 format!("{name} · 已登录 · LumeMusic")
                             } else {
                                 format!("{name} · 请登录 · LumeMusic")
                             };
                             let _ = web.set_title(&title);
-                            return Ok(logged);
+                            if !logged
+                                && restore == Some(true)
+                                && matches!(web.is_visible(), Ok(false))
+                            {
+                                let _ = web.close();
+                            }
+                            return Ok(serde_json::json!({
+                                "logged": logged,
+                                "avatar": result.get("avatar").and_then(|v| v.as_str()).filter(|s| s.len() <= 2048),
+                                "nickname": result.get("nickname").and_then(|v| v.as_str()).filter(|s| s.len() <= 256),
+                                "account": result.get("account").and_then(|v| v.as_str()).filter(|s| s.len() <= 128)
+                            }));
                         }
                     }
                 }
             }
         }
         if start.elapsed() >= Duration::from_secs(4) {
-            return Ok(false);
+            return Err("暂时无法确认平台登录状态".into());
         }
         tokio::time::sleep(Duration::from_millis(200)).await;
     }

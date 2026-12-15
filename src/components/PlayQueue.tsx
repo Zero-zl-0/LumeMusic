@@ -1,10 +1,5 @@
-import {
-  useEffect,
-  useRef,
-  useState,
-  type MouseEvent as ReactMouseEvent,
-  type PointerEvent as ReactPointerEvent,
-} from 'react'
+import { useEffect, useState } from 'react'
+import { useRowSort } from './useRowSort'
 import {
   AudioLines,
   Download,
@@ -25,19 +20,6 @@ import { clearQueue, play, removeFromQueue, reorderQueue, state, toggle, usePlay
 import { keyOf, remote, type SongMeta, type Track } from '../core/source-engine/types'
 import { displayPlatform } from '../core/playlist/mixed'
 
-type Press = {
-  key: string
-  pointerId: number
-  startX: number
-  startY: number
-  timer: number
-  element: HTMLElement
-  mouse: boolean
-}
-type Drag = { key: string; pointerId: number; element: HTMLElement }
-
-const LONG_PRESS = 420
-
 export function PlayQueue({ close }: { close: () => void }) {
   const queue = usePlayer((s) => s.queue)
   const current = usePlayer((s) => s.current)
@@ -52,16 +34,10 @@ export function PlayQueue({ close }: { close: () => void }) {
   const [selecting, setSelecting] = useState(false)
   const [selected, setSelected] = useState<Set<string>>(() => new Set())
   const [confirmClear, setConfirmClear] = useState(false)
-  const [dragging, setDragging] = useState<string>()
-  const [pressing, setPressing] = useState(false)
+  const sorting = useRowSort(queue, selecting ? undefined : reorderQueue)
   const [comments, setComments] = useState<SongMeta>()
   const [download, setDownload] = useState<SongMeta>()
   const [collect, setCollect] = useState<Track>()
-  const list = useRef<HTMLDivElement>(null)
-  const press = useRef<Press | undefined>(undefined)
-  const drag = useRef<Drag | undefined>(undefined)
-  const suppressClick = useRef(false)
-
   useEffect(() => {
     setSelected((keys) => {
       if (!keys.size) return keys
@@ -74,120 +50,6 @@ export function PlayQueue({ close }: { close: () => void }) {
       setConfirmClear(false)
     }
   }, [queue])
-
-  useEffect(
-    () => () => {
-      if (press.current) window.clearTimeout(press.current.timer)
-      press.current = undefined
-      drag.current = undefined
-    },
-    [],
-  )
-
-  const startDrag = (key: string, pointerId: number, element: HTMLElement, touch: boolean) => {
-    if (drag.current) return
-    const pending = press.current
-    if (pending) window.clearTimeout(pending.timer)
-    press.current = undefined
-    setPressing(false)
-    try {
-      element.setPointerCapture(pointerId)
-    } catch {
-      // Pointer capture is only a robustness aid; window listeners still track the drag.
-    }
-    drag.current = { key, pointerId, element }
-    suppressClick.current = true
-    setDragging(key)
-    if (touch) navigator.vibrate?.(8)
-  }
-
-  useEffect(() => {
-    if (!pressing) return
-    const move = (event: PointerEvent) => {
-      const pending = press.current
-      if (!pending || event.pointerId !== pending.pointerId) return
-      const distance = Math.hypot(event.clientX - pending.startX, event.clientY - pending.startY)
-      if (pending.mouse) {
-        if (distance > 4) startDrag(pending.key, pending.pointerId, pending.element, false)
-      } else if (distance > 8) {
-        window.clearTimeout(pending.timer)
-        press.current = undefined
-        setPressing(false)
-      }
-    }
-    const finish = (event: PointerEvent) => {
-      const pending = press.current
-      if (!pending || event.pointerId !== pending.pointerId) return
-      window.clearTimeout(pending.timer)
-      press.current = undefined
-      setPressing(false)
-    }
-    window.addEventListener('pointermove', move)
-    window.addEventListener('pointerup', finish)
-    window.addEventListener('pointercancel', finish)
-    return () => {
-      window.removeEventListener('pointermove', move)
-      window.removeEventListener('pointerup', finish)
-      window.removeEventListener('pointercancel', finish)
-    }
-  }, [pressing])
-
-  useEffect(() => {
-    if (!dragging) return
-    const move = (event: PointerEvent) => {
-      const active = drag.current
-      if (!active || event.pointerId !== active.pointerId) return
-      event.preventDefault()
-      const rows = [...(list.current?.querySelectorAll<HTMLElement>('[data-queue-key]') ?? [])]
-      if (!rows.length) return
-      let target = rows.findIndex((row) => {
-        const rect = row.getBoundingClientRect()
-        return event.clientY < rect.top + rect.height / 2
-      })
-      if (target < 0) target = rows.length
-      const items = state().queue
-      const from = items.findIndex((item) => keyOf(item) === active.key)
-      if (from < 0) return
-      if (from < target) target -= 1
-      if (target !== from) reorderQueue(from, target)
-      const scroller = list.current?.closest<HTMLElement>('.modal-body')
-      if (scroller) {
-        const rect = scroller.getBoundingClientRect()
-        if (event.clientY < rect.top + 48) scroller.scrollTop -= 12
-        else if (event.clientY > rect.bottom - 48) scroller.scrollTop += 12
-      }
-    }
-    const finish = (event: PointerEvent) => {
-      const active = drag.current
-      if (!active || event.pointerId !== active.pointerId) return
-      try {
-        if (active.element.hasPointerCapture(event.pointerId))
-          active.element.releasePointerCapture(event.pointerId)
-      } catch {
-        // The element may already be gone after a queue update.
-      }
-      drag.current = undefined
-      setDragging(undefined)
-      window.setTimeout(() => {
-        suppressClick.current = false
-      }, 300)
-    }
-    const blockTouch = (event: TouchEvent) => {
-      if (event.cancelable) event.preventDefault()
-    }
-    window.addEventListener('pointermove', move, { passive: false })
-    window.addEventListener('pointerup', finish)
-    window.addEventListener('pointercancel', finish)
-    document.addEventListener('touchmove', blockTouch, { passive: false })
-    document.body.classList.add('queue-reordering')
-    return () => {
-      window.removeEventListener('pointermove', move)
-      window.removeEventListener('pointerup', finish)
-      window.removeEventListener('pointercancel', finish)
-      document.removeEventListener('touchmove', blockTouch)
-      document.body.classList.remove('queue-reordering')
-    }
-  }, [dragging])
 
   const select = (key: string) => {
     setSelected((keys) => {
@@ -224,35 +86,6 @@ export function PlayQueue({ close }: { close: () => void }) {
     setSelecting(false)
     setConfirmClear(false)
   }
-  const pressDown = (event: ReactPointerEvent<HTMLDivElement>, key: string) => {
-    if (event.pointerType === 'mouse' && event.button !== 0) return
-    const target = event.target as Element
-    if (target.closest('.queue-actions, .queue-select')) return
-    if (press.current || drag.current || state().queue.length < 2) return
-    suppressClick.current = false
-    const element = event.currentTarget
-    const pointerId = event.pointerId
-    const touch = event.pointerType !== 'mouse'
-    if (target.closest('.queue-grip')) {
-      startDrag(key, pointerId, element, touch)
-      return
-    }
-    const timer = window.setTimeout(() => {
-      const pending = press.current
-      if (!pending || pending.key !== key || pending.pointerId !== pointerId) return
-      startDrag(key, pointerId, element, touch)
-    }, LONG_PRESS)
-    press.current = {
-      key,
-      pointerId,
-      startX: event.clientX,
-      startY: event.clientY,
-      timer,
-      element,
-      mouse: !touch,
-    }
-    setPressing(true)
-  }
   const activate = (item: Track, isCurrent: boolean) => {
     if (selecting) {
       select(keyOf(item))
@@ -261,19 +94,7 @@ export function PlayQueue({ close }: { close: () => void }) {
     if (isCurrent) toggle()
     else void play(item, state().queue)
   }
-  const playRow = (event: ReactMouseEvent<HTMLButtonElement>, item: Track, isCurrent: boolean) => {
-    if (suppressClick.current) {
-      suppressClick.current = false
-      event.preventDefault()
-      return
-    }
-    activate(item, isCurrent)
-  }
   const activateVip = (item: SongMeta, isCurrent: boolean, viaLX: boolean) => {
-    if (suppressClick.current) {
-      suppressClick.current = false
-      return
-    }
     if (viaLX) activate(item, isCurrent)
     else void visit(item.platform, item.id)
   }
@@ -333,7 +154,7 @@ export function PlayQueue({ close }: { close: () => void }) {
   return (
     <Modal wide title={'播放队列 · ' + queue.length} close={close} toolbar={toolbar}>
       {queue.length ? (
-        <div className="queue-list" ref={list}>
+        <div className="queue-list" {...sorting}>
           {queue.map((item, index) => {
             const key = keyOf(item)
             const isCurrent = key === keyOf(current)
@@ -346,13 +167,8 @@ export function PlayQueue({ close }: { close: () => void }) {
               <div
                 key={key}
                 data-queue-key={key}
-                className={
-                  'queue-row' +
-                  (isCurrent ? ' current' : '') +
-                  (chosen ? ' selected' : '') +
-                  (dragging === key ? ' dragging' : '')
-                }
-                onPointerDown={(event) => pressDown(event, key)}
+                data-sort-index={index}
+                className={'queue-row' + (isCurrent ? ' current' : '') + (chosen ? ' selected' : '')}
                 onContextMenu={(event) => event.preventDefault()}
               >
                 {selecting ? (
@@ -366,14 +182,18 @@ export function PlayQueue({ close }: { close: () => void }) {
                     />
                   </span>
                 ) : (
-                  <span className="queue-leading queue-grip" aria-hidden="true" title="拖动排序">
+                  <span
+                    className="queue-leading queue-grip sort-grip"
+                    aria-hidden="true"
+                    title="拖动排序"
+                  >
                     <GripVertical />
                   </span>
                 )}
                 <button
                   className="queue-main"
                   type="button"
-                  onClick={(event) => playRow(event, item, isCurrent)}
+                  onClick={() => activate(item, isCurrent)}
                   aria-label={
                     selecting
                       ? (chosen ? '取消选择 ' : '选择 ') + item.title

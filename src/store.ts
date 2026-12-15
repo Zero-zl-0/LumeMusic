@@ -261,6 +261,35 @@ export function clearQueue() {
   update({ queue: [] })
   notify('播放队列已清空')
 }
+const pendingOrders = new Set<string>()
+export function reorderPlaylist(list: Playlist, from: number, to: number) {
+  const id = list.id
+  if (pendingOrders.has(id)) {
+    notify('上一笔排序正在保存，请稍后再试')
+    return
+  }
+  const tracks = reorderQueueTracks(list.tracks, from, to)
+  if (tracks === list.tracks) return
+  const index = state().playlists.findIndex((item) => item === list)
+  if (index < 0) return
+  const changed = { ...list, tracks }
+  pendingOrders.add(id)
+  update((s) => {
+    s.playlists[index] = changed
+  })
+  void library
+    .put('playlists', id, changed)
+    .catch((error) => {
+      const at = state().playlists.findIndex((item) => item === changed)
+      if (at >= 0)
+        update((s) => {
+          s.playlists[at] = list
+        })
+      notify(error)
+    })
+    .finally(() => pendingOrders.delete(id))
+}
+
 export function reorderQueue(from: number, to: number) {
   const old = state().queue
   const next = reorderQueueTracks(old, from, to)

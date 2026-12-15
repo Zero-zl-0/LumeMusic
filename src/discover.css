@@ -1,193 +1,423 @@
-.discover-head {
+.discovery {
+  container-type: inline-size;
+  padding: 6px 0 20px;
+}
+.discover-head,
+.discover-tabs,
+.discover-tabs button,
+.spotlight-label,
+.spotlight-actions,
+.spotlight-actions button,
+.spotlight-switch,
+.discover-tools,
+.discover-tools button,
+.discover-note,
+.discovery-count,
+.spotlight-placeholder {
   display: flex;
-  align-items: flex-end;
+  align-items: center;
+  gap: 7px;
+}
+.discover-head {
   justify-content: space-between;
-  gap: 16px;
   flex-wrap: wrap;
-  margin: 8px 0 18px;
+  margin-bottom: 20px;
+  gap: 14px;
 }
 .discover-head h1 {
   margin: 0;
-}
-.discover-head p {
-  margin: 4px 0 0;
-  color: var(--muted);
-  font-size: 13px;
+  font-size: clamp(25px, 3.3cqw, 34px);
+  letter-spacing: -0.035em;
 }
 .discover-tabs {
-  margin: 0;
+  padding: 4px;
+  gap: 2px;
+  border-radius: 999px;
+  background: var(--field);
+  border: 1px solid var(--edge);
+  backdrop-filter: blur(20px);
+  max-width: 100%;
+  overflow: auto;
 }
-.discover-refresh {
-  display: inline-flex;
-  align-items: center;
-  gap: 5px;
+.discover-tabs button {
+  padding: 0 13px;
+  height: 34px;
+  border-radius: 999px;
+  color: var(--muted);
+  white-space: nowrap;
+  font-size: 13px;
+  justify-content: center;
 }
-.discover-open {
-  color: #fff;
+.discover-tabs button:hover,
+.discover-tools button:hover {
+  background: var(--hover);
+  color: var(--text);
 }
-.daily-feature {
+.discover-tabs button[aria-pressed='true'] {
+  background: color-mix(in srgb, var(--glass) 90%, var(--accent) 10%);
+  color: var(--accent);
+  font-weight: 650;
+  box-shadow:
+    0 2px 9px #18123d14,
+    inset 0 0 0 1px var(--edge);
+}
+.discover-tabs button:focus-visible {
+  outline-offset: -2px;
+}
+.platform-avatar {
   position: relative;
+  display: grid;
+  place-items: center;
+  width: 23px;
+  height: 23px;
+  background: #7d6ad5;
+  color: white;
+  font-weight: 600;
+  border-radius: 50%;
+  font-size: 12px;
+  margin-left: -5px;
+}
+.platform-avatar img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  border-radius: inherit;
+}
+.platform-avatar svg {
+  width: 15px;
+}
+.platform-avatar:after {
+  content: '';
+  position: absolute;
+  bottom: -1px;
+  right: -1px;
+  width: 8px;
+  height: 8px;
+  background: #25bf86;
+  border-radius: 50%;
+  border: 1.5px solid var(--base);
+}
+.spotlight,
+.spotlight-placeholder {
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+  border-radius: var(--curve);
+  min-height: clamp(216px, 26cqw, 298px);
+  box-shadow: 0 9px 26px #14133115;
+}
+.spotlight-placeholder {
+  justify-content: center;
+  background: var(--field);
+  color: var(--muted);
+}
+.spotlight {
   display: flex;
   align-items: center;
-  gap: 24px;
-  margin: 0 0 22px;
-  padding: 22px;
-  border: 1px solid var(--edge);
-  border-radius: 22px;
-  overflow: hidden;
-  background:
-    radial-gradient(circle at 14% 22%, color-mix(in srgb, var(--accent) 30%, transparent), transparent 44%),
-    linear-gradient(120deg, color-mix(in srgb, var(--accent) 13%, var(--glass)), var(--glass));
-  box-shadow:
-    var(--shadow),
-    inset 0 1px #ffffff1f;
-  backdrop-filter: blur(28px) saturate(180%);
+  padding: clamp(24px, 3cqw, 40px) 4%;
+  background: linear-gradient(112deg, #373458, #8983af);
+  color: #fff;
 }
-.daily-feature::before {
-  position: absolute;
-  top: -90px;
-  right: -60px;
-  width: 240px;
-  height: 240px;
-  border-radius: 50%;
-  background: radial-gradient(circle, color-mix(in srgb, var(--accent) 34%, transparent), transparent 70%);
+.spotlight-haze,
+.spotlight:before,
+.spotlight:after {
   content: '';
+  position: absolute;
+  inset: 0;
   pointer-events: none;
+  z-index: -1;
 }
-.daily-feature > * {
+.spotlight-haze {
+  inset: -18%;
+  background-position: center;
+  background-size: cover;
+  filter: blur(38px) saturate(115%);
+  z-index: -2;
+}
+.spotlight:before {
+  background: linear-gradient(
+    105deg,
+    rgba(16, 16, 37, 0.84),
+    rgba(21, 20, 43, 0.55) 49%,
+    rgba(25, 24, 47, 0.12) 90%
+  );
+}
+.spotlight:after {
+  border-radius: inherit;
+  box-shadow: inset 0 0 0 1px #ffffff24;
+}
+.spotlight-info {
+  width: 59%;
   position: relative;
   z-index: 1;
 }
-.daily-cover {
-  position: relative;
-  flex: none;
-  width: clamp(112px, 15vw, 184px);
-  aspect-ratio: 1;
-  padding: 0;
-  overflow: hidden;
-  border: 0;
-  border-radius: 20px;
-  background: transparent;
-  box-shadow: 0 16px 36px #00000038;
-}
-.daily-cover .art {
-  width: 100%;
-  height: 100%;
-  border-radius: 20px;
-}
-.daily-cover-play {
-  position: absolute;
-  inset: 0;
-  display: grid;
-  place-items: center;
-  color: #fff;
-  background: #0000003d;
-  opacity: 0;
-  transition: opacity 0.2s;
-}
-.daily-cover:hover .daily-cover-play {
-  opacity: 1;
-}
-.daily-cover-play svg {
-  width: 34px;
-  height: 34px;
-  filter: drop-shadow(0 3px 10px #0000004d);
-}
-.daily-cover-placeholder {
-  display: grid;
-  place-items: center;
-  border: 1px solid var(--line);
-  color: var(--accent);
-  background: var(--field);
-}
-.daily-cover-placeholder svg {
-  width: 40px;
-  height: 40px;
-}
-.daily-feature-copy {
-  display: flex;
-  flex-direction: column;
-  align-items: flex-start;
-  gap: 6px;
-  min-width: 0;
-}
-.daily-feature-copy .eyebrow {
-  color: var(--accent);
-  font-size: 12px;
-  letter-spacing: 0.06em;
-  font-weight: 600;
-}
-.daily-feature-copy h2 {
-  margin: 0;
-  font-size: clamp(24px, 2.2vw, 34px);
-  line-height: 1.2;
-  letter-spacing: -0.02em;
-  font-weight: 700;
-}
-.daily-feature-copy p {
-  margin: 0;
-  color: var(--muted);
+.spotlight-label {
   font-size: 13px;
+  letter-spacing: 0.06em;
+  font-weight: 550;
+  color: #ffffffde;
 }
-.daily-feature-actions {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  flex-wrap: wrap;
-  margin-top: 8px;
+.spotlight-label svg {
+  width: 16px;
 }
-.daily-feature .status-pill {
-  margin-left: 4px;
-}
-.daily-unavailable {
-  color: var(--muted);
-  font-size: 12px;
-  margin: 0 0 18px;
-}
-.discover-head ~ .hero .hero-title {
-  font-size: clamp(26px, 2.7vw, 46px);
-  max-width: 76%;
+.spotlight-title {
   display: -webkit-box;
   -webkit-line-clamp: 2;
   -webkit-box-orient: vertical;
   overflow: hidden;
   text-align: left;
+  font-size: clamp(24px, 3.45cqw, 44px);
+  font-weight: 700;
+  line-height: 1.24;
+  letter-spacing: -0.025em;
+  margin: 12px 0 7px;
+  text-wrap: balance;
+  overflow-wrap: anywhere;
 }
-.discover-head ~ .hero .hero-copy p {
-  max-width: 72%;
-  display: -webkit-box;
-  -webkit-line-clamp: 2;
-  -webkit-box-orient: vertical;
+.spotlight-info p {
   overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 13px;
+  color: #ffffffca;
 }
-@media (max-width: 760px) {
-  .discover-head {
-    align-items: flex-start;
-    margin-top: 0;
+.spotlight-actions {
+  margin-top: clamp(18px, 2.35cqw, 32px);
+  gap: 10px;
+}
+.spotlight-actions button,
+.spotlight-switch button {
+  border-radius: 999px;
+  background: #ffffff23;
+  box-shadow: inset 0 0 0 1px #ffffff31;
+  backdrop-filter: blur(16px);
+}
+.spotlight-actions button {
+  padding: 10px 18px;
+  font-size: 14px;
+  font-weight: 600;
+}
+.spotlight-actions button:first-child {
+  color: #222039;
+  background: white;
+}
+.spotlight-actions svg,
+.spotlight-switch svg {
+  width: 16px;
+  height: 16px;
+}
+.spotlight-actions button:hover,
+.spotlight-switch button:hover {
+  transform: translateY(-2px);
+  box-shadow:
+    0 6px 16px #0002,
+    inset 0 0 0 1px #ffffff52;
+}
+.spotlight-jacket {
+  position: absolute;
+  right: 14%;
+  width: clamp(140px, 19cqw, 218px);
+  aspect-ratio: 1;
+  transform: rotate(-6deg);
+  transition: transform 0.45s;
+}
+.spotlight-jacket:hover {
+  transform: translateY(-3px) rotate(-3deg);
+}
+.spotlight-jacket .art {
+  width: 100%;
+  height: 100%;
+  border-radius: 9%;
+  box-shadow:
+    0 17px 32px #08081652,
+    0 2px 4px #0c092332;
+}
+.spotlight-vinyl {
+  position: absolute;
+  inset: 2% -39% 2% 43%;
+  border-radius: 50%;
+  background:
+    repeating-radial-gradient(circle, #ffffff09 0 1px, transparent 1px 3px),
+    conic-gradient(#14131d, #43414c 14%, #10101b 26%, #25232b 43%, #111018 58%, #46434f 72%, #14131d 91%);
+  box-shadow:
+    0 10px 25px #0004,
+    inset 0 0 0 2px #15151c;
+  transition: translate 0.4s;
+}
+.spotlight-jacket:hover .spotlight-vinyl {
+  translate: 6%;
+}
+.spotlight-switch {
+  position: absolute;
+  right: 18px;
+  bottom: 15px;
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+  text-shadow: 0 1px 3px #0009;
+}
+.spotlight-switch button {
+  display: grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  background: #1111264a;
+}
+.discover-tools button {
+  font-size: 13px;
+  padding: 7px 10px;
+  color: var(--muted);
+  border-radius: 999px;
+}
+.discover-tools button:first-child:not(:last-child) {
+  color: var(--accent);
+  background: var(--chosen);
+}
+.discover-note {
+  padding: 18px;
+  margin-bottom: 12px;
+  background: var(--field);
+  border-radius: 15px;
+  color: var(--muted);
+  justify-content: space-between;
+  flex-wrap: wrap;
+  font-size: 14px;
+}
+.discovery .cards {
+  display: grid;
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+  gap: 22px clamp(14px, 1.8cqw, 24px);
+}
+.discovery .card {
+  display: block;
+}
+.discovery-art {
+  position: relative;
+  display: block;
+  aspect-ratio: 1;
+}
+.discovery-art .art {
+  height: 100%;
+}
+.discovery-count {
+  position: absolute;
+  bottom: 9px;
+  left: 9px;
+  font-size: 11px;
+  font-weight: 550;
+  background: #10101c77;
+  border: 1px solid #ffffff20;
+  border-radius: 999px;
+  padding: 3px 8px;
+  gap: 4px;
+  color: white;
+  backdrop-filter: blur(12px);
+}
+.discovery-count svg {
+  width: 12px;
+  height: 12px;
+}
+.discovery .card:hover .discovery-count {
+  opacity: 0;
+}
+.discovery .quick-play {
+  top: 10px;
+  right: 10px;
+  bottom: auto;
+}
+@container (max-width:920px) {
+  .discovery .cards {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
   }
-  .discover-head h1 {
-    font-size: 24px;
+}
+@container (max-width:710px) {
+  .discover-head {
+    gap: 10px;
+    margin-bottom: 14px;
   }
   .discover-tabs {
     width: 100%;
+    justify-content: space-between;
   }
-  .daily-feature {
-    align-items: flex-start;
-    gap: 16px;
-    padding: 16px;
+  .discover-tabs button {
+    flex: 1;
+    padding: 0 7px;
+    font-size: 12px;
+  }
+  .spotlight-info {
+    width: 64%;
+  }
+  .spotlight-jacket {
+    width: 23%;
+    right: 9%;
+  }
+  .spotlight-actions button {
+    font-size: 13px;
+    padding: 9px 12px;
+  }
+  .discovery .cards {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 16px 12px;
+  }
+}
+@container (max-width:490px) {
+  .discover-tabs {
+    border-radius: 17px;
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+  }
+  .discover-tabs button {
+    border-radius: 13px;
+  }
+  .spotlight {
+    padding: 18px 16px;
+    min-height: 185px;
+  }
+  .spotlight-info {
+    width: 100%;
+  }
+  .spotlight-title,
+  .spotlight-info p {
+    width: 64%;
+  }
+  .spotlight-title {
+    font-size: 21px;
+    margin: 9px 0 6px;
+  }
+  .spotlight-jacket {
+    top: 14%;
+    right: 11%;
+    width: 24%;
+  }
+  .spotlight-info p,
+  .spotlight-label {
+    font-size: 11px;
+  }
+  .spotlight-actions button {
+    font-size: 12px;
+    padding: 8px 11px;
+    gap: 4px;
+  }
+  .spotlight-switch {
+    right: 12px;
+    bottom: 20px;
+    z-index: 2;
+  }
+  .spotlight-switch span {
+    display: none;
+  }
+  .discover-tools {
+    gap: 1px;
+  }
+  .discover-tools button {
+    font-size: 11px;
+    gap: 4px;
+    padding: 6px;
+  }
+  .discovery .section-heading {
     flex-wrap: wrap;
+    gap: 6px;
   }
-  .daily-cover {
-    border-radius: 16px;
-  }
-  .daily-cover .art {
-    border-radius: 16px;
-  }
-  .daily-feature-copy h2 {
-    font-size: 22px;
-  }
-  .discover-head ~ .hero .hero-title,
-  .discover-head ~ .hero .hero-copy p {
-    max-width: 88%;
+  .discovery .cards {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 }
