@@ -15,7 +15,7 @@ Windows 安装了 WebView2 Runtime 后可以直接运行发布目录中的 `Lume
 ## 0.4.0 iOS 客户端与 IPA 发布
 
 - 新增 iOS 端：使用 Tauri iOS 工程和本地 Swift 插件提供应用内平台账号 WebView 登录/歌单同步/每日推荐、下载与歌曲导出（保存到「文件」App 的 LumeMusic 文件夹）、后台音频、系统媒体信息和锁屏歌词；iOS 更新检查会跳转发布页。界面按 iOS 安全区和毛玻璃风格适配。
-- CI 在 macOS 任务中初始化 iOS 工程、注入 Swift 插件并构建 IPA，发布到 Release 的 `LumeMusic_<版本>_ios.ipa`。配置 `IOS_CERTIFICATE`、`IOS_CERTIFICATE_PASSWORD`、`IOS_MOBILE_PROVISION` 后构建签名 IPA；未配置时构建未签名 IPA，真机安装前需要自行签名。
+- CI 在 `xcode-27` 任务中初始化 iOS 工程并构建 IPA，Swift 插件由 Rust 构建脚本自动编译链接；生成的 `LumeMusic_<版本>_ios.ipa` 会随 Release 发布。配置 `IOS_CERTIFICATE`、`IOS_CERTIFICATE_PASSWORD`、`IOS_MOBILE_PROVISION` 后构建签名 IPA；未配置时构建未签名 IPA，真机安装前需要自行签名。
 
 ## 0.3.10
 

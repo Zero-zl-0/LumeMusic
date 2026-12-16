@@ -214,29 +214,30 @@ jobs:
         run: npm run tauri -- ios init --ci
 
       - name: 配置 iOS 签名
+        id: ios-signing
         env:
           CERTIFICATE: ${{ secrets.IOS_CERTIFICATE }}
           CERTIFICATE_PASSWORD: ${{ secrets.IOS_CERTIFICATE_PASSWORD }}
           MOBILE_PROVISION: ${{ secrets.IOS_MOBILE_PROVISION }}
         run: |
           if [ -n "$CERTIFICATE" ] && [ -n "$CERTIFICATE_PASSWORD" ] && [ -n "$MOBILE_PROVISION" ]; then
-            echo "IOS_SIGNING=true" >> "$GITHUB_ENV"
+            echo "signing=true" >> "$GITHUB_OUTPUT"
           else
-            echo "IOS_SIGNING=false" >> "$GITHUB_ENV"
+            echo "signing=false" >> "$GITHUB_OUTPUT"
             echo "::warning::未配置 iOS 签名密钥，将生成未签名 IPA。真机安装需要 Apple Developer 签名。"
           fi
 
-      - name: 构建 iOS IPA
+      - name: 构建未签名 iOS IPA
+        if: steps.ios-signing.outputs.signing != 'true'
+        run: npm run tauri -- ios build --ci --no-sign
+
+      - name: 构建签名 iOS IPA
+        if: steps.ios-signing.outputs.signing == 'true'
         env:
           IOS_CERTIFICATE: ${{ secrets.IOS_CERTIFICATE }}
           IOS_CERTIFICATE_PASSWORD: ${{ secrets.IOS_CERTIFICATE_PASSWORD }}
           IOS_MOBILE_PROVISION: ${{ secrets.IOS_MOBILE_PROVISION }}
-        run: |
-          if [ "$IOS_SIGNING" = "true" ]; then
-            npm run tauri -- ios build --ci --export-method debugging
-          else
-            npm run tauri -- ios build --ci --no-sign
-          fi
+        run: npm run tauri -- ios build --ci --export-method debugging
 
       - name: 收集 IPA
         run: |
