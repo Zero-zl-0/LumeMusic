@@ -41,7 +41,25 @@ jobs:
         run: xcodegen generate --spec src-tauri/gen/apple/project.yml
 
       - name: Build unsigned iOS IPA
-        run: npm run tauri -- ios build --ci --no-sign
+        run: |
+          set +e
+          npm run tauri -- ios build --ci --no-sign > "$RUNNER_TEMP/ios-build.log" 2>&1
+          code=$?
+          tail -n 120 "$RUNNER_TEMP/ios-build.log"
+          if [ $code -ne 0 ]; then
+            python3 - <<'PY'
+            import os
+            import pathlib
+            import re
+            log = (pathlib.Path(os.environ['RUNNER_TEMP']) / 'ios-build.log').read_text(errors='replace')
+            lines = log.splitlines()
+            errors = [line for line in lines if re.search(r'error|failed|fatal|exception|not found|cannot|unable|denied', line, re.I)]
+            selected = errors[-80:] if errors else lines[-120:]
+            message = '\n'.join(selected)[-60000:]
+            print('::error title=iOS build failed::' + message.replace('%', '%25').replace('\r', '%0D').replace('\n', '%0A'))
+            PY
+            exit $code
+          fi
 
       - name: Collect IPA
         run: |
