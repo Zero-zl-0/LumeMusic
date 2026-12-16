@@ -8,6 +8,9 @@ on:
 jobs:
   ios:
     runs-on: macos-latest
+    permissions:
+      contents: read
+      issues: write
     steps:
       - uses: actions/checkout@v7
         with:
@@ -62,6 +65,7 @@ jobs:
           fi
 
       - name: Collect IPA
+        if: success()
         run: |
           mkdir -p artifacts
           ipa=$(find src-tauri/gen/apple -type f -name '*.ipa' | head -n 1)
@@ -72,6 +76,18 @@ jobs:
           fi
           cp "$ipa" "artifacts/LumeMusic_ios_test.ipa"
           ls -la artifacts
+
+      - name: Report iOS build failure
+        if: failure()
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          log="$RUNNER_TEMP/ios-build.log"
+          if [ ! -f "$log" ]; then
+            exit 0
+          fi
+          tail -c 55000 "$log" > "$RUNNER_TEMP/ios-build-tail.log"
+          gh issue create --repo "$GITHUB_REPOSITORY" --title "iOS CI failure ${GITHUB_RUN_ID}" --body-file "$RUNNER_TEMP/ios-build-tail.log"
 
       - uses: actions/upload-artifact@v7
         with:
