@@ -19,6 +19,9 @@ const PLUGIN_IDENTIFIER: &str = "com.lumemusic.player";
 static LOGIN_REQUEST: AtomicU64 = AtomicU64::new(0);
 static DAILY_REQUEST: AtomicU64 = AtomicU64::new(0);
 
+#[cfg(target_os = "ios")]
+tauri::ios_plugin_binding!(init_plugin_mobileextras);
+
 fn open(app: &AppHandle, url: &str) -> Result<(), String> {
     app.opener()
         .open_url(url, None::<&str>)
@@ -32,7 +35,10 @@ pub struct MobileExtras {
 pub fn extras_plugin() -> TauriPlugin<tauri::Wry, ()> {
     Builder::<tauri::Wry, ()>::new("mobileextras")
         .setup(|app, api| {
+            #[cfg(target_os = "android")]
             let handle = api.register_android_plugin(PLUGIN_IDENTIFIER, "MobileExtrasPlugin")?;
+            #[cfg(target_os = "ios")]
+            let handle = api.register_ios_plugin(init_plugin_mobileextras)?;
             app.manage(MobileExtras { handle });
             Ok(())
         })
@@ -303,7 +309,11 @@ pub async fn download_directory(
     if open {
         call_value(&extras, "openDownloads", json!({})).await?;
     }
-    Ok("系统下载目录 / LumeMusic".into())
+    #[cfg(target_os = "ios")]
+    let label = "文件 App / LumeMusic";
+    #[cfg(not(target_os = "ios"))]
+    let label = "系统下载目录 / LumeMusic";
+    Ok(label.into())
 }
 
 fn sanitize_filename(value: &str) -> String {
@@ -390,6 +400,13 @@ pub async fn update_install(
     extras: State<'_, MobileExtras>,
     state: State<'_, UpdateState>,
 ) -> Result<(), String> {
+    #[cfg(target_os = "ios")]
+    {
+        let _ = (extras, state);
+        return Err("iOS 版请前往发布页下载新版本".into());
+    }
+    #[cfg(not(target_os = "ios"))]
+    {
     let path: PathBuf = update::ready_path(&state)?;
     call_value(
         &extras,
@@ -398,6 +415,7 @@ pub async fn update_install(
     )
     .await
     .map(|_| ())
+    }
 }
 
 #[tauri::command]

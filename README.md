@@ -12,6 +12,11 @@ Windows 安装了 WebView2 Runtime 后可以直接运行发布目录中的 `Lume
 
 源码、问题反馈和下载地址见 [Zero-zl-0/LumeMusic](https://github.com/Zero-zl-0/LumeMusic)。
 
+## 未发布
+
+- 新增 iOS 端：使用 Tauri iOS 工程和本地 Swift 插件提供应用内平台账号 WebView 登录/歌单同步/每日推荐、下载与歌曲导出（保存到「文件」App 的 LumeMusic 文件夹）、后台音频、系统媒体信息和锁屏歌词；iOS 更新检查会跳转发布页。界面按 iOS 安全区和毛玻璃风格适配。
+- CI 在 macOS 任务中初始化 iOS 工程、注入 Swift 插件并构建 IPA，发布到 Release 的 `LumeMusic_<版本>_ios.ipa`。配置 `IOS_CERTIFICATE`、`IOS_CERTIFICATE_PASSWORD`、`IOS_MOBILE_PROVISION` 后构建签名 IPA；未配置时构建未签名 IPA，真机安装前需要自行签名。
+
 ## 0.3.10
 
 - Android 端检查到新版本后自动下载 APK 并打开系统安装界面，无需再手动点击「下载并安装」；可在「设置 → 版本与关于」关闭「检查到新版本后自动下载并安装」。Android 最终安装仍需系统确认。
@@ -347,7 +352,9 @@ npm run desktop
 
 Android 客户端使用 `src-tauri/gen/android` 中的 Gradle 工程，已在仓库中提交。安装 JDK 17、Android SDK（platform android-37.0、build-tools 37.0.0）、NDK 27.3 和 Rust 的四个 Android 目标（aarch64-linux-android、armv7-linux-androideabi、i686-linux-android、x86_64-linux-android），设置 `ANDROID_HOME`、`NDK_HOME`、`JAVA_HOME` 后执行 `npm run tauri -- android build --apk`。发布版签名读取 `src-tauri/gen/android/keystore.properties`（keyAlias、password、storeFile），文件不入库；CI 从 Secret `ANDROID_KEY_BASE64`、`ANDROID_KEY_ALIAS`、`ANDROID_KEY_PASSWORD` 还原后写入。没有签名配置时只能构建 debug APK。Android 后台播放使用前台服务通知，桌面歌词对应为通知栏歌词，应用内更新通过系统安装器安装 APK；这些能力仍需在真机上逐项验证。
 
-发布由 `.github/workflows/release.yml` 完成：推送 `v*` 标签（或在 Actions 页面手动填写标签）后，校验标签与 `package.json` 版本一致；Windows 任务在 windows-latest 上构建 NSIS 安装包，Android 任务在 ubuntu-24.04 上构建通用 APK，再由发布任务统一生成 `SHA256SUMS.txt` 并创建 Release。自动更新读取最新 Release 中名为 `LumeMusic_<版本>_x64-setup.exe` 和 `LumeMusic_<版本>_android.apk` 的安装包，请保持该命名。
+iOS 客户端使用 `src-tauri/gen/apple` 工程，在 macOS 上执行 `npm run tauri -- ios init --ci` 初始化，随后执行 `node scripts/ios-prepare.mjs` 注入 `src-tauri/ios/MobileExtrasPlugin.swift` 和本地 Tauri Swift 包，再执行 `xcodegen generate --spec src-tauri/gen/apple/project.yml`。构建命令为 `npm run tauri -- ios build --ci --no-sign`（未签名）或 `npm run tauri -- ios build --ci --export-method debugging`（已配置 Apple 证书与描述文件）。Tauri 版本对应的 Swift API 已随仓库放在 `src-tauri/ios/tauri-api`。iOS 的 `Info.ios.plist` 声明后台音频和「文件」App 文档访问。
+
+发布由 `.github/workflows/release.yml` 完成：推送 `v*` 标签（或在 Actions 页面手动填写标签）后，校验标签与 `package.json` 版本一致；Windows 任务在 windows-latest 上构建 NSIS 安装包，Android 任务在 ubuntu-24.04 上构建通用 APK，iOS 任务在 macos-latest 上初始化并构建 IPA，再由发布任务统一生成 `SHA256SUMS.txt` 并创建 Release。自动更新读取最新 Release 中名为 `LumeMusic_<版本>_x64-setup.exe` 和 `LumeMusic_<版本>_android.apk` 的安装包，iOS 安装包为 `LumeMusic_<版本>_ios.ipa`，请保持这些命名。
 
 0.2 版还增加了混合歌单、跳过明细、VIP 字段、LX 事件与个人页识别测试。未使用真实账号验证登录后的会员权益或完整个人歌单同步。浏览器回归会校验下载内容、脚本导入及外观持久化。
 

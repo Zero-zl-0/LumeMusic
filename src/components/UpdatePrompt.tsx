@@ -3,7 +3,7 @@ import { Modal } from './common'
 import { applyUpdate, closeUpdate, useUpdate } from '../update'
 import { openLink } from '../adapters/update'
 import { notify } from '../store'
-import { desktop } from '../adapters/platform'
+import { desktop, ios } from '../adapters/platform'
 
 const size = (bytes: number) =>
   bytes >= 1048576
@@ -42,22 +42,34 @@ export function UpdatePrompt() {
         </p>
       )}
       {error && <p className="feedback">{error}</p>}
-      <div className="actions">
-        <button className="sub" onClick={() => void openLink(info.url).catch(notify)}>
-          <ExternalLink />
-          发布页
-        </button>
-        <button className="primary" disabled={phase !== 'idle'} onClick={() => void applyUpdate()}>
-          {phase === 'idle' ? <ArrowUpCircle /> : <LoaderCircle className="animate-spin" />}
-          {phase === 'idle'
-            ? error
-              ? '重试下载'
-              : '下载并安装'
-            : phase === 'downloading'
-              ? '下载中 ' + percent + '%'
-              : '安装中'}
-        </button>
-      </div>
+      {ios ? (
+        <>
+          <p className="hint">iOS 版需要通过发布页下载并签名安装新版本。</p>
+          <div className="actions">
+            <button className="primary" onClick={() => void openLink(info.url).catch(notify)}>
+              <ExternalLink />
+              前往发布页
+            </button>
+          </div>
+        </>
+      ) : (
+        <div className="actions">
+          <button className="sub" onClick={() => void openLink(info.url).catch(notify)}>
+            <ExternalLink />
+            发布页
+          </button>
+          <button className="primary" disabled={phase !== 'idle'} onClick={() => void applyUpdate()}>
+            {phase === 'idle' ? <ArrowUpCircle /> : <LoaderCircle className="animate-spin" />}
+            {phase === 'idle'
+              ? error
+                ? '重试下载'
+                : '下载并安装'
+              : phase === 'downloading'
+                ? '下载中 ' + percent + '%'
+                : '安装中'}
+          </button>
+        </div>
+      )}
     </Modal>
   )
 }

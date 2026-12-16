@@ -256,3 +256,54 @@
   flex-wrap: wrap;
   gap: 4px;
 }
+
+html.ios {
+  -webkit-text-size-adjust: 100%;
+}
+html.ios body {
+  overscroll-behavior: none;
+}
+html.ios .shell {
+  min-height: -webkit-fill-available;
+  -webkit-user-select: none;
+  user-select: none;
+}
+html.ios button,
+html.ios .nav,
+html.ios .card,
+html.ios .playlist-card {
+  -webkit-touch-callout: none;
+  touch-action: manipulation;
+}
+html.ios input,
+html.ios textarea {
+  font-size: 16px;
+  -webkit-user-select: text;
+  user-select: text;
+}
+html.ios .titlebar .search input {
+  font-size: 16px;
+}
+html.ios .shell .glass.sidebar {
+  border-color: rgba(255, 255, 255, 0.2);
+  background: rgba(30, 30, 44, 0.56);
+  box-shadow:
+    0 20px 52px rgba(0, 0, 0, 0.4),
+    inset 0 1px rgba(255, 255, 255, 0.2);
+}
+html.ios.light .shell .glass.sidebar {
+  border-color: rgba(255, 255, 255, 0.72);
+  background: rgba(255, 255, 255, 0.72);
+  box-shadow:
+    0 18px 46px rgba(53, 44, 91, 0.18),
+    inset 0 1px rgba(255, 255, 255, 0.9);
+}
+html.ios .mobile-nav .selected {
+  box-shadow:
+    inset 0 1px rgba(255, 255, 255, 0.25),
+    0 4px 16px rgba(140, 120, 255, 0.18);
+}
+html.ios .card,
+html.ios .glass {
+  -webkit-overflow-scrolling: touch;
+}

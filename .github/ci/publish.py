@@ -25,7 +25,11 @@ def publish():
     tag = os.environ["TAG"]
     current = version(tag)
     files = {}
-    for platform, pattern in (("windows", "*.exe"), ("android", "*.apk")):
+    for platform, pattern in (
+        ("windows", "*.exe"),
+        ("android", "*.apk"),
+        ("ios", "*.ipa"),
+    ):
         if os.environ[platform.upper()] == "success":
             installer, = (Path("artifacts") / platform).glob(pattern)
             if installer.stat().st_size == 0:
@@ -42,7 +46,7 @@ def publish():
         assets = json.loads(gh("view", tag, "--json", "assets"))["assets"]
         for asset in assets:
             name = asset["name"]
-            if not name.endswith((".exe", ".apk")):
+            if not name.endswith((".exe", ".apk", ".ipa")):
                 continue
             if not re.fullmatch(r"[\w.-]+", name) or not asset["size"]:
                 raise ValueError(f"Invalid release asset: {name}")
@@ -66,7 +70,8 @@ def publish():
     if not existing:
         gh("create", tag, "--draft", "--verify-tag", "--title", f"LumeMusic {tag}",
            "--generate-notes", "--notes",
-           "请在 Assets 中下载对应平台的安装包。Windows 使用 .exe，Android 使用 .apk。缺少的平台将在构建成功后补发。")
+           "请在 Assets 中下载对应平台的安装包。Windows 使用 .exe，Android 使用 .apk，iOS 使用 .ipa。"
+           "未签名的 iOS IPA 需要自签后才能安装到真机；缺少的平台将在构建成功后补发。")
     if files:
         gh("upload", tag, *map(str, files.values()))
     gh("upload", tag, str(sums), "--clobber")

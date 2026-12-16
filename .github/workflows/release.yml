@@ -7,6 +7,10 @@ on:
       - '.github/workflows/release.yml'
       - '.github/ci/**'
       - 'src-tauri/gen/android/**'
+      - 'src-tauri/ios/**'
+      - 'src-tauri/Info.ios.plist'
+      - 'src-tauri/tauri.ios.conf.json'
+      - 'scripts/ios-prepare.mjs'
     tags:
       - 'v*'
   workflow_dispatch:
@@ -172,11 +176,98 @@ jobs:
           name: android
           path: artifacts/*.apk
 
+  ios:
+    if: github.event_name == 'workflow_dispatch' || github.ref_type == 'tag'
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: refs/tags/${{ env.TAG }}
+          persist-credentials: false
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: npm
+
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: aarch64-apple-ios,x86_64-apple-ios
+
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: src-tauri -> target
+
+      - name: 校验标签与版本号一致
+        run: |
+          version=$(node -p "require('./package.json').version")
+          if [ "v$version" != "$TAG" ]; then
+            echo "::error::标签 $TAG 与 package.json 版本 $version 不一致"
+            exit 1
+          fi
+
+      - run: npm ci
+
+      - name: 安装 iOS 构建工具
+        run: brew install xcodegen cocoapods
+
+      - name: 初始化 iOS 工程
+        run: npm run tauri -- ios init --ci
+
+      - name: 注入 iOS 原生插件和 Tauri Swift 包
+        run: node scripts/ios-prepare.mjs
+
+      - name: 重新生成 Xcode 工程
+        run: xcodegen generate --spec src-tauri/gen/apple/project.yml
+
+      - name: 配置 iOS 签名
+        env:
+          CERTIFICATE: ${{ secrets.IOS_CERTIFICATE }}
+          CERTIFICATE_PASSWORD: ${{ secrets.IOS_CERTIFICATE_PASSWORD }}
+          MOBILE_PROVISION: ${{ secrets.IOS_MOBILE_PROVISION }}
+        run: |
+          if [ -n "$CERTIFICATE" ] && [ -n "$CERTIFICATE_PASSWORD" ] && [ -n "$MOBILE_PROVISION" ]; then
+            echo "IOS_SIGNING=true" >> "$GITHUB_ENV"
+          else
+            echo "IOS_SIGNING=false" >> "$GITHUB_ENV"
+            echo "::warning::未配置 iOS 签名密钥，将生成未签名 IPA。真机安装需要 Apple Developer 签名。"
+          fi
+
+      - name: 构建 iOS IPA
+        env:
+          IOS_CERTIFICATE: ${{ secrets.IOS_CERTIFICATE }}
+          IOS_CERTIFICATE_PASSWORD: ${{ secrets.IOS_CERTIFICATE_PASSWORD }}
+          IOS_MOBILE_PROVISION: ${{ secrets.IOS_MOBILE_PROVISION }}
+        run: |
+          if [ "$IOS_SIGNING" = "true" ]; then
+            npm run tauri -- ios build --ci --export-method debugging
+          else
+            npm run tauri -- ios build --ci --no-sign
+          fi
+
+      - name: 收集 IPA
+        run: |
+          mkdir -p artifacts
+          version=$(node -p "require('./package.json').version")
+          ipa=$(find src-tauri/gen/apple -type f -name '*.ipa' | head -n 1)
+          if [ -z "$ipa" ]; then
+            echo "::error::未找到构建出的 IPA 文件"
+            exit 1
+          fi
+          cp "$ipa" "artifacts/LumeMusic_${version}_ios.ipa"
+          ls -la artifacts
+
+      - uses: actions/upload-artifact@v7
+        with:
+          if-no-files-found: error
+          name: ios
+          path: artifacts/*.ipa
+
   publish:
-    needs: [windows, android]
+    needs: [windows, android, ios]
     if: >-
       !cancelled() &&
-      (needs.windows.result == 'success' || needs.android.result == 'success')
+      (needs.windows.result == 'success' || needs.android.result == 'success' || needs.ios.result == 'success')
     permissions:
       contents: write
     runs-on: ubuntu-24.04
@@ -198,9 +289,16 @@ jobs:
           name: android
           path: artifacts/android
 
+      - uses: actions/download-artifact@v8
+        if: ${{ !cancelled() && needs.ios.result == 'success' }}
+        with:
+          name: ios
+          path: artifacts/ios
+
       - name: 发布可用安装包并合并校验文件
         env:
           GH_TOKEN: ${{ github.token }}
           WINDOWS: ${{ needs.windows.result }}
           ANDROID: ${{ needs.android.result }}
+          IOS: ${{ needs.ios.result }}
         run: python3 .github/ci/publish.py

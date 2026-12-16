@@ -1,0 +1,62 @@
+name: iOS Build
+
+on:
+  push:
+    branches: [ios-port]
+  workflow_dispatch:
+
+jobs:
+  ios:
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: npm
+
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: aarch64-apple-ios,x86_64-apple-ios
+
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: src-tauri -> target
+
+      - run: npm ci
+
+      - name: Install iOS build tools
+        run: brew install xcodegen cocoapods
+
+      - name: Initialize iOS project
+        run: npm run tauri -- ios init --ci
+
+      - name: Inject Swift plugin
+        run: node scripts/ios-prepare.mjs
+
+      - name: Regenerate Xcode project
+        run: xcodegen generate --spec src-tauri/gen/apple/project.yml
+
+      - name: Build unsigned iOS IPA
+        run: npm run tauri -- ios build --ci --no-sign
+
+      - name: Collect IPA
+        run: |
+          mkdir -p artifacts
+          ipa=$(find src-tauri/gen/apple -type f -name '*.ipa' | head -n 1)
+          if [ -z "$ipa" ]; then
+            echo "::error::No IPA produced"
+            find src-tauri/gen/apple -type f -name '*.app' -o -name '*.xcarchive' || true
+            exit 1
+          fi
+          cp "$ipa" "artifacts/LumeMusic_ios_test.ipa"
+          ls -la artifacts
+
+      - uses: actions/upload-artifact@v7
+        with:
+          if-no-files-found: error
+          name: ios-test
+          path: artifacts/*.ipa

@@ -7,6 +7,7 @@ import { shortcutActions, type ShortcutAction, type Shortcuts } from '../core/sh
 export const native = isTauri()
 export const desktop = native && !/Android|iPhone|iPad/i.test(navigator.userAgent)
 export const mobile = native && !desktop
+export const ios = native && /iPhone|iPad|iPod/i.test(navigator.userAgent)
 export const mac =
   /Macintosh|Mac OS X/i.test(navigator.userAgent) && !/Android|iPhone|iPad/i.test(navigator.userAgent)
 export const http: Http = async (request) => {

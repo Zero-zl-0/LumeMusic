@@ -8,7 +8,7 @@ import {
   type CaptionFrame,
   type CaptionRequest,
 } from '../adapters/captions'
-import { desktop, mobile, syncLyricNotification } from '../adapters/platform'
+import { desktop, ios, mobile, syncLyricNotification } from '../adapters/platform'
 import { lyricIndex } from '../core/lyrics'
 import { keyOf } from '../core/source-engine/types'
 import { notify, output, state, usePlayer } from '../store'
@@ -155,9 +155,13 @@ export function useDesktopLyrics() {
 export function CaptionButton({ compact = false }: { compact?: boolean }) {
   const { mode, busy } = useCaptionMode()
   const title = mobile
-    ? mode === 'off'
-      ? '打开通知栏歌词'
-      : '关闭通知栏歌词'
+    ? ios
+      ? mode === 'off'
+        ? '打开锁屏歌词'
+        : '关闭锁屏歌词'
+      : mode === 'off'
+        ? '打开通知栏歌词'
+        : '关闭通知栏歌词'
     : mode === 'off'
       ? '打开桌面歌词'
       : mode === 'locked'

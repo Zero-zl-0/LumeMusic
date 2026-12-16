@@ -3,7 +3,7 @@ import { CircleUserRound, ExternalLink, RefreshCw, UserRound } from 'lucide-reac
 import { Modal, Range, Icon } from './common'
 import { notify, usePlayer, prefer, quality } from '../store'
 import { useSites, scan, visit } from '../accounts'
-import { desktop, mobile, native } from '../adapters/platform'
+import { desktop, ios, mobile, native } from '../adapters/platform'
 import { openLink } from '../adapters/update'
 import { names, platforms, qualities } from '../core/source-engine/types'
 import { checkForUpdate, useUpdate } from '../update'
@@ -222,7 +222,7 @@ export function Settings({
           </>
         )}
         <h3>版本与关于</h3>
-        {mobile && (
+        {mobile && !ios && (
           <Toggle
             label="检查到新版本后自动下载并安装"
             on={autoUpdate}
