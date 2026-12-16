@@ -177,7 +177,7 @@ jobs:
 
   ios:
     if: github.event_name == 'workflow_dispatch' || github.ref_type == 'tag'
-    runs-on: macos-latest
+    runs-on: xcode-27
     steps:
       - uses: actions/checkout@v7
         with:
