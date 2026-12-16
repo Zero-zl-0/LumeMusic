@@ -26,8 +26,8 @@ cpSync(
 
 const specPath = resolve(generated, 'project.yml')
 let spec = readFileSync(specPath, 'utf8')
-if (!spec.includes('path: ../ios/tauri-api')) {
-  spec = `packages:\n  Tauri:\n    path: ../ios/tauri-api\n\n${spec}`
+if (!spec.includes('path: ../../ios/tauri-api')) {
+  spec = `packages:\n  Tauri:\n    path: ../../ios/tauri-api\n\n${spec}`
 }
 if (!spec.includes('- package: Tauri')) {
   const target = /^  ([^\s:#][^:\n]*_iOS):\s*$/m.exec(spec)
