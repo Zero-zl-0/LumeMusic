@@ -299,7 +299,7 @@
     padding: 7px 8px;
   }
 }
-@media (max-width: 760px) {
+@media (max-width: 760px), (hover: none) and (pointer: coarse) {
   .shell .recent-search {
     width: min(340px, 74vw);
   }

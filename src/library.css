@@ -147,6 +147,10 @@
   color: var(--muted);
   flex: none;
 }
+/* Touch layouts reach the remaining row actions through the "more" sheet. */
+.icon.song-more {
+  display: none;
+}
 .song {
   gap: 9px;
 }
@@ -301,7 +305,7 @@ button.vip:hover {
     gap: 0;
   }
 }
-@media (max-width: 760px) {
+@media (max-width: 760px), (hover: none) and (pointer: coarse) {
   .shell {
     --curve: 17px;
   }
@@ -324,18 +328,6 @@ button.vip:hover {
   .song .song-time,
   .song-main .album {
     display: none;
-  }
-  .song .icon {
-    width: 29px;
-  }
-  .song .collect-button,
-  .song .remove-button,
-  .modal .song .collect-button,
-  .modal .song .remove-button {
-    display: inline-grid;
-  }
-  .song-main .singer {
-    flex: 0.64;
   }
   .vip {
     font-size: 10px;
@@ -377,7 +369,7 @@ button.vip:hover {
 }
 
 /* Keep the native caption controls reachable on small, high-DPI Windows displays. */
-@media (max-width: 760px) {
+@media (max-width: 760px), (hover: none) and (pointer: coarse) {
   .shell:has(.windows) {
     border-radius: 20px;
   }
@@ -387,6 +379,9 @@ button.vip:hover {
   .titlebar .windows {
     display: flex;
     flex: none;
+  }
+  .shell:has(.windows) .listening-tools .windows {
+    display: flex;
   }
   .titlebar:has(.windows) > .grow {
     display: block;

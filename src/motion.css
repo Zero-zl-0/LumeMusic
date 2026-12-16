@@ -245,7 +245,7 @@ main > .songs,
     }
   }
 }
-@media (max-width: 760px) {
+@media (max-width: 760px), (hover: none) and (pointer: coarse) {
   .song-grip {
     width: 17px;
     margin-right: 0;

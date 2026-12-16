@@ -9,8 +9,9 @@ import {
   ListMusic,
   MessageCircle,
   X,
+  Ellipsis,
 } from 'lucide-react'
-import { Art, Favorite, Icon, Modal, time } from './common'
+import { Art, Favorite, Icon, Modal, SongActions, time } from './common'
 import { CommentsDialog } from './SongComments'
 import { DownloadSheet } from './Downloads'
 import { Collect } from './CollectionDialogs'
@@ -38,6 +39,7 @@ export function PlayQueue({ close }: { close: () => void }) {
   const [comments, setComments] = useState<SongMeta>()
   const [download, setDownload] = useState<SongMeta>()
   const [collect, setCollect] = useState<Track>()
+  const [more, setMore] = useState<Track>()
   useEffect(() => {
     setSelected((keys) => {
       if (!keys.size) return keys
@@ -277,6 +279,9 @@ export function PlayQueue({ close }: { close: () => void }) {
                     >
                       <X />
                     </Icon>
+                    <Icon title="更多操作" className="song-more" onClick={() => setMore(item)}>
+                      <Ellipsis />
+                    </Icon>
                   </span>
                 )}
               </div>
@@ -292,6 +297,15 @@ export function PlayQueue({ close }: { close: () => void }) {
       {comments && <CommentsDialog song={comments} close={() => setComments(undefined)} />}
       {download && <DownloadSheet song={download} close={() => setDownload(undefined)} />}
       {collect && <Collect items={[collect]} close={() => setCollect(undefined)} />}
+      {more && (
+        <SongActions
+          track={more}
+          items={queue}
+          remove={remove}
+          removeLabel="从播放队列移除"
+          close={() => setMore(undefined)}
+        />
+      )}
     </Modal>
   )
 }

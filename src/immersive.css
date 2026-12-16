@@ -754,74 +754,115 @@
     padding: 3px;
   }
 }
-@media (max-width: 760px) {
+@media (max-width: 760px), (hover: none) and (pointer: coarse) {
   .immersive {
-    --disc: min(38vw, 26vh);
-    grid-template-rows: 56px 1fr;
+    --disc: min(68vw, 34dvh, 420px);
+    z-index: 40;
+    grid-template-rows: 56px minmax(0, 1fr);
     padding-top: env(safe-area-inset-top);
     padding-bottom: env(safe-area-inset-bottom);
   }
-  .listening-grid {
-    grid-template-columns: 1fr;
-    grid-template-rows: auto minmax(0, 1fr);
-    gap: 15px;
-    padding: 1vh 6vw;
+  .listening-bar {
+    padding: 0 10px 0 12px;
   }
   .listening-state > span,
   .listening-state canvas,
   .listening-tools .windows {
     display: none;
   }
+  .listening-state .icon,
+  .listening-tools .icon {
+    width: 40px;
+    height: 40px;
+    margin: 0;
+  }
+  .listening-tools {
+    gap: 2px;
+  }
   .listening-tabs button {
-    width: 75px;
-    height: 30px;
-    font-size: 13px;
+    width: 78px;
+    height: 34px;
+    font-size: 14px;
+  }
+  .listening-grid {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: auto minmax(0, 1fr);
+    gap: 10px;
+    padding: 0 22px 12px;
+    align-items: stretch;
   }
   .big-disc {
-    display: grid;
-    grid-template-columns: var(--disc) minmax(0, 1fr);
-    gap: 8px 6vw;
+    display: flex;
+    flex-direction: column;
+    align-items: stretch;
+    min-height: 0;
   }
   .turntable {
-    grid-row: 1/4;
-    margin: 0;
+    margin: 0 auto 14px;
   }
   .big-title {
-    grid-column: 2;
+    align-items: center;
+    gap: 2px;
   }
-  .big-title > .icon {
-    display: none;
+  .big-title > .icon,
+  .detail-volume .icon {
+    display: inline-grid;
+    width: 40px;
+    height: 40px;
+  }
+  .detail-slider {
+    left: auto;
+    right: 0;
+    transform: translate(0, 4px);
+  }
+  .detail-volume:hover .detail-slider,
+  .detail-volume:focus-within .detail-slider {
+    transform: translate(0, 0);
   }
   .record-info h2 {
-    font-size: 18px;
+    font-size: 19px;
   }
   .record-info p {
-    font-size: 12px;
-    margin: 0;
+    font-size: 13px;
+    margin-top: 2px;
   }
   .big-disc .transport {
+    margin-top: 8px;
     gap: 6px;
-    margin: 0;
   }
   .big-disc .buttons .icon {
-    width: 29px;
-    height: 29px;
+    display: inline-grid;
+    width: 44px;
+    height: 44px;
   }
   .big-disc .buttons .play {
-    width: 36px;
-    height: 36px;
+    width: 60px;
+    height: 60px;
   }
-  .big-disc .buttons svg {
-    width: 17px !important;
-    height: 17px !important;
+  .big-disc .buttons .skip svg,
+  .big-disc .buttons .mode svg {
+    width: 22px;
+    height: 22px;
+  }
+  .big-disc .timeline {
+    gap: 8px;
   }
   .big-disc .timeline span {
-    font-size: 10px;
-    min-width: 22px;
+    display: block;
+    font-size: 11px;
+    min-width: 30px;
+  }
+  .big-disc .timeline input[type='range'] {
+    height: 22px;
+  }
+  .big-disc .timeline input[type='range']::-webkit-slider-thumb {
+    width: 14px;
+    height: 14px;
+    margin-top: -5px;
   }
   .detail-badges {
-    margin: 0;
-    font-size: 11px;
+    justify-content: center;
+    margin-top: 8px;
   }
   .detail-badges:empty {
     display: none;
@@ -831,24 +872,52 @@
     transform-origin: center;
     font-size: 20px;
   }
+  .instrumental canvas {
+    max-height: 50cqh;
+    object-fit: contain;
+  }
   .comments-view {
     padding: 0;
   }
-  .song .icon.comments-button {
-    display: inline-grid;
-  }
 }
-@media (max-width: 480px) {
+/* Landscape phones keep the record and the lyrics side by side. */
+@media (hover: none) and (pointer: coarse) and (orientation: landscape) and (max-height: 520px) {
   .immersive {
-    --disc: min(31vw, 25vh);
+    --disc: min(30vw, calc(100dvh - 250px));
+    grid-template-rows: 48px minmax(0, 1fr);
   }
-  .big-disc {
-    gap: 5px 6vw;
+  .listening-grid {
+    grid-template-columns: minmax(0, 0.9fr) minmax(0, 1.1fr);
+    grid-template-rows: minmax(0, 1fr);
+    align-items: center;
+    gap: 24px;
+    padding: 0 20px 8px;
   }
-  .song:has(.comments-button) .vip-site {
+  .turntable {
+    margin-bottom: 8px;
+  }
+  .big-title > .icon,
+  .detail-volume .icon {
+    width: 36px;
+    height: 36px;
+  }
+  .big-disc .transport {
+    margin-top: 4px;
+    gap: 2px;
+  }
+  .big-disc .buttons .icon {
+    width: 38px;
+    height: 38px;
+  }
+  .big-disc .buttons .play {
+    width: 48px;
+    height: 48px;
+  }
+  .detail-badges {
     display: none;
   }
 }
+
 
 .listening-pane[hidden] {
   display: none;

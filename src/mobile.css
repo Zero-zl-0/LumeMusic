@@ -1,6 +1,11 @@
-@media (max-width: 760px) {
+/* Only bottom sheets show the drag handle. */
+.sheet-handle {
+  display: none;
+}
+
+@media (max-width: 760px), (hover: none) and (pointer: coarse) {
   .shell {
-    padding-bottom: calc(184px + env(safe-area-inset-bottom));
+    padding-bottom: calc(168px + env(safe-area-inset-bottom));
   }
   .shell .glass.sidebar {
     position: fixed;
@@ -72,11 +77,187 @@
   .mobile-nav button:active {
     transform: scale(0.94);
   }
+  /* Mini player: artwork, title, play, next and queue. The rest lives in the listening page. */
   .dock {
-    inset: auto 10px calc(88px + env(safe-area-inset-bottom));
+    inset: auto 10px calc(90px + env(safe-area-inset-bottom));
+    max-width: 560px;
+    height: 62px;
+    margin: 0 auto;
+    padding: 0 6px 0 9px;
+    grid-template-columns: minmax(0, 1fr) auto auto;
+    gap: 0;
+    border-radius: 20px;
+  }
+  .dock .transport {
+    display: contents;
+  }
+  .dock .now {
+    gap: 10px;
+  }
+  .dock .now .art {
+    width: 46px;
+    height: 46px;
+    border-radius: 12px;
+  }
+  .dock .now .icon,
+  .dock .now .vip {
+    display: none;
+  }
+  .dock .now strong {
+    font-size: 14px;
+  }
+  .dock .now button > span.block {
+    margin-top: 2px;
+    font-size: 12px;
+  }
+  .dock .buttons,
+  .dock .tools {
+    gap: 0;
+  }
+  .dock .buttons .icon,
+  .dock .tools .icon {
+    width: 40px;
+    height: 40px;
+  }
+  .dock .buttons .play {
+    width: 42px;
+    height: 42px;
+  }
+  .dock .timeline {
+    position: absolute;
+    right: 18px;
+    bottom: -6px;
+    left: 18px;
+  }
+  .dock input[type='range'] {
+    height: 14px;
+  }
+  .dock input[type='range']::-webkit-slider-runnable-track {
+    height: 2px;
+  }
+  .dock input[type='range']::-webkit-slider-thumb {
+    width: 12px;
+    height: 12px;
+    margin-top: -5px;
+    background: transparent;
+  }
+  /* Song rows: artwork, two lines of text, VIP, favourite and a "more" sheet. */
+  .song {
+    gap: 2px;
+    padding: 6px 0;
+    font-size: 14px;
+  }
+  :where(.song):hover,
+  :where(.queue-row):hover {
+    background: none;
+  }
+  .song:active {
+    background: var(--hover);
+  }
+  .song-main {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr);
+    align-items: center;
+    column-gap: 11px;
+    row-gap: 1px;
+  }
+  .song-main:active {
+    transform: none;
+  }
+  .song-main > .relative {
+    grid-row: 1 / span 2;
+  }
+  .song-main > .song-label {
+    grid-column: 2;
+    grid-row: 1;
+    gap: 6px;
+  }
+  .song-main > .singer {
+    grid-column: 2;
+    grid-row: 2;
+    font-size: 12px;
+    line-height: 1.4;
+  }
+  .song-main:has(.rank) {
+    grid-template-columns: auto auto minmax(0, 1fr);
+  }
+  .song-main:has(.rank) > .rank {
+    grid-column: 1;
+    grid-row: 1 / span 2;
+    min-width: 20px;
+  }
+  .song-main:has(.rank) > .relative {
+    grid-column: 2;
+  }
+  .song-main:has(.rank) > :is(.song-label, .singer) {
+    grid-column: 3;
+  }
+  .song .art,
+  .results-group .song .art {
+    width: 46px;
+    height: 46px;
+    border-radius: 10px;
+  }
+  .song .song-play {
+    display: none;
+  }
+  .song .vip-site {
+    display: none;
+  }
+  .song .vip-slot,
+  .song .vip-slot.has-site {
+    flex: 0 0 auto;
+    justify-content: flex-start;
+  }
+  .song .icon {
+    width: 40px;
+    height: 40px;
+  }
+  .song .icon:is(.comments-button, .download-button, .collect-button, .remove-button, .queue-button) {
+    display: none;
+  }
+  .song .icon.song-more,
+  .queue-row .icon.song-more {
+    display: inline-grid;
+  }
+  /* Dialogs become bottom sheets. */
+  .modal,
+  .modal.wide {
+    margin: auto auto 0;
+    width: 100%;
+    max-width: 680px;
+    max-height: 88dvh;
+    padding-bottom: env(safe-area-inset-bottom);
+    border-bottom: 0;
+    border-radius: 26px 26px 0 0;
+  }
+  .modal[open] {
+    animation: sheet-in 0.34s var(--settle);
+  }
+  .modal::backdrop {
+    background: #0607158f;
+  }
+  .modal header {
+    margin-bottom: 14px;
+    padding: 24px 20px 0;
+  }
+  .modal-body {
+    padding: 0 20px 22px;
+  }
+  .modal .sheet-handle {
+    position: absolute;
+    top: 8px;
+    left: 50%;
+    display: block;
+    width: 40px;
+    height: 5px;
+    margin-left: -20px;
+    border-radius: 5px;
+    background: color-mix(in srgb, var(--muted) 45%, transparent);
+    touch-action: none;
   }
   .toast {
-    bottom: calc(190px + env(safe-area-inset-bottom));
+    bottom: calc(164px + env(safe-area-inset-bottom));
   }
 }
 
@@ -246,6 +427,60 @@
   background: var(--chosen);
   font-weight: 600;
   box-shadow: inset 0 1px #ffffff22;
+}
+@keyframes sheet-in {
+  from {
+    transform: translateY(100%);
+  }
+}
+.sheet-song {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-bottom: 8px;
+  padding-bottom: 14px;
+  border-bottom: 1px solid var(--line);
+}
+.sheet-song .art {
+  width: 46px;
+  height: 46px;
+  border-radius: 11px;
+}
+.sheet-song strong {
+  font-size: 15px;
+  font-weight: 600;
+}
+.sheet-song small {
+  color: var(--muted);
+  font-size: 12px;
+}
+.sheet-actions {
+  display: grid;
+  gap: 2px;
+}
+.sheet-action {
+  display: flex;
+  align-items: center;
+  gap: 13px;
+  width: 100%;
+  min-height: 48px;
+  padding: 0 10px;
+  border-radius: 13px;
+  font-size: 15px;
+  text-align: left;
+  -webkit-tap-highlight-color: transparent;
+}
+.sheet-action:active {
+  background: var(--hover);
+}
+.sheet-action svg {
+  width: 20px;
+  height: 20px;
+  color: var(--sub);
+}
+.sheet-action.danger,
+.sheet-action.danger svg {
+  color: var(--danger);
 }
 .modal .provider {
   gap: 6px;

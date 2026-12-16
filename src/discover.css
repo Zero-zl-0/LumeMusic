@@ -361,12 +361,12 @@
 }
 @container (max-width:490px) {
   .discover-tabs {
-    border-radius: 17px;
-    display: grid;
-    grid-template-columns: 1fr 1fr;
+    justify-content: flex-start;
+    scrollbar-width: none;
   }
   .discover-tabs button {
-    border-radius: 13px;
+    flex: 1 1 auto;
+    padding: 0 9px;
   }
   .spotlight {
     padding: 18px 16px;

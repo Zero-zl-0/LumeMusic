@@ -37,7 +37,7 @@ export function TitleBar({
       <div className="grow h-full" data-tauri-drag-region />
       <button className="import-btn" onClick={() => modal('import')}>
         <Import />
-        导入歌单
+        <span className="import-label">导入歌单</span>
       </button>
       <Icon title="平台账号" className="accounts-btn" onClick={() => modal('accounts')}>
         <UserRound />

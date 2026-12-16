@@ -407,7 +407,7 @@ h1 {
     padding-right: 16px;
   }
 }
-@media (max-width: 760px) {
+@media (max-width: 760px), (hover: none) and (pointer: coarse) {
   .shell {
     display: block;
     padding: env(safe-area-inset-top) max(16px, env(safe-area-inset-right))
@@ -418,11 +418,20 @@ h1 {
     height: 100%;
   }
   .titlebar {
-    height: 67px;
-    gap: 5px;
+    height: 60px;
+    gap: 4px;
   }
   .titlebar > .grow {
     display: none;
+  }
+  .titlebar .arrows {
+    margin-left: -6px;
+  }
+  .titlebar .arrows .icon,
+  .titlebar > .icon,
+  .titlebar .import-btn {
+    width: 40px;
+    height: 40px;
   }
   .hero-copy p {
     max-width: 48%;
@@ -439,17 +448,28 @@ h1 {
   .search {
     flex: 1;
     width: auto;
+    height: 40px;
     margin: 0;
-    padding-left: 11px;
-    gap: 7px;
+    padding-left: 13px;
+    gap: 8px;
   }
   .search input {
-    font-size: 13px;
+    font-size: 14px;
+  }
+  .search kbd {
+    display: none;
   }
   .import-btn {
-    padding: 9px 11px;
-    font-size: 13px;
-    gap: 6px;
+    justify-content: center;
+    padding: 0;
+    border-radius: 50%;
+  }
+  .import-btn svg {
+    width: 19px;
+    height: 19px;
+  }
+  .import-btn .import-label {
+    display: none;
   }
   .sidebar {
     position: absolute;
@@ -547,78 +567,12 @@ h1 {
   .quick-play {
     display: none;
   }
-  .song .icon:last-child,
-  .modal .song .icon,
-  .tools .volume,
-  .buttons .icon:first-child,
-  .buttons .icon:last-child,
-  .timeline span,
-  .tools .lyric-button {
+  .dock .timeline span,
+  .dock .tools .volume,
+  .dock .tools .lyric-button,
+  .dock .buttons .icon:first-child,
+  .dock .buttons .icon:last-child {
     display: none;
-  }
-  .song-main {
-    gap: 10px;
-  }
-  .song {
-    gap: 3px;
-    padding-right: 0;
-    font-size: 13px;
-  }
-  .singer {
-    font-size: 12px;
-  }
-  .song-time {
-    font-size: 12px;
-    width: 36px;
-  }
-  .song .art {
-    height: 37px;
-    width: 37px;
-  }
-  .dock {
-    inset: auto 10px calc(70px + env(safe-area-inset-bottom));
-    padding: 0 10px;
-    grid-template-columns: 1fr auto auto;
-    gap: 4px;
-    border-radius: 18px;
-  }
-  .dock .now .art {
-    width: 44px;
-    height: 44px;
-    border-radius: 11px;
-  }
-  .dock .now .icon {
-    display: none;
-  }
-  .now strong {
-    font-size: 14px;
-  }
-  .now button > span.block {
-    font-size: 12px;
-  }
-  .dock .transport {
-    gap: 0;
-  }
-  .buttons {
-    gap: 2px;
-  }
-  .buttons .play {
-    height: 37px;
-    width: 37px;
-  }
-  .dock .timeline {
-    position: absolute;
-    bottom: -3px;
-    left: 17px;
-    right: 17px;
-  }
-  .dock input[type='range']::-webkit-slider-runnable-track {
-    height: 2px;
-  }
-  .dock input[type='range']::-webkit-slider-thumb {
-    height: 6px;
-    width: 6px;
-    margin-top: -2px;
   }
   .modal header {
     padding: 18px 18px 0;

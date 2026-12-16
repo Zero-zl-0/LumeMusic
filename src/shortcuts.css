@@ -40,7 +40,7 @@
 .shortcut-hint {
   margin: 10px 0 4px;
 }
-@media (max-width: 760px) {
+@media (max-width: 760px), (hover: none) and (pointer: coarse) {
   .shortcut-option {
     flex-wrap: wrap;
   }

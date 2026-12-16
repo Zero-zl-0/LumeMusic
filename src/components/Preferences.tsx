@@ -153,7 +153,7 @@ export function Settings({
           </>
         ) : (
           <>
-        <h3>外观与窗口</h3>
+        <h3>{desktop ? '外观与窗口' : '外观'}</h3>
         <Toggle label="浅色模式" on={light} toggle={() => prefer({ light: !light })} />
         <Toggle label="界面动效与音乐律动" on={motion} toggle={() => prefer({ motion: !motion })} />
         {desktop && (
