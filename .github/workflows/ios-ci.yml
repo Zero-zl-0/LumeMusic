@@ -37,12 +37,6 @@ jobs:
       - name: Initialize iOS project
         run: npm run tauri -- ios init --ci
 
-      - name: Inject Swift plugin
-        run: node scripts/ios-prepare.mjs
-
-      - name: Regenerate Xcode project
-        run: xcodegen generate --spec src-tauri/gen/apple/project.yml
-
       - name: Build unsigned iOS IPA
         run: |
           set +e

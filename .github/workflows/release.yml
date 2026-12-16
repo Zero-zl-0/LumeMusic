@@ -10,7 +10,6 @@ on:
       - 'src-tauri/ios/**'
       - 'src-tauri/Info.ios.plist'
       - 'src-tauri/tauri.ios.conf.json'
-      - 'scripts/ios-prepare.mjs'
     tags:
       - 'v*'
   workflow_dispatch:
@@ -213,12 +212,6 @@ jobs:
 
       - name: 初始化 iOS 工程
         run: npm run tauri -- ios init --ci
-
-      - name: 注入 iOS 原生插件和 Tauri Swift 包
-        run: node scripts/ios-prepare.mjs
-
-      - name: 重新生成 Xcode 工程
-        run: xcodegen generate --spec src-tauri/gen/apple/project.yml
 
       - name: 配置 iOS 签名
         env:
