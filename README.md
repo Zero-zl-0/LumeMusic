@@ -1,4 +1,4 @@
-# LumeMusic 0.3.7
+# LumeMusic 0.3.8
 
 Windows x64 与 Android 双端发布的跨平台聚合播放器。项目使用 React 19、严格模式 TypeScript 5、Tailwind CSS 4、Vite、Tauri 2、Zustand + Immer、TanStack Query 和 SQLite。页面展示的十首器乐曲在设备上合成。歌名、艺名、专辑和插图是为这个项目创作的演示内容。
 
@@ -11,6 +11,11 @@ Windows 安装了 WebView2 Runtime 后可以直接运行发布目录中的 `Lume
 「本地音乐」接受多选文件，将音频副本保存在当前客户端的 IndexedDB 中，按文件名、大小和修改时间区分文件。按「歌手 - 歌曲名」命名可以自动拆分歌手。软件不修改原始音乐文件。SQLite 存储歌单、收藏、历史、歌词、插件及偏好。Windows 正式版数据库位于应用配置目录下的 `com.lumemusic.player/lumemusic.db`。
 
 源码、问题反馈和下载地址见 [Zero-zl-0/LumeMusic](https://github.com/Zero-zl-0/LumeMusic)。
+
+## 0.3.8 Android 功能对齐 Windows 端
+
+- Android 端补齐与 Windows 端对应的功能：在应用内原生 WebView 中登录平台账号并同步歌单/账号每日推荐、下载管理（保存到系统下载目录 LumeMusic，支持音频校验、取消和打开下载目录）、应用内检查并下载新版 APK 后调用系统安装器、歌单导出到系统下载目录。平台账号登录信息和 Cookie 仍只留在应用的原生平台 WebView 中，不向播放器主页面或自定义音源暴露。
+- Android 端播放时使用前台服务通知保持后台播放，并新增通知栏歌词；Windows 端的桌面歌词、关闭到托盘、窗口控制和全局快捷键在 Android 上分别对应通知栏歌词、后台播放通知、系统导航和应用内快捷键。
 
 ## 0.3.5 登录反馈更明显，发现音乐顶部新增每日推荐大卡片，内置音源
 
@@ -39,10 +44,10 @@ Windows 安装了 WebView2 Runtime 后可以直接运行发布目录中的 `Lume
 ## 0.3.0 Android 客户端与双端发布
 
 - 新增 Android 客户端。Tauri Android 工程位于 `src-tauri/gen/android`，使用 compileSdk 37、minSdk 24 和 NDK 27 构建，采用底部导航、迷你播放条和触屏布局；内容在状态栏和手势条之间按系统安全区避让。
-- Android 版支持搜索、排行榜、歌单、本地音乐、评论、洛雪音源解析与播放、播放队列、音质、音量、交叉淡化和播放顺序。Windows 专属的关闭到托盘、下载管理、平台账号网页登录与歌单同步、自动更新在 Android 上隐藏或停用。
+- Android 版支持搜索、排行榜、歌单、本地音乐、评论、洛雪音源解析与播放、播放队列、音质、音量、交叉淡化和播放顺序。平台账号网页登录与歌单同步、账号每日推荐、下载管理、应用内 APK 更新、后台播放通知和通知栏歌词已在后续开发版补齐。
 - Android 打开外部链接改为调用系统浏览器：关于作者的 GitHub 链接、VIP 曲目的官方歌曲页；评论按钮和评论里的「官方歌曲页」在 Android 也可用。桌面端仍然打开应用内平台窗口。
 - 发布工作流改为 Windows 与 Android 两个构建任务，再由独立的发布任务汇总资产：Windows 安装包 `LumeMusic_<版本>_x64-setup.exe` 和通用 APK `LumeMusic_<版本>_android.apk`（arm64-v8a、armeabi-v7a、x86、x86_64），以及合并后的 `SHA256SUMS.txt`。APK 使用保存在仓库 Secret 中的固定签名密钥，可覆盖升级。
-- 自动更新仍只支持 Windows。新增 mobile.rs 与 platform.rs 共用平台页面地址和链接校验；补充 Android 构建所需的 `tauri-plugin-opener` 依赖。
+- 0.3.0 版自动更新当时只支持 Windows；Android 端的应用内更新在后续开发版补齐。新增 mobile.rs 与 platform.rs 共用平台页面地址和链接校验；补充 Android 构建所需的 `tauri-plugin-opener` 依赖。
 
 ## 0.2.12 Windows 歌单封面补齐
 
@@ -330,9 +335,9 @@ npm run desktop
 | cargo test --manifest-path src-tauri/Cargo.toml | 运行下载校验、代理、平台隔离和窗口尺寸测试 |
 | python tests/browser_smoke.py | 使用已安装 Chromium 的 Python Playwright 检查 dist 构建 |
 
-Android 客户端使用 `src-tauri/gen/android` 中的 Gradle 工程，已在仓库中提交。安装 JDK 17、Android SDK（platform android-37.0、build-tools 37.0.0）、NDK 27.3 和 Rust 的四个 Android 目标（aarch64-linux-android、armv7-linux-androideabi、i686-linux-android、x86_64-linux-android），设置 `ANDROID_HOME`、`NDK_HOME`、`JAVA_HOME` 后执行 `npm run tauri -- android build --apk`。发布版签名读取 `src-tauri/gen/android/keystore.properties`（keyAlias、password、storeFile），文件不入库；CI 从 Secret `ANDROID_KEY_BASE64`、`ANDROID_KEY_ALIAS`、`ANDROID_KEY_PASSWORD` 还原后写入。没有签名配置时只能构建 debug APK。Android 后台播放与真机媒体键尚未逐项验证，也不支持应用内自动更新。
+Android 客户端使用 `src-tauri/gen/android` 中的 Gradle 工程，已在仓库中提交。安装 JDK 17、Android SDK（platform android-37.0、build-tools 37.0.0）、NDK 27.3 和 Rust 的四个 Android 目标（aarch64-linux-android、armv7-linux-androideabi、i686-linux-android、x86_64-linux-android），设置 `ANDROID_HOME`、`NDK_HOME`、`JAVA_HOME` 后执行 `npm run tauri -- android build --apk`。发布版签名读取 `src-tauri/gen/android/keystore.properties`（keyAlias、password、storeFile），文件不入库；CI 从 Secret `ANDROID_KEY_BASE64`、`ANDROID_KEY_ALIAS`、`ANDROID_KEY_PASSWORD` 还原后写入。没有签名配置时只能构建 debug APK。Android 后台播放使用前台服务通知，桌面歌词对应为通知栏歌词，应用内更新通过系统安装器安装 APK；这些能力仍需在真机上逐项验证。
 
-发布由 `.github/workflows/release.yml` 完成：推送 `v*` 标签（或在 Actions 页面手动填写标签）后，校验标签与 `package.json` 版本一致；Windows 任务在 windows-latest 上构建 NSIS 安装包，Android 任务在 ubuntu-24.04 上构建通用 APK，再由发布任务统一生成 `SHA256SUMS.txt` 并创建 Release。自动更新只读取最新 Release 中名为 `LumeMusic_<版本>_x64-setup.exe` 的安装包，请保持该命名。
+发布由 `.github/workflows/release.yml` 完成：推送 `v*` 标签（或在 Actions 页面手动填写标签）后，校验标签与 `package.json` 版本一致；Windows 任务在 windows-latest 上构建 NSIS 安装包，Android 任务在 ubuntu-24.04 上构建通用 APK，再由发布任务统一生成 `SHA256SUMS.txt` 并创建 Release。自动更新读取最新 Release 中名为 `LumeMusic_<版本>_x64-setup.exe` 和 `LumeMusic_<版本>_android.apk` 的安装包，请保持该命名。
 
 0.2 版还增加了混合歌单、跳过明细、VIP 字段、LX 事件与个人页识别测试。未使用真实账号验证登录后的会员权益或完整个人歌单同步。浏览器回归会校验下载内容、脚本导入及外观持久化。
 

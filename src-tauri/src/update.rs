@@ -8,7 +8,11 @@ use std::{
     },
     time::{Duration, Instant},
 };
-use tauri::{ipc::Channel, AppHandle, State, WebviewWindow};
+use tauri::ipc::Channel;
+#[cfg(desktop)]
+use tauri::{AppHandle, State};
+#[cfg(desktop)]
+use tauri::WebviewWindow;
 use tauri_plugin_http::reqwest::{redirect, Client, Response};
 use tokio::io::AsyncWriteExt;
 
@@ -79,6 +83,7 @@ pub struct UpdateState {
     ready: Mutex<Option<(String, PathBuf)>>,
 }
 
+#[cfg(desktop)]
 fn owner(window: &WebviewWindow) -> Result<(), String> {
     if window.label() != "main" {
         return Err("仅限主窗口".into());
@@ -136,6 +141,23 @@ fn installer(name: &str) -> bool {
 }
 
 fn pick_asset<'a>(assets: &'a [Asset], latest: &str) -> Option<&'a Asset> {
+    if cfg!(target_os = "android") {
+        let exact = format!("LumeMusic_{latest}_android.apk");
+        return assets
+            .iter()
+            .find(|asset| asset.name == exact)
+            .or_else(|| {
+                assets.iter().find(|asset| {
+                    let lower = asset.name.to_ascii_lowercase();
+                    lower.ends_with(".apk") && lower.contains("android")
+                })
+            })
+            .or_else(|| {
+                assets
+                    .iter()
+                    .find(|asset| asset.name.to_ascii_lowercase().ends_with(".apk"))
+            });
+    }
     if !cfg!(windows) {
         return None;
     }
@@ -241,9 +263,7 @@ async fn release() -> Result<Release, String> {
     serde_json::from_slice(&body).map_err(|_| "版本信息格式无法识别".into())
 }
 
-#[tauri::command]
-pub async fn update_check(window: WebviewWindow) -> Result<UpdateInfo, String> {
-    owner(&window)?;
+pub(crate) async fn check_info() -> Result<UpdateInfo, String> {
     let release = release().await?;
     let current = current_version();
     let latest = version(&release.tag_name);
@@ -261,6 +281,8 @@ pub async fn update_check(window: WebviewWindow) -> Result<UpdateInfo, String> {
     } else if asset.is_none() {
         if cfg!(windows) {
             format!("v{latest} 还没有提供 Windows 安装包，请前往发布页下载")
+        } else if cfg!(target_os = "android") {
+            format!("v{latest} 还没有提供 Android 安装包，请前往发布页下载")
         } else {
             "当前系统暂不支持自动更新，请前往发布页下载".into()
         }
@@ -287,23 +309,28 @@ pub async fn update_check(window: WebviewWindow) -> Result<UpdateInfo, String> {
 }
 
 #[tauri::command]
+#[cfg(desktop)]
+pub async fn update_check(window: WebviewWindow) -> Result<UpdateInfo, String> {
+    owner(&window)?;
+    check_info().await
+}
+
+#[tauri::command]
+#[cfg(desktop)]
 pub async fn update_download(
     window: WebviewWindow,
     state: State<'_, UpdateState>,
     progress: Channel<Progress>,
 ) -> Result<Downloaded, String> {
     owner(&window)?;
-    if state.downloading.swap(true, Ordering::SeqCst) {
-        return Err("更新安装包正在下载".into());
-    }
-    let result = download(&state, &progress).await;
-    state.downloading.store(false, Ordering::SeqCst);
-    result
+    let dir = std::env::temp_dir().join("LumeMusic").join("update");
+    download_managed(&state, &progress, dir).await
 }
 
-async fn download(
+pub(crate) async fn download(
     state: &UpdateState,
     progress: &Channel<Progress>,
+    dir: PathBuf,
 ) -> Result<Downloaded, String> {
     let release = release().await?;
     let latest = version(&release.tag_name);
@@ -330,7 +357,6 @@ async fn download(
     if total.is_some_and(|size| size > LIMIT) {
         return Err("安装包超过 512 MiB 限制".into());
     }
-    let dir = std::env::temp_dir().join("LumeMusic").join("update");
     fs::create_dir_all(&dir).map_err(|_| "无法创建更新目录")?;
     let name = package_name(&asset.name, &latest);
     let path = dir.join(&name);
@@ -405,13 +431,20 @@ async fn download(
     })
 }
 
-#[tauri::command]
-pub async fn update_install(
-    window: WebviewWindow,
-    app: AppHandle,
-    state: State<'_, UpdateState>,
-) -> Result<(), String> {
-    owner(&window)?;
+pub(crate) async fn download_managed(
+    state: &UpdateState,
+    progress: &Channel<Progress>,
+    dir: PathBuf,
+) -> Result<Downloaded, String> {
+    if state.downloading.swap(true, Ordering::SeqCst) {
+        return Err("更新安装包正在下载".into());
+    }
+    let result = download(state, progress, dir).await;
+    state.downloading.store(false, Ordering::SeqCst);
+    result
+}
+
+pub(crate) fn ready_path(state: &UpdateState) -> Result<PathBuf, String> {
     let ready = state
         .ready
         .lock()
@@ -422,6 +455,18 @@ pub async fn update_install(
     if !path.is_file() {
         return Err("安装包已不存在，请重新下载".into());
     }
+    Ok(path)
+}
+
+#[tauri::command]
+#[cfg(desktop)]
+pub async fn update_install(
+    window: WebviewWindow,
+    app: AppHandle,
+    state: State<'_, UpdateState>,
+) -> Result<(), String> {
+    owner(&window)?;
+    let path = ready_path(&state)?;
     #[cfg(not(windows))]
     {
         let _ = app;

@@ -1,12 +1,12 @@
 import { Channel, invoke } from '@tauri-apps/api/core'
 import type { Progress, SaveAudio, SavedFile } from '../core/downloads'
-import { desktop } from './platform'
+import { native } from './platform'
 
 export const directory = (open = false) => invoke<string>('download_directory', { open })
 
 export const saveAudio: SaveAudio = async ({ id, song, quality }, url, signal, report) => {
   signal.throwIfAborted()
-  if (!desktop) throw new Error('请在 Windows 客户端中下载')
+  if (!native) throw new Error('请在客户端中下载')
   const progress = new Channel<Progress>()
   let active = true
   progress.onmessage = (p) => {

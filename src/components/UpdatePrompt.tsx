@@ -3,6 +3,7 @@ import { Modal } from './common'
 import { applyUpdate, closeUpdate, useUpdate } from '../update'
 import { openLink } from '../adapters/update'
 import { notify } from '../store'
+import { desktop } from '../adapters/platform'
 
 const size = (bytes: number) =>
   bytes >= 1048576
@@ -35,7 +36,9 @@ export function UpdatePrompt() {
       )}
       {phase === 'installing' && (
         <p className="hint">
-          安装包下载完成，正在启动安装程序。LumeMusic 会自动退出，安装完成后重新打开即可。
+          {desktop
+            ? '安装包下载完成，正在启动安装程序。LumeMusic 会自动退出，安装完成后重新打开即可。'
+            : '安装包下载完成，正在打开系统安装界面，请继续完成安装。'}
         </p>
       )}
       {error && <p className="feedback">{error}</p>}

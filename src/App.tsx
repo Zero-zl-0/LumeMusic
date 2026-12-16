@@ -22,7 +22,14 @@ import { useDesktopLyrics } from './components/CaptionButton'
 import { PlaylistImportModal } from './components/PlaylistImportModal'
 import { SourceManagerModal } from './components/SourceManagerModal'
 import { Art, Favorite, Icon, TrackList } from './components/common'
-import { bindFrame, bindMedia, bindPlaybackShortcuts, mac, native } from './adapters/platform'
+import {
+  bindFrame,
+  bindMedia,
+  bindPlaybackShortcuts,
+  mac,
+  native,
+  syncBackgroundPlayback,
+} from './adapters/platform'
 import { moods, tracks } from './core/studio'
 import { keyOf, message, names, platforms, type Platform, type Track } from './core/source-engine/types'
 import {
@@ -284,7 +291,7 @@ function DailyPlaylist({ platform }: { platform: Platform }) {
     retry: 1,
     staleTime: 5 * 60 * 1000,
     queryFn: async () => {
-      if (!desktop) throw new Error('账号每日推荐仅支持桌面客户端')
+      if (!native) throw new Error('账号每日推荐需要在客户端中查看')
       const list = await dailyPlaylist(platform)
       if (!list.tracks.length) throw new Error('平台没有返回每日推荐歌曲')
       return list
@@ -371,7 +378,7 @@ function Page(nav: Navigation) {
     history = usePlayer((s) => s.history)
   if (page === 'home')
     return native ? <Discover go={go} accounts={() => nav.modal('accounts')} /> : <Home go={go} />
-  if (page === 'downloads' && desktop) return <Downloads />
+  if (page === 'downloads') return <Downloads />
   if (page === 'charts') return <Charts />
   if (page.startsWith('account-mix:')) return <AccountMix page={page} />
   if (page.startsWith('rec:')) {
@@ -395,14 +402,14 @@ function Page(nav: Navigation) {
         <button className="nav" onClick={() => nav.modal('create')}>
           新建歌单
         </button>
-        {desktop && (
+        {native && (
           <button className="nav" onClick={() => nav.modal('accounts')}>
             平台账号
           </button>
         )}
         {[
           ['history', '最近播放'],
-          ...(desktop ? [['downloads', '下载管理']] : []),
+          ...(native ? [['downloads', '下载管理']] : []),
           ['local', '本地音乐'],
           ...lists
             .filter((p) => p.id !== 'local')
@@ -448,6 +455,8 @@ function App() {
   }
   const nav = { go, page, modal }
   const motion = usePlayer((s) => s.motion)
+  const backgroundPlaying = usePlayer((s) => s.playing)
+  const backgroundTrack = usePlayer((s) => s.current)
   const light = usePlayer((s) => s.light),
     notice = usePlayer((s) => s.notice),
     shortcuts = usePlayer((s) => s.shortcuts)
@@ -455,7 +464,20 @@ function App() {
     content.current?.scrollTo(0, 0)
   }, [page])
   useEffect(() => {
-    if (!desktop) return
+    if (!native || desktop) return
+    void syncBackgroundPlayback(
+      backgroundPlaying,
+      backgroundTrack.title,
+      backgroundTrack.artist,
+    ).catch(() => undefined)
+  }, [
+    backgroundPlaying,
+    backgroundTrack.id,
+    backgroundTrack.title,
+    backgroundTrack.artist,
+  ])
+  useEffect(() => {
+    if (!native) return
     const id = setTimeout(() => void checkForUpdate(), 2500)
     return () => clearTimeout(id)
   }, [])

@@ -1,5 +1,5 @@
 import { create } from 'zustand'
-import { desktop } from './adapters/platform'
+import { desktop, native } from './adapters/platform'
 import { checkUpdate, downloadUpdate, installUpdate, type UpdateInfo } from './adapters/update'
 import { message } from './core/source-engine/types'
 import { notify } from './store'
@@ -29,8 +29,8 @@ export const closeUpdate = () => {
 // Called once at startup and again from the settings button. A newer release
 // opens the prompt; a manual check reports the result in a toast.
 export async function checkForUpdate(manual = false) {
-  if (!desktop) {
-    if (manual) notify('在线更新仅支持 Windows 客户端')
+  if (!native) {
+    if (manual) notify('在线更新需要在客户端中检查')
     return
   }
   if (manual) {
@@ -72,6 +72,7 @@ export async function applyUpdate() {
     })
     update({ phase: 'installing', received: done.bytes, total: done.bytes })
     await installUpdate()
+    if (!desktop) update({ phase: 'idle', open: false, error: undefined })
   } catch (error) {
     update({ phase: 'idle', error: message(error) })
   }

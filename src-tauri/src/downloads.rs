@@ -12,7 +12,11 @@ use symphonia::core::{
     io::MediaSourceStream,
     probe::Hint,
 };
-use tauri::{ipc::Channel, Manager, State, WebviewWindow};
+use tauri::{ipc::Channel, Manager};
+#[cfg(desktop)]
+use tauri::State;
+#[cfg(desktop)]
+use tauri::WebviewWindow;
 use tokio::{io::AsyncWriteExt, sync::watch, time::timeout};
 
 const LIMIT: u64 = 256 * 1024 * 1024;
@@ -35,12 +39,12 @@ pub enum Quality {
 
 #[derive(Deserialize)]
 pub struct Request {
-    id: String,
-    title: String,
-    artist: String,
+    pub(crate) id: String,
+    pub(crate) title: String,
+    pub(crate) artist: String,
     quality: Quality,
-    duration: f64,
-    url: String,
+    pub(crate) duration: f64,
+    pub(crate) url: String,
 }
 
 #[derive(Serialize, Clone)]
@@ -52,12 +56,13 @@ pub struct Progress {
 
 #[derive(Serialize)]
 pub struct Saved {
-    filename: String,
-    format: String,
-    bytes: u64,
-    duration: f64,
+    pub(crate) filename: String,
+    pub(crate) format: String,
+    pub(crate) bytes: u64,
+    pub(crate) duration: f64,
 }
 
+#[cfg(desktop)]
 fn owner(window: &WebviewWindow) -> Result<(), String> {
     if window.label() != "main" {
         return Err("仅限主窗口".into());
@@ -65,6 +70,7 @@ fn owner(window: &WebviewWindow) -> Result<(), String> {
     Ok(())
 }
 
+#[cfg(desktop)]
 fn destination(window: &WebviewWindow) -> Result<PathBuf, String> {
     #[cfg(debug_assertions)]
     if let Some(path) = std::env::var_os("LUME_TEST_DOWNLOAD_DIR") {
@@ -76,6 +82,14 @@ fn destination(window: &WebviewWindow) -> Result<PathBuf, String> {
         .download_dir()
         .map_err(|_| "未找到系统下载目录")?
         .join("LumeMusic"))
+}
+
+#[cfg(mobile)]
+pub(crate) fn mobile_destination(app: &tauri::AppHandle) -> Result<PathBuf, String> {
+    app.path()
+        .app_cache_dir()
+        .map_err(|_| "未找到缓存目录".to_string())
+        .map(|dir| dir.join("downloads"))
 }
 fn ensure_folder(dir: &Path) -> Result<(), String> {
     fs::create_dir_all(dir).map_err(|_| "无法创建下载目录，请检查写入权限")?;
@@ -89,6 +103,7 @@ fn ensure_folder(dir: &Path) -> Result<(), String> {
 }
 
 #[tauri::command]
+#[cfg(desktop)]
 pub fn download_directory(window: WebviewWindow, open: bool) -> Result<String, String> {
     owner(&window)?;
     let dir = destination(&window)?;
@@ -106,18 +121,25 @@ pub fn download_directory(window: WebviewWindow, open: bool) -> Result<String, S
 }
 
 #[tauri::command]
+#[cfg(desktop)]
 pub fn cancel_download(
     window: WebviewWindow,
     state: State<'_, Downloads>,
     id: String,
 ) -> Result<(), String> {
     owner(&window)?;
-    if let Some((key, cancel)) = state.0.lock().map_err(|_| "下载状态异常")?.as_ref() {
-        if *key == id {
-            cancel.send_replace(true);
+    cancel(&state, &id);
+    Ok(())
+}
+
+pub(crate) fn cancel(state: &Downloads, id: &str) {
+    if let Ok(guard) = state.0.lock() {
+        if let Some((key, cancel)) = guard.as_ref() {
+            if key == id {
+                cancel.send_replace(true);
+            }
         }
     }
-    Ok(())
 }
 
 fn clean(value: &str) -> String {
@@ -540,15 +562,12 @@ async fn execute(
     .map_err(|_| "音频校验未完成")?
 }
 
-#[tauri::command]
-pub async fn download_audio(
-    window: WebviewWindow,
-    state: State<'_, Downloads>,
+pub(crate) async fn perform(
+    state: &Downloads,
+    dir: PathBuf,
     request: Request,
     progress: Channel<Progress>,
 ) -> Result<Saved, String> {
-    owner(&window)?;
-    let dir = destination(&window)?;
     if request.id.len() != 36
         || !request
             .id
@@ -569,6 +588,19 @@ pub async fn download_audio(
     let result = execute(dir, request, progress, rx).await;
     *state.0.lock().map_err(|_| "下载状态异常")? = None;
     result
+}
+
+#[tauri::command]
+#[cfg(desktop)]
+pub async fn download_audio(
+    window: WebviewWindow,
+    state: State<'_, Downloads>,
+    request: Request,
+    progress: Channel<Progress>,
+) -> Result<Saved, String> {
+    owner(&window)?;
+    let dir = destination(&window)?;
+    perform(&state, dir, request, progress).await
 }
 
 #[cfg(test)]

@@ -10,7 +10,7 @@ import {
   Settings,
   LibraryBig,
 } from 'lucide-react'
-import { desktop } from '../adapters/platform'
+import { native } from '../adapters/platform'
 import { pending, useJobs } from '../downloads'
 import { usePlayer } from '../store'
 import { moods } from '../core/studio'
@@ -48,7 +48,7 @@ export function Sidebar({ page, go, modal }: Navigation) {
         {link('favorites', Heart, '我喜欢的')}
         {link('history', History, '最近播放')}
         {link('local', FolderOpen, '本地音乐')}
-        {desktop && (
+        {native && (
           <button
             className={'nav ' + (page === 'downloads' ? 'selected' : '')}
             onClick={() => go('downloads')}

@@ -12,7 +12,7 @@ import {
   ListMusic,
 } from 'lucide-react'
 import { Art, useCover } from './common'
-import { desktop, native } from '../adapters/platform'
+import { native } from '../adapters/platform'
 import type { Recommendation } from '../adapters/official'
 import { dailyPlaylist, supportsDaily } from '../adapters/daily'
 import { accountMixes, personalRecommendations } from '../adapters/personal'
@@ -68,7 +68,7 @@ export function Discover({ go, accounts }: { go: (id: string) => void; accounts:
   const site = sessions[platform]
   const personal = !!site?.logged
   const checking =
-    desktop &&
+    native &&
     (site?.logged === undefined ||
       (!choice && !personal && platforms.some((p) => sessions[p]?.checking)))
   const disabled = usePlayer((s) => s.disabled.includes(platform))
@@ -248,7 +248,7 @@ export function Discover({ go, accounts }: { go: (id: string) => void; accounts:
           {local ? '根据你的收藏生成' : personal ? '为你推荐' : checking ? '推荐歌单' : '精选歌单'}
         </h2>
         <div className="discover-tools">
-          {desktop && !personal && !checking && (
+          {native && !personal && !checking && (
             <button onClick={() => void visit(platform)}>
               <UserRound />
               登录获取专属推荐

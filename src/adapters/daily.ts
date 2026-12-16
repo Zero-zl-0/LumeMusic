@@ -1,5 +1,5 @@
 import { invoke } from '@tauri-apps/api/core'
-import { desktop } from './platform'
+import { native } from './platform'
 import { mapDailySongs } from './official'
 import type { Playlist } from '../core/playlist/importer'
 import { names, type Platform } from '../core/source-engine/types'
@@ -11,7 +11,7 @@ export function supportsDaily(platform: Platform) {
 }
 
 export async function dailyPlaylist(platform: Platform): Promise<Playlist> {
-  if (!desktop) throw new Error('账号每日推荐目前仅支持桌面客户端')
+  if (!native) throw new Error('账号每日推荐需要在客户端中查看')
   if (!supportsDaily(platform)) throw new Error('该平台网页登录暂不支持账号每日推荐，请使用公开推荐歌单')
   const raw = await invoke<string>('platform_daily', { platform })
   const parsed: unknown = JSON.parse(raw)

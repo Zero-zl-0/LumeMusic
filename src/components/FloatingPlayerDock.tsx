@@ -16,7 +16,7 @@ import { Art, Favorite, Icon, Range, time } from './common'
 import type { Overlay } from './Sidebar'
 import { modeName, nextMode } from '../core/playback'
 import { keyOf } from '../core/source-engine/types'
-import { desktop } from '../adapters/platform'
+import { desktop, native } from '../adapters/platform'
 import { CaptionButton } from './CaptionButton'
 function Timeline() {
   const duration = usePlayer((s) => s.duration),
@@ -105,9 +105,8 @@ export function FloatingPlayerDock({ modal }: { modal: (v: Overlay) => void }) {
           </Icon>
           <Range label="音量" value={volume} change={(v) => prefer({ volume: v })} />
         </div>
-        {desktop ? (
-          <CaptionButton compact />
-        ) : (
+        {native && <CaptionButton compact />}
+        {!desktop && (
           <Icon title="歌词" className="lyric-button" onClick={() => modal('lyrics')}>
             词
           </Icon>

@@ -1,5 +1,5 @@
 import { create } from 'zustand'
-import { desktop } from './adapters/platform'
+import { native } from './adapters/platform'
 import { openPlatform, platformLists, platformLogin, type Profile } from './adapters/sites'
 import { importPlaylist } from './core/playlist/importer'
 import { message, names, type Platform } from './core/source-engine/types'
@@ -38,13 +38,15 @@ function applyProfile(p: Platform, profile: Profile) {
       busy: current?.busy ?? false,
       revision: (current?.revision ?? 0) + Number(changed),
       synced: changed ? [] : current?.synced,
+      checking: false,
+      problem: undefined,
       ...profile,
     },
   })
 }
 export async function restoreProfile(p: Platform, force = false) {
   const current = useSites.getState()[p]
-  if (!desktop || current?.checking || (!force && current?.logged !== undefined)) return
+  if (!native || current?.checking || (!force && current?.logged !== undefined)) return
   if (watched.has(p)) {
     await scan(p)
     return
@@ -76,7 +78,7 @@ export async function visit(p: Platform, id?: string) {
 }
 export async function scan(p: Platform, force = false) {
   const observer = watched.get(p)
-  if (!desktop || !observer) return
+  if (!native || !observer) return
   if (force) observer.force = true
   if (observer.running) return
   clearTimeout(observer.timer)

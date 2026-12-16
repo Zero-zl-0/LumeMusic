@@ -6,6 +6,7 @@ import type { Http, HttpReply, Track } from '../core/source-engine/types'
 import { shortcutActions, type ShortcutAction, type Shortcuts } from '../core/shortcuts'
 export const native = isTauri()
 export const desktop = native && !/Android|iPhone|iPad/i.test(navigator.userAgent)
+export const mobile = native && !desktop
 export const mac =
   /Macintosh|Mac OS X/i.test(navigator.userAgent) && !/Android|iPhone|iPad/i.test(navigator.userAgent)
 export const http: Http = async (request) => {
@@ -36,6 +37,12 @@ export async function media(url: string, cover = false, timeoutMs?: number) {
 }
 export async function windowCommand(cmd: 'minimize' | 'toggleMaximize' | 'hide' | 'close') {
   if (desktop) await getCurrentWindow()[cmd]()
+}
+export async function syncBackgroundPlayback(playing: boolean, title: string, artist: string) {
+  if (mobile) await invoke('playback_state', { playing, title, artist })
+}
+export async function syncLyricNotification(enabled: boolean, text: string) {
+  if (mobile) await invoke('lyric_state', { text: enabled ? text : '' })
 }
 export async function bindFrame(toTray: () => boolean) {
   if (!desktop) return () => {}

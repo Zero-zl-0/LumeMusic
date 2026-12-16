@@ -1,8 +1,8 @@
 import { invoke } from '@tauri-apps/api/core'
-import { desktop } from './platform'
+import { native } from './platform'
 import { names, type Platform } from '../core/source-engine/types'
 export function openPlatform(platform: Platform, song?: string) {
-  if (!desktop) return Promise.reject(new Error('请在 Windows 客户端内打开官方网页'))
+  if (!native) return Promise.reject(new Error('请在客户端内打开官方网页'))
   return invoke<void>('open_platform', { platform, song })
 }
 export function platformLists(platform: Platform) {
@@ -45,7 +45,7 @@ export async function platformLogin(platform: Platform, restore = false): Promis
 export async function saveText(title: string, platform: Platform, text: string) {
   const filename = title + '-' + names[platform]
   const content = '\ufeff' + text + '\r\n'
-  if (desktop) return invoke<string>('save_export', { filename, content })
+  if (native) return invoke<string>('save_export', { filename, content })
   const a = document.createElement('a')
   const url = URL.createObjectURL(new Blob([content], { type: 'text/plain;charset=utf-8' }))
   a.href = url

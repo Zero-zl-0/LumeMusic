@@ -14,7 +14,7 @@ import { Art, Favorite, Icon, Modal, time } from './common'
 import { CommentsDialog } from './SongComments'
 import { DownloadSheet } from './Downloads'
 import { Collect } from './CollectionDialogs'
-import { desktop, native } from '../adapters/platform'
+import { native } from '../adapters/platform'
 import { visit } from '../accounts'
 import { clearQueue, play, removeFromQueue, reorderQueue, state, toggle, usePlayer } from '../store'
 import { keyOf, remote, type SongMeta, type Track } from '../core/source-engine/types'
@@ -254,7 +254,7 @@ export function PlayQueue({ close }: { close: () => void }) {
                     <span className="queue-extra">
                       <Favorite track={item} />
                     </span>
-                    {desktop && remoteTrack && (
+                    {native && remoteTrack && (
                       <Icon
                         className="queue-extra download-button"
                         title={'下载 ' + item.title}

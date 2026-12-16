@@ -2,7 +2,7 @@ import { CircleUserRound, ExternalLink, RefreshCw, UserRound } from 'lucide-reac
 import { Modal, Range, Icon } from './common'
 import { notify, usePlayer, prefer, quality } from '../store'
 import { useSites, scan, visit } from '../accounts'
-import { desktop } from '../adapters/platform'
+import { desktop, native } from '../adapters/platform'
 import { openLink } from '../adapters/update'
 import { names, platforms, qualities } from '../core/source-engine/types'
 import { checkForUpdate, useUpdate } from '../update'
@@ -52,9 +52,9 @@ export function Accounts({ close }: { close: () => void }) {
   return (
     <Modal title="平台账号" close={close} wide>
       <p className="hint">
-        {desktop
+        {native
           ? '在官方网页中登录或退出账号。登录后「发现音乐」会显示头像和账号推荐。进入「我的音乐」并保持网页打开，可同步平台允许读取的歌单。若平台未提供专属歌单，播放器会根据本次登录同步的收藏生成推荐。'
-          : '请在 Windows 客户端登录各平台。'}
+          : '请在 LumeMusic 客户端登录各平台。'}
       </p>
       <Toggle label="自动同步网页可见歌单" on={sync} toggle={() => prefer({ autoSync: !sync })} />
       {platforms.map((p, i) => {
@@ -75,7 +75,7 @@ export function Accounts({ close }: { close: () => void }) {
                 <RefreshCw className={account.busy ? 'animate-spin' : ''} />
               </Icon>
             )}
-            <button className="sub" disabled={!desktop} onClick={() => void visit(p)}>
+            <button className="sub" disabled={!native} onClick={() => void visit(p)}>
               {account?.open ? '我的音乐' : '网页登录'}
               <ExternalLink />
             </button>
@@ -172,7 +172,7 @@ export function Settings({
           toggle={() => prefer({ recordSearch: !recordSearch })}
         />
         <Toggle label="记录播放历史" on={record} toggle={() => prefer({ record: !record })} />
-        {desktop && (
+        {native && (
           <>
             <Toggle label="自动同步网页可见歌单" on={sync} toggle={() => prefer({ autoSync: !sync })} />
             <button className="sub" onClick={accounts}>

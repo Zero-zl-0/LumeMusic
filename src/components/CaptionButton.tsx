@@ -8,7 +8,7 @@ import {
   type CaptionFrame,
   type CaptionRequest,
 } from '../adapters/captions'
-import { desktop } from '../adapters/platform'
+import { desktop, mobile, syncLyricNotification } from '../adapters/platform'
 import { lyricIndex } from '../core/lyrics'
 import { keyOf } from '../core/source-engine/types'
 import { notify, output, state, usePlayer } from '../store'
@@ -17,6 +17,10 @@ const useCaptionMode = create<{ mode: CaptionMode; busy: boolean }>(() => ({ mod
 async function changeMode(next: CaptionMode) {
   const { mode, busy } = useCaptionMode.getState()
   if (busy || next === mode) return
+  if (mobile) {
+    useCaptionMode.setState({ mode: next === 'off' ? 'off' : 'open', busy: false })
+    return
+  }
   useCaptionMode.setState({ busy: true })
   try {
     await captionWindow(
@@ -35,6 +39,44 @@ async function changeMode(next: CaptionMode) {
 // Only the main window owns playback. Send just the visible line and its translation or preview.
 export function useDesktopLyrics() {
   useEffect(() => {
+    if (mobile) {
+      let last = ''
+      const send = () => {
+        const { mode } = useCaptionMode.getState()
+        if (mode === 'off') {
+          if (last) {
+            last = ''
+            void syncLyricNotification(false, '').catch(() => undefined)
+          }
+          return
+        }
+        const { current, lyrics, position } = state()
+        const line = lyrics[lyricIndex(lyrics, position * 1000)]
+        const text = line
+          ? line.translation
+            ? line.text + ' · ' + line.translation
+            : line.text
+          : current.title
+        if (!text || text === last) return
+        last = text
+        void syncLyricNotification(true, text).catch(() => undefined)
+      }
+      const onMode = useCaptionMode.subscribe(send)
+      const onTrack = usePlayer.subscribe((current, previous) => {
+        if (
+          current.position !== previous.position ||
+          current.current !== previous.current ||
+          current.lyrics !== previous.lyrics
+        )
+          send()
+      })
+      send()
+      return () => {
+        onMode()
+        onTrack()
+        if (last) void syncLyricNotification(false, '').catch(() => undefined)
+      }
+    }
     if (!desktop) return
     const channel = captionChannel()
     let lastFrame: CaptionFrame | undefined
@@ -112,7 +154,15 @@ export function useDesktopLyrics() {
 
 export function CaptionButton({ compact = false }: { compact?: boolean }) {
   const { mode, busy } = useCaptionMode()
-  const title = mode === 'off' ? '打开桌面歌词' : mode === 'locked' ? '解锁桌面歌词' : '关闭桌面歌词'
+  const title = mobile
+    ? mode === 'off'
+      ? '打开通知栏歌词'
+      : '关闭通知栏歌词'
+    : mode === 'off'
+      ? '打开桌面歌词'
+      : mode === 'locked'
+        ? '解锁桌面歌词'
+        : '关闭桌面歌词'
   return (
     <button
       type="button"

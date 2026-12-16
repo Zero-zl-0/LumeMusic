@@ -158,7 +158,7 @@ export function SongComments({ track }: { track: Track }) {
     return (
       <div className="comments-empty">
         <MessageCircle />
-        {remote(track) ? '请在 Windows 客户端查看评论' : '这首歌没有关联在线曲库'}
+          {remote(track) ? '请在 LumeMusic 客户端查看评论' : '这首歌没有关联在线曲库'}
         <small>{remote(track) ? names[track.platform] : '在线歌曲可查看所属平台的公开评论'}</small>
       </div>
     )

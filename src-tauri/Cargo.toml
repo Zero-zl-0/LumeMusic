@@ -1,6 +1,6 @@
 [package]
 name = "lumemusic"
-version = "0.3.7"
+version = "0.3.8"
 edition = "2021"
 
 [lib]
@@ -21,12 +21,11 @@ tokio = { version = "1", features = ["net", "time", "sync", "fs", "io-util", "ma
 base64 = "0.22"
 encoding_rs = "0.8"
 url = "2"
+symphonia = { version = "0.5.5", default-features = false, features = ["mp3", "flac", "isomp4", "aac", "ogg", "vorbis"] }
 
 [target.'cfg(not(any(target_os = "android", target_os = "ios")))'.dependencies]
 tauri = { version = "2", features = ["tray-icon"] }
 tauri-plugin-global-shortcut = "2"
-
-symphonia = { version = "0.5.5", default-features = false, features = ["mp3", "flac", "isomp4", "aac", "ogg", "vorbis"] }
 
 [profile.release]
 opt-level = "s"

@@ -18,7 +18,7 @@ import {
 import { useRowSort } from './useRowSort'
 import { CommentsDialog } from './SongComments'
 import { DownloadSheet } from './Downloads'
-import { desktop, media, native } from '../adapters/platform'
+import { media, native } from '../adapters/platform'
 import { enqueue, like, liked, official, play, toggle, usePlayer } from '../store'
 import { Collect } from './CollectionDialogs'
 import { visit } from '../accounts'
@@ -274,7 +274,7 @@ export function TrackList({
               </Icon>
             )}
             <Favorite track={t} />
-            {desktop && remote(t) && (
+            {native && remote(t) && (
               <Icon
                 className="download-button"
                 title={'下载 ' + t.title}

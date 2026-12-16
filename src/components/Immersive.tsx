@@ -13,7 +13,7 @@ import {
 import { output, seek, usePlayer, loadLyrics, notify, toggle, prefer } from '../store'
 import { coverScale } from '../core/artwork'
 import { Icon, Range, time, useCover, useTrackCover } from './common'
-import { desktop } from '../adapters/platform'
+import { native } from '../adapters/platform'
 import { keyOf, remote, type SongMeta, type Line } from '../core/source-engine/types'
 import { Transport } from './FloatingPlayerDock'
 import { DownloadSheet } from './Downloads'
@@ -508,7 +508,7 @@ export function Immersive({ close }: { close: () => void }) {
           <Icon title="导入本地歌词" onClick={importFile}>
             <FileMusic />
           </Icon>
-          {desktop && <CaptionButton />}
+          {native && <CaptionButton />}
           <WindowControls />
         </div>
       </div>
@@ -538,7 +538,7 @@ export function Immersive({ close }: { close: () => void }) {
                 {t.album && ' · ' + t.album}
               </p>
             </div>
-            {desktop && remote(t) && (
+            {native && remote(t) && (
               <Icon title="下载当前歌曲" onClick={() => choose(t)}>
                 <Download />
               </Icon>

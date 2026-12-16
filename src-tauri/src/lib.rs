@@ -1,6 +1,5 @@
 #[cfg(desktop)]
 mod desktop;
-#[cfg(desktop)]
 mod downloads;
 #[cfg(windows)]
 mod frame;
@@ -10,7 +9,6 @@ mod migrate;
 #[cfg(mobile)]
 mod mobile;
 mod platform;
-#[cfg(desktop)]
 mod update;
 #[cfg(desktop)]
 use tauri::Manager;
@@ -81,12 +79,28 @@ pub fn run() {
         .plugin(tauri_plugin_opener::init())
         .plugin(tauri_plugin_sql::Builder::default().build());
     #[cfg(mobile)]
-    let app = app.invoke_handler(tauri::generate_handler![
-        http_proxy::http_proxy,
-        http_proxy::media_bytes,
-        mobile::open_platform,
-        mobile::open_link
-    ]);
+    let app = app
+        .plugin(mobile::extras_plugin())
+        .manage(downloads::Downloads::default())
+        .manage(update::UpdateState::default())
+        .invoke_handler(tauri::generate_handler![
+            http_proxy::http_proxy,
+            http_proxy::media_bytes,
+            mobile::open_platform,
+            mobile::open_link,
+            mobile::platform_lists,
+            mobile::platform_daily,
+            mobile::platform_login,
+            mobile::download_audio,
+            mobile::cancel_download,
+            mobile::download_directory,
+            mobile::save_export,
+            mobile::update_check,
+            mobile::update_download,
+            mobile::update_install,
+            mobile::playback_state,
+            mobile::lyric_state
+        ]);
     #[cfg(desktop)]
     let app = app
         .manage(downloads::Downloads::default())
