@@ -1,4 +1,4 @@
-# LumeMusic 0.3.9
+# LumeMusic 0.3.10
 
 Windows x64 与 Android 双端发布的跨平台聚合播放器。项目使用 React 19、严格模式 TypeScript 5、Tailwind CSS 4、Vite、Tauri 2、Zustand + Immer、TanStack Query 和 SQLite。页面展示的十首器乐曲在设备上合成。歌名、艺名、专辑和插图是为这个项目创作的演示内容。
 
@@ -11,6 +11,10 @@ Windows 安装了 WebView2 Runtime 后可以直接运行发布目录中的 `Lume
 「本地音乐」接受多选文件，将音频副本保存在当前客户端的 IndexedDB 中，按文件名、大小和修改时间区分文件。按「歌手 - 歌曲名」命名可以自动拆分歌手。软件不修改原始音乐文件。SQLite 存储歌单、收藏、历史、歌词、插件及偏好。Windows 正式版数据库位于应用配置目录下的 `com.lumemusic.player/lumemusic.db`。
 
 源码、问题反馈和下载地址见 [Zero-zl-0/LumeMusic](https://github.com/Zero-zl-0/LumeMusic)。
+
+## 0.3.10
+
+- Android 端检查到新版本后自动下载 APK 并打开系统安装界面，无需再手动点击「下载并安装」；可在「设置 → 版本与关于」关闭「检查到新版本后自动下载并安装」。Android 最终安装仍需系统确认。
 
 ## 0.3.9
 

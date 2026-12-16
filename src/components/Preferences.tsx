@@ -119,7 +119,8 @@ export function Settings({
     lxOnly = usePlayer((s) => s.lxOnly),
     fallback = usePlayer((s) => s.fallback),
     volume = usePlayer((s) => s.volume),
-    sync = usePlayer((s) => s.autoSync)
+    sync = usePlayer((s) => s.autoSync),
+    autoUpdate = usePlayer((s) => s.autoUpdate)
   return (
     <Modal title="设置" close={close} wide>
       {mobile && (
@@ -221,6 +222,13 @@ export function Settings({
           </>
         )}
         <h3>版本与关于</h3>
+        {mobile && (
+          <Toggle
+            label="检查到新版本后自动下载并安装"
+            on={autoUpdate}
+            toggle={() => prefer({ autoUpdate: !autoUpdate })}
+          />
+        )}
         <div className="update-links">
           <button
             className="sub"

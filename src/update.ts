@@ -1,8 +1,8 @@
 import { create } from 'zustand'
-import { desktop, native } from './adapters/platform'
+import { desktop, mobile, native } from './adapters/platform'
 import { checkUpdate, downloadUpdate, installUpdate, type UpdateInfo } from './adapters/update'
 import { message } from './core/source-engine/types'
-import { notify } from './store'
+import { notify, usePlayer } from './store'
 
 type Phase = 'idle' | 'downloading' | 'installing'
 type UpdateState = {
@@ -54,6 +54,7 @@ export async function checkForUpdate(manual = false) {
       received: 0,
       total: info.asset.size,
     })
+    if (mobile && usePlayer.getState().autoUpdate) void applyUpdate()
   } catch (error) {
     if (manual) notify('检查更新失败 · ' + message(error))
     else console.warn('检查更新失败', error)

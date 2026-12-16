@@ -37,6 +37,7 @@ type Preferences = {
   lxOnly: boolean
   closeToTray: boolean
   autoSync: boolean
+  autoUpdate: boolean
   crossfade: number
   volume: number
   quality: Quality
@@ -74,6 +75,7 @@ const defaults: Preferences = {
   lxOnly: false,
   closeToTray: false,
   autoSync: true,
+  autoUpdate: true,
   crossfade: 1.5,
   volume: 0.68,
   disabled: [...defaultBuiltinDisabledIds],
