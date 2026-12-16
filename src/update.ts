@@ -1,6 +1,6 @@
 import { create } from 'zustand'
 import { desktop, ios, mobile, native } from './adapters/platform'
-import { checkUpdate, downloadUpdate, installUpdate, openLink, type UpdateInfo } from './adapters/update'
+import { checkUpdate, downloadUpdate, installUpdate, type UpdateInfo } from './adapters/update'
 import { message } from './core/source-engine/types'
 import { notify, usePlayer } from './store'
 
@@ -38,7 +38,7 @@ export async function checkForUpdate(manual = false) {
     update({ checking: true })
   }
   try {
-    const info = await checkUpdate()
+    const info = await checkUpdate(usePlayer.getState().updateSource)
     if (!info.available || !info.asset) {
       if (manual)
         notify(
@@ -66,22 +66,18 @@ export async function checkForUpdate(manual = false) {
 export async function applyUpdate() {
   const { info, phase } = useUpdate.getState()
   if (!info || phase !== 'idle') return
-  if (ios) {
-    try {
-      await openLink(info.url)
-    } catch (error) {
-      update({ error: message(error) })
-    }
-    return
-  }
   update({ phase: 'downloading', error: undefined, received: 0 })
   try {
-    const done = await downloadUpdate((progress) => {
+    const source = usePlayer.getState().updateSource
+    const done = await downloadUpdate(source, (progress) => {
       update({ received: progress.received, total: progress.total ?? useUpdate.getState().total })
     })
     update({ phase: 'installing', received: done.bytes, total: done.bytes })
-    await installUpdate()
-    if (!desktop) update({ phase: 'idle', open: false, error: undefined })
+    const saved = await installUpdate()
+    if (!desktop) {
+      update({ phase: 'idle', open: false, error: undefined })
+      if (saved) notify(ios ? 'IPA 已保存到 ' + saved + '，请签名后安装' : saved)
+    }
   } catch (error) {
     update({ phase: 'idle', error: message(error) })
   }

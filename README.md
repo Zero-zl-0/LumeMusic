@@ -1,4 +1,4 @@
-# LumeMusic 0.4.2
+# LumeMusic 0.4.3
 
 Windows x64、Android 与 iOS 三端发布的跨平台聚合播放器。项目使用 React 19、严格模式 TypeScript 5、Tailwind CSS 4、Vite、Tauri 2、Zustand + Immer、TanStack Query 和 SQLite。页面展示的十首器乐曲在设备上合成。歌名、艺名、专辑和插图是为这个项目创作的演示内容。
 
@@ -11,6 +11,14 @@ Windows 安装了 WebView2 Runtime 后可以直接运行发布目录中的 `Lume
 「本地音乐」接受多选文件，将音频副本保存在当前客户端的 IndexedDB 中，按文件名、大小和修改时间区分文件。按「歌手 - 歌曲名」命名可以自动拆分歌手。软件不修改原始音乐文件。SQLite 存储歌单、收藏、历史、歌词、插件及偏好。Windows 正式版数据库位于应用配置目录下的 `com.lumemusic.player/lumemusic.db`。
 
 源码、问题反馈和下载地址见 [Zero-zl-0/LumeMusic](https://github.com/Zero-zl-0/LumeMusic)。
+
+## 0.4.3 GitHub 镜像更新源与 iOS IPA 下载
+
+- 新增「GitHub 镜像」更新源，Windows、Android 与 iOS 通用：在「设置 → 版本与关于」或更新弹窗中可以在「GitHub 官方」与「GitHub 镜像」之间切换。镜像模式通过 gh-proxy.com、gh-proxy.org、ghfast.top 等第三方 GitHub 加速服务并发获取最新 Release 信息和安装包，全部不可用时自动回退到 GitHub 官方源；下载完成后按 Release API 的 `digest`（SHA-256）字段校验安装包完整性。
+- Android 下载更新时保留安装包原始文件名 `LumeMusic_<版本>_android.apk` 并交给系统安装器；Windows 更新流程保持不变。
+- iOS 更新改为在应用内下载 IPA：更新弹窗现在提供「下载 IPA」，按所选更新源下载后通过本地 Swift 插件复制到「文件」App 的 LumeMusic 文件夹，并提示使用 AltStore、轻松签等工具签名安装。此前 iOS 检查更新不会匹配 iOS 安装包，只会提示前往发布页。
+- 0.4.2 的 IPA 无法直接安装的原因：Actions 未配置 iOS 签名密钥，CI 走 `--no-sign` 生成的是未签名的 arm64 真机包，缺少 `LC_CODE_SIGNATURE`、`_CodeSignature/CodeResources` 与 `embedded.mobileprovision`，iOS 会拒绝安装未签名应用。要发布可直接安装的签名 IPA，请配置 `IOS_CERTIFICATE`、`IOS_CERTIFICATE_PASSWORD`、`IOS_MOBILE_PROVISION` 等签名 Secret（描述文件需包含目标设备 UDID）；也可以继续使用未签名 IPA 配合 AltStore、Sideloadly、轻松签等自签工具安装。
+- 补充更新源、各平台安装包选择、文件名校验和摘要校验的 Rust 测试，以及 Windows、Android、iOS 更新流程与更新源参数的 Vitest 测试；修复浏览器冒烟测试中过期的内置音源、VIP 外链和移动端导航断言。
 
 ## 0.4.0 iOS 客户端与 IPA 发布
 
@@ -352,9 +360,9 @@ npm run desktop
 
 Android 客户端使用 `src-tauri/gen/android` 中的 Gradle 工程，已在仓库中提交。安装 JDK 17、Android SDK（platform android-37.0、build-tools 37.0.0）、NDK 27.3 和 Rust 的四个 Android 目标（aarch64-linux-android、armv7-linux-androideabi、i686-linux-android、x86_64-linux-android），设置 `ANDROID_HOME`、`NDK_HOME`、`JAVA_HOME` 后执行 `npm run tauri -- android build --apk`。发布版签名读取 `src-tauri/gen/android/keystore.properties`（keyAlias、password、storeFile），文件不入库；CI 从 Secret `ANDROID_KEY_BASE64`、`ANDROID_KEY_ALIAS`、`ANDROID_KEY_PASSWORD` 还原后写入。没有签名配置时只能构建 debug APK。Android 后台播放使用前台服务通知，桌面歌词对应为通知栏歌词，应用内更新通过系统安装器安装 APK；这些能力仍需在真机上逐项验证。
 
-iOS 客户端使用 `src-tauri/gen/apple` 工程，在 macOS 上执行 `npm run tauri -- ios init --ci` 初始化；`src-tauri/ios` 是本地 Swift 插件包，由 `src-tauri/build.rs` 通过 `tauri-utils` 的 Swift 链接器编译并链接，插件源码位于 `src-tauri/ios/Sources/MobileExtrasPlugin.swift`，对应的 Tauri Swift API 已随仓库放在 `src-tauri/ios/tauri-api`。构建命令为 `npm run tauri -- ios build --ci --no-sign`（未签名）或 `npm run tauri -- ios build --ci --export-method debugging`（已配置 Apple 证书与描述文件）；CI 使用 `xcode-27` runner。iOS 的 `Info.ios.plist` 声明后台音频和「文件」App 文档访问。
+iOS 客户端使用 `src-tauri/gen/apple` 工程，在 macOS 上执行 `npm run tauri -- ios init --ci` 初始化；`src-tauri/ios` 是本地 Swift 插件包，由 `src-tauri/build.rs` 通过 `tauri-utils` 的 Swift 链接器编译并链接，插件源码位于 `src-tauri/ios/Sources/MobileExtrasPlugin.swift`，对应的 Tauri Swift API 已随仓库放在 `src-tauri/ios/tauri-api`。构建命令为 `npm run tauri -- ios build --ci --no-sign`（未签名）或 `npm run tauri -- ios build --ci --export-method debugging`（已配置 Apple 证书与描述文件）；CI 使用 `xcode-27` runner。iOS 的 `Info.ios.plist` 声明后台音频和「文件」App 文档访问。未签名的 IPA 无法直接安装到真机：需要配置 `IOS_CERTIFICATE`、`IOS_CERTIFICATE_PASSWORD`、`IOS_MOBILE_PROVISION` 后由 CI 签名（开发/调试描述文件需要包含设备 UDID），或使用 AltStore、Sideloadly、轻松签等工具自签后安装。
 
-发布由 `.github/workflows/release.yml` 完成：推送 `v*` 标签（或在 Actions 页面手动填写标签）后，校验标签与 `package.json` 版本一致；Windows 任务在 windows-latest 上构建 NSIS 安装包，Android 任务在 ubuntu-24.04 上构建通用 APK，iOS 任务在 xcode-27 上初始化并构建 IPA，再由发布任务统一生成 `SHA256SUMS.txt` 并创建 Release。自动更新读取最新 Release 中名为 `LumeMusic_<版本>_x64-setup.exe` 和 `LumeMusic_<版本>_android.apk` 的安装包，iOS 安装包为 `LumeMusic_<版本>_ios.ipa`，请保持这些命名。
+发布由 `.github/workflows/release.yml` 完成：推送 `v*` 标签（或在 Actions 页面手动填写标签）后，校验标签与 `package.json` 版本一致；Windows 任务在 windows-latest 上构建 NSIS 安装包，Android 任务在 ubuntu-24.04 上构建通用 APK，iOS 任务在 xcode-27 上初始化并构建 IPA，再由发布任务统一生成 `SHA256SUMS.txt` 并创建 Release。自动更新读取最新 Release 中名为 `LumeMusic_<版本>_x64-setup.exe`、`LumeMusic_<版本>_android.apk` 和 `LumeMusic_<版本>_ios.ipa` 的安装包，请保持这些命名。更新源默认使用 GitHub 官方 API / 下载地址；选择「GitHub 镜像」后，版本查询与安装包下载都会并发尝试内置的 GitHub 加速镜像（镜像前缀为 `https://<镜像域名>/https://github.com/...`），失败后回退到官方源，并通过 Release 资产摘要校验下载内容。iOS 的下载结果保存到「文件」App，需要用户自行签名安装，应用内不会静默安装。
 
 0.2 版还增加了混合歌单、跳过明细、VIP 字段、LX 事件与个人页识别测试。未使用真实账号验证登录后的会员权益或完整个人歌单同步。浏览器回归会校验下载内容、脚本导入及外观持久化。
 

@@ -24,6 +24,7 @@ import { advance, type PlayMode } from './core/playback'
 import { removeQueueTracks, reorderQueueTracks } from './core/queue'
 import { emptyShortcuts, type Shortcuts } from './core/shortcuts'
 import { builtinSourceIds, builtinSources, defaultBuiltinDisabledIds } from './builtin-sources'
+import type { UpdateSource } from './adapters/update'
 export const official = createOfficial(http)
 export const sandbox = new Sandbox(http)
 export const output = new AudioOutput()
@@ -38,6 +39,7 @@ type Preferences = {
   closeToTray: boolean
   autoSync: boolean
   autoUpdate: boolean
+  updateSource: UpdateSource
   crossfade: number
   volume: number
   quality: Quality
@@ -76,6 +78,7 @@ const defaults: Preferences = {
   closeToTray: false,
   autoSync: true,
   autoUpdate: true,
+  updateSource: 'github',
   crossfade: 1.5,
   volume: 0.68,
   disabled: [...defaultBuiltinDisabledIds],

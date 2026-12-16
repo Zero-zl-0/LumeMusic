@@ -71,7 +71,8 @@ def publish():
         gh("create", tag, "--draft", "--verify-tag", "--title", f"LumeMusic {tag}",
            "--generate-notes", "--notes",
            "请在 Assets 中下载对应平台的安装包。Windows 使用 .exe，Android 使用 .apk，iOS 使用 .ipa。"
-           "未签名的 iOS IPA 需要自签后才能安装到真机；缺少的平台将在构建成功后补发。")
+           "未签名的 iOS IPA 需要自签后才能安装到真机；在应用内「设置 → 版本与关于」或更新弹窗中可切换「GitHub 镜像」更新源。"
+           "缺少的平台将在构建成功后补发。")
     if files:
         gh("upload", tag, *map(str, files.values()))
     gh("upload", tag, str(sums), "--clobber")

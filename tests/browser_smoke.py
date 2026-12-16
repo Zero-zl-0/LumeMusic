@@ -102,8 +102,9 @@ def main():
             page.get_by_text("音源管理", exact=True).click()
             page.locator("dialog input[type=file]").set_input_files(ROOT / "examples/diagnostic.js")
             page.get_by_text("确认导入", exact=True).click()
-            page.get_by_title("状态检测").last.click()
-            expect(page.locator("dialog")).to_contain_text("响应正常")
+            diagnostic = page.locator("dialog .provider").filter(has_text="LumeMusic 自检")
+            diagnostic.get_by_title("状态检测").click()
+            expect(diagnostic).to_contain_text("响应正常")
             page.locator("dialog input[type=file]").set_input_files(ROOT / "examples/lx-diagnostic.js")
             page.get_by_text("确认导入", exact=True).click()
             lx = page.locator("dialog .provider").filter(has_text="LX 自检")
@@ -112,15 +113,15 @@ def main():
             page.get_by_title("关闭", exact=True).click()
             page.get_by_text("混合测试", exact=True).click()
             expect(page.locator(".song .vip")).to_have_count(2)
-            # The LX fixture declares wy only. Its badge sends a request to the
-            # offline script, whereas the QQ badge retains the official link.
+            # Built-in LX sources cover all four platforms, so both VIP badges
+            # offer LX playback and an external link to the official song page.
             cloud = page.locator(".song").filter(has_text="云端")
             qq = page.locator(".song").filter(has_text="清晨")
             expect(cloud.locator(".vip-site")).to_be_visible()
-            expect(qq.locator(".vip-site")).to_have_count(0)
-            expect(qq.locator(".vip")).to_have_attribute("title", "在QQ 音乐官方网页使用会员权益播放")
-            cloud.locator(".vip").click()
-            expect(page.locator(".toast")).to_contain_text("VIP 旁的外链")
+            expect(qq.locator(".vip-site")).to_be_visible()
+            expect(qq.locator(".vip")).to_have_attribute("title", "优先使用洛雪音源播放")
+            cloud.locator(".vip-site").click()
+            expect(page.locator(".toast")).to_contain_text("请在客户端内打开官方网页")
             expect(page.locator("footer.playing")).to_have_count(0)
             page.get_by_text("导出歌单", exact=True).click()
             page.locator("dialog .tabs").get_by_text("QQ 音乐", exact=True).click()
@@ -133,11 +134,23 @@ def main():
             page.get_by_title("关闭", exact=True).click()
             page.get_by_title("设置", exact=True).click()
             page.get_by_role("switch", name="浅色模式").click()
+            source = page.locator("dialog .option").filter(has_text="更新源")
+            expect(source).to_be_visible()
+            expect(source.locator("button")).to_have_text(["GitHub 官方", "GitHub 镜像"])
+            source.get_by_text("GitHub 镜像", exact=True).click()
+            expect(source.get_by_text("GitHub 镜像", exact=True)).to_have_class("chosen")
+            expect(source.get_by_text("GitHub 官方", exact=True)).not_to_have_class("chosen")
             page.reload()
             expect(page.locator(".shell.dark")).to_be_visible()
+            assert (
+                page.evaluate(
+                    "()=>JSON.parse(localStorage.getItem('lumemusic-settings')).main.updateSource"
+                )
+                == "mirror"
+            )
             page.get_by_text("发现音乐", exact=True).click()
             page.set_viewport_size({"width": 390, "height": 844})
-            expect(page.locator(".mobile-nav")).to_be_visible()
+            expect(page.locator(".phone-tabs")).to_be_visible()
             assert not errors, errors
         finally:
             browser.close()

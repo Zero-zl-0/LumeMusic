@@ -377,8 +377,8 @@ pub async fn save_export(
 }
 
 #[tauri::command]
-pub async fn update_check() -> Result<update::UpdateInfo, String> {
-    update::check_info().await
+pub async fn update_check(source: Option<String>) -> Result<update::UpdateInfo, String> {
+    update::check_info(update::Source::parse(source.as_deref())).await
 }
 
 #[tauri::command]
@@ -386,35 +386,53 @@ pub async fn update_download(
     app: AppHandle,
     state: State<'_, UpdateState>,
     progress: Channel<update::Progress>,
+    source: Option<String>,
 ) -> Result<update::Downloaded, String> {
     let dir = app
         .path()
         .app_cache_dir()
         .map_err(|_| "未找到缓存目录".to_string())?
         .join("update");
-    update::download_managed(&state, &progress, dir).await
+    update::download_managed(&state, &progress, dir, update::Source::parse(source.as_deref())).await
 }
 
 #[tauri::command]
 pub async fn update_install(
     extras: State<'_, MobileExtras>,
     state: State<'_, UpdateState>,
-) -> Result<(), String> {
+) -> Result<String, String> {
+    let path: PathBuf = update::ready_path(&state)?;
     #[cfg(target_os = "ios")]
     {
-        let _ = (extras, state);
-        return Err("iOS 版请前往发布页下载新版本".into());
+        // iOS cannot install an IPA by itself. Save the downloaded package to
+        // the Files app so the user can sign it with their own tool.
+        let name = path
+            .file_name()
+            .map(|name| name.to_string_lossy().into_owned())
+            .unwrap_or_else(|| "LumeMusic-update.ipa".into());
+        let saved = call(
+            &extras,
+            "publishFile",
+            json!({
+                "path": path.to_string_lossy(),
+                "name": name,
+                "mime": "application/octet-stream"
+            }),
+        )
+        .await
+        .map_err(|error| format!("保存 IPA 失败：{error}"))?;
+        let _ = std::fs::remove_file(&path);
+        Ok(saved)
     }
     #[cfg(not(target_os = "ios"))]
     {
-    let path: PathBuf = update::ready_path(&state)?;
-    call_value(
-        &extras,
-        "installApk",
-        json!({ "path": path.to_string_lossy() }),
-    )
-    .await
-    .map(|_| ())
+        call_value(
+            &extras,
+            "installApk",
+            json!({ "path": path.to_string_lossy() }),
+        )
+        .await?;
+        Ok(String::new())
     }
 }
 
