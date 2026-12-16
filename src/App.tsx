@@ -12,7 +12,7 @@ import {
   LoaderCircle,
 } from 'lucide-react'
 import { Downloads } from './components/Downloads'
-import { desktop } from './adapters/platform'
+import { desktop, mobile } from './adapters/platform'
 import { AmbientFluidBackground } from './components/AmbientFluidBackground'
 import { Sidebar, type Overlay, type Navigation } from './components/Sidebar'
 import { SearchResults } from './components/SearchResults'
@@ -57,6 +57,7 @@ import { Settings, Accounts, About } from './components/Preferences'
 import { UpdatePrompt } from './components/UpdatePrompt'
 import { PlayQueue } from './components/PlayQueue'
 import { Discover } from './components/Discover'
+import { MobileLibrary } from './components/MobileLibrary'
 import { useSites } from './accounts'
 import { accountMixes } from './adapters/personal'
 import { dailyPlaylist } from './adapters/daily'
@@ -397,6 +398,9 @@ function Page(nav: Navigation) {
     return <SearchResults key={page} term={page.slice(7)} manage={() => nav.modal('sources')} />
   if (page === 'library')
     return (
+      mobile ? (
+        <MobileLibrary go={go} modal={nav.modal} />
+      ) : (
       <div className="library">
         <h1>我的音乐</h1>
         <button className="nav" onClick={() => nav.modal('create')}>
@@ -425,6 +429,7 @@ function Page(nav: Navigation) {
           设置
         </button>
       </div>
+      )
     )
   if (page === 'favorites') return <Listing title="我喜欢的" items={fav} />
   if (page === 'history') return <Listing title="最近播放" items={history} />

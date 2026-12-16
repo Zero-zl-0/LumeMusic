@@ -12,6 +12,11 @@
     }
   }
   window.__lumeLogin = { id: requestId, state: 'pending' }
+  function gtk(key) {
+    let hash = 5381
+    for (let i = 0; i < key.length; i++) hash = (hash + ((hash << 5) + key.charCodeAt(i))) | 0
+    return hash & 0x7fffffff
+  }
   try {
     const host = location.hostname
     let logged = false
@@ -58,6 +63,62 @@
         (host.endsWith('qq.com') ? !!qqKey && !!qqUin && qqUin !== '0' : false) ||
         (host.endsWith('kugou.com') ? !!account && account !== '0' : false) ||
         (host.endsWith('kuwo.cn') ? !!account && account !== '0' : false)
+      if (logged && host === 'y.qq.com' && qqKey && qqUin) {
+        try {
+          const hash = gtk(qqKey)
+          const comm = {
+            cv: 4747474,
+            ct: 24,
+            format: 'json',
+            inCharset: 'utf-8',
+            outCharset: 'utf-8',
+            notice: 0,
+            platform: 'yqq.json',
+            needNewCode: 1,
+            uin: qqUin,
+            g_tk: hash,
+            g_tk_new_20200303: hash,
+          }
+          const loginType = Number(cookies.tmeLoginType || 0)
+          if (loginType) {
+            comm.authst = qqKey
+            comm.tmeLoginType = loginType
+          }
+          const response = await fetch('https://u.y.qq.com/cgi-bin/musicu.fcg', {
+            method: 'POST',
+            credentials: 'include',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+              comm,
+              info: {
+                module: 'userInfo.BaseUserInfoServer',
+                method: 'get_user_baseinfo_v2',
+                param: { vec_uin: [qqUin] },
+              },
+            }),
+          })
+          if (response.ok) {
+            const body = await response.json()
+            const user = body?.info?.data?.map_userinfo?.[qqUin]
+            if (user?.headurl) avatar = String(user.headurl)
+            if (user?.nick) nickname = String(user.nick)
+          }
+        } catch {}
+        if (!avatar && /^\d+$/.test(qqUin)) {
+          avatar =
+            'https://q.qlogo.cn/headimg_dl?dst_uin=' + encodeURIComponent(qqUin) + '&spec=640'
+        }
+      }
+    }
+    if (avatar) {
+      try {
+        const url = new URL(avatar, location.origin)
+        if (url.protocol === 'http:' || url.protocol === 'https:')
+          avatar = url.protocol === 'http:' ? url.href.replace(/^http:/i, 'https:') : url.href
+        else avatar = ''
+      } catch {
+        avatar = ''
+      }
     }
     if (account && logged) {
       const bytes = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(host + ':' + account))

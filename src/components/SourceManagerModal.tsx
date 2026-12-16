@@ -4,7 +4,7 @@ import { prefer, install, official, sandbox, toggleSource, uninstall, usePlayer 
 import { names, message, type PluginRecord, type ISourcePlugin } from '../core/source-engine/types'
 import { Modal, Icon } from './common'
 import { native } from '../adapters/platform'
-export function SourceManagerModal({ close }: { close: () => void }) {
+export function SourceManagerContent() {
   const only = usePlayer((s) => s.lxOnly)
   const file = useRef<HTMLInputElement>(null)
   const [url, setUrl] = useState(''),
@@ -69,7 +69,7 @@ export function SourceManagerModal({ close }: { close: () => void }) {
     else setPending(record)
   }
   return (
-    <Modal title="音源管理" close={close} wide>
+    <>
       <p className="hint">
         {native
           ? '支持该平台的洛雪音源已启用时，点歌名或 VIP 标记可优先用 LX 播放。旁边的外链按钮可打开官方歌曲页。'
@@ -221,6 +221,14 @@ export function SourceManagerModal({ close }: { close: () => void }) {
           </div>
         )
       })}
+    </>
+  )
+}
+
+export function SourceManagerModal({ close }: { close: () => void }) {
+  return (
+    <Modal title="音源管理" close={close} wide>
+      <SourceManagerContent />
     </Modal>
   )
 }

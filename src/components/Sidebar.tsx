@@ -8,7 +8,7 @@ import {
   Plus,
   AudioLines,
   Settings,
-  LibraryBig,
+  ListMusic,
 } from 'lucide-react'
 import { native } from '../adapters/platform'
 import { pending, useJobs } from '../downloads'
@@ -91,10 +91,10 @@ export function Sidebar({ page, go, modal }: Navigation) {
         {link('home', Compass, '发现')}
         {link('charts', ChartNoAxesColumn, '榜单')}
         {link('favorites', Heart, '喜欢')}
-        {link('library', LibraryBig, '曲库')}
-        <button onClick={() => modal('sources')}>
-          <AudioLines />
-          音源
+        {link('library', ListMusic, '歌单')}
+        <button onClick={() => modal('settings')}>
+          <Settings />
+          设置
         </button>
       </div>
     </aside>

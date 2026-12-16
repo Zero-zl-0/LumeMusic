@@ -1,12 +1,14 @@
+import { useState } from 'react'
 import { CircleUserRound, ExternalLink, RefreshCw, UserRound } from 'lucide-react'
 import { Modal, Range, Icon } from './common'
 import { notify, usePlayer, prefer, quality } from '../store'
 import { useSites, scan, visit } from '../accounts'
-import { desktop, native } from '../adapters/platform'
+import { desktop, mobile, native } from '../adapters/platform'
 import { openLink } from '../adapters/update'
 import { names, platforms, qualities } from '../core/source-engine/types'
 import { checkForUpdate, useUpdate } from '../update'
 import { ShortcutSettings } from './ShortcutSettings'
+import { SourceManagerContent } from './SourceManagerModal'
 const author = 'https://github.com/Zero-zl-0'
 const repository = 'https://github.com/Zero-zl-0/LumeMusic'
 export function About({ close }: { close: () => void }) {
@@ -46,14 +48,14 @@ function Toggle({ label, on, toggle }: { label: string; on: boolean; toggle: () 
     </div>
   )
 }
-export function Accounts({ close }: { close: () => void }) {
+export function AccountSettings() {
   const sessions = useSites(),
     sync = usePlayer((s) => s.autoSync)
   return (
-    <Modal title="平台账号" close={close} wide>
+    <>
       <p className="hint">
         {native
-          ? '在官方网页中登录或退出账号。登录后「发现音乐」会显示头像和账号推荐。进入「我的音乐」并保持网页打开，可同步平台允许读取的歌单。若平台未提供专属歌单，播放器会根据本次登录同步的收藏生成推荐。'
+          ? '在官方网页中登录或退出账号。登录后「发现音乐」会显示头像和账号推荐。进入「歌单」并保持网页打开，可同步平台允许读取的歌单。若平台未提供专属歌单，播放器会根据本次登录同步的收藏生成推荐。'
           : '请在 LumeMusic 客户端登录各平台。'}
       </p>
       <Toggle label="自动同步网页可见歌单" on={sync} toggle={() => prefer({ autoSync: !sync })} />
@@ -86,6 +88,13 @@ export function Accounts({ close }: { close: () => void }) {
         点击歌曲旁的 VIP
         标识可前往对应平台播放。可用时长和音质由平台依据当前登录账号决定。登录信息不会提供给自定义音源。
       </p>
+    </>
+  )
+}
+export function Accounts({ close }: { close: () => void }) {
+  return (
+    <Modal title="平台账号" close={close} wide>
+      <AccountSettings />
     </Modal>
   )
 }
@@ -99,6 +108,7 @@ export function Settings({
   about: () => void
 }) {
   const updating = useUpdate((s) => s.checking)
+  const [section, setSection] = useState<'general' | 'sources'>('general')
   const light = usePlayer((s) => s.light),
     fade = usePlayer((s) => s.crossfade),
     level = usePlayer((s) => s.quality),
@@ -112,7 +122,36 @@ export function Settings({
     sync = usePlayer((s) => s.autoSync)
   return (
     <Modal title="设置" close={close} wide>
+      {mobile && (
+        <div className="settings-tabs" role="tablist" aria-label="设置分类">
+          <button
+            role="tab"
+            aria-selected={section === 'general'}
+            className={section === 'general' ? 'chosen' : ''}
+            onClick={() => setSection('general')}
+          >
+            常规
+          </button>
+          <button
+            role="tab"
+            aria-selected={section === 'sources'}
+            className={section === 'sources' ? 'chosen' : ''}
+            onClick={() => setSection('sources')}
+          >
+            账号与音源
+          </button>
+        </div>
+      )}
       <div className="options">
+        {mobile && section === 'sources' ? (
+          <>
+            <h3>平台账号</h3>
+            <AccountSettings />
+            <h3>音源</h3>
+            <SourceManagerContent />
+          </>
+        ) : (
+          <>
         <h3>外观与窗口</h3>
         <Toggle label="浅色模式" on={light} toggle={() => prefer({ light: !light })} />
         <Toggle label="界面动效与音乐律动" on={motion} toggle={() => prefer({ motion: !motion })} />
@@ -172,7 +211,7 @@ export function Settings({
           toggle={() => prefer({ recordSearch: !recordSearch })}
         />
         <Toggle label="记录播放历史" on={record} toggle={() => prefer({ record: !record })} />
-        {native && (
+        {native && !mobile && (
           <>
             <Toggle label="自动同步网页可见歌单" on={sync} toggle={() => prefer({ autoSync: !sync })} />
             <button className="sub" onClick={accounts}>
@@ -198,6 +237,8 @@ export function Settings({
           </button>
         </div>
         <small className="version">LumeMusic {__APP_VERSION__}</small>
+          </>
+        )}
       </div>
     </Modal>
   )

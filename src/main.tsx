@@ -13,6 +13,7 @@ import './queue.css'
 import './shortcuts.css'
 import './discover.css'
 import './motion.css'
+import './mobile.css'
 
 const root = createRoot(document.getElementById('root')!)
 if (captionView) {

@@ -1,4 +1,4 @@
-# LumeMusic 0.3.8
+# LumeMusic 0.3.9
 
 Windows x64 与 Android 双端发布的跨平台聚合播放器。项目使用 React 19、严格模式 TypeScript 5、Tailwind CSS 4、Vite、Tauri 2、Zustand + Immer、TanStack Query 和 SQLite。页面展示的十首器乐曲在设备上合成。歌名、艺名、专辑和插图是为这个项目创作的演示内容。
 
@@ -11,6 +11,12 @@ Windows 安装了 WebView2 Runtime 后可以直接运行发布目录中的 `Lume
 「本地音乐」接受多选文件，将音频副本保存在当前客户端的 IndexedDB 中，按文件名、大小和修改时间区分文件。按「歌手 - 歌曲名」命名可以自动拆分歌手。软件不修改原始音乐文件。SQLite 存储歌单、收藏、历史、歌词、插件及偏好。Windows 正式版数据库位于应用配置目录下的 `com.lumemusic.player/lumemusic.db`。
 
 源码、问题反馈和下载地址见 [Zero-zl-0/LumeMusic](https://github.com/Zero-zl-0/LumeMusic)。
+
+## 0.3.9
+
+- Android 底部导航改为悬浮胶囊卡片样式，页面入口调整为「发现 / 榜单 / 喜欢 / 歌单 / 设置」；「歌单」页展示我的歌单和默认精选歌单，不再默认空白。
+- Android 设置页新增「账号与音源」分页，将四个平台的登录状态、登录入口、自动同步开关和音源选择/开关集中到设置内；底部导航不再保留独立的「音源」入口。
+- 修复 PC 与 Android 端 QQ 音乐登录后不显示头像的问题：登录检测使用当前网页会话请求 QQ 音乐用户资料接口，读取头像和昵称；接口不可用时回退到 QQ 头像地址。头像地址统一转换为 HTTPS。
 
 ## 0.3.8 Android 功能对齐 Windows 端
 
