@@ -65,7 +65,7 @@ class LyricStateArgs: Decodable {
 final class PlatformOverlayController: UIViewController {
   private let webView: WKWebView
   private var titleText: String
-  private let titleLabel = UILabel()
+  private let platformItem = UINavigationItem()
 
   init(webView: WKWebView, title: String) {
     self.webView = webView
@@ -79,61 +79,34 @@ final class PlatformOverlayController: UIViewController {
     fatalError("init(coder:) has not been implemented")
   }
 
-  override var preferredStatusBarStyle: UIStatusBarStyle {
-    .lightContent
-  }
-
   func updateTitle(_ title: String) {
     titleText = title
-    if isViewLoaded {
-      titleLabel.text = title
-    }
+    platformItem.title = title
   }
 
   override func viewDidLoad() {
     super.viewDidLoad()
-    view.backgroundColor = UIColor(red: 23 / 255, green: 25 / 255, blue: 44 / 255, alpha: 1)
-
-    let topBar = UIView()
-    topBar.backgroundColor = UIColor(red: 23 / 255, green: 25 / 255, blue: 44 / 255, alpha: 1)
-    let closeButton = UIButton(type: .system)
-    closeButton.setTitle("‹ 返回", for: .normal)
-    closeButton.setTitleColor(.white, for: .normal)
-    closeButton.titleLabel?.font = .systemFont(ofSize: 16, weight: .medium)
-    closeButton.addTarget(self, action: #selector(closeTapped), for: .touchUpInside)
-
-    titleLabel.text = titleText
-    titleLabel.textColor = .white
-    titleLabel.font = .systemFont(ofSize: 16, weight: .semibold)
-    titleLabel.textAlignment = .center
-    titleLabel.lineBreakMode = .byTruncatingTail
-    titleLabel.numberOfLines = 1
-
-    topBar.addSubview(closeButton)
-    topBar.addSubview(titleLabel)
-    view.addSubview(topBar)
-    view.addSubview(webView)
-    topBar.translatesAutoresizingMaskIntoConstraints = false
-    closeButton.translatesAutoresizingMaskIntoConstraints = false
-    titleLabel.translatesAutoresizingMaskIntoConstraints = false
+    view.backgroundColor = .systemBackground
+    let bar = UINavigationBar()
+    platformItem.title = titleText
+    platformItem.leftBarButtonItem = UIBarButtonItem(
+      barButtonSystemItem: .close, target: self, action: #selector(closeTapped))
+    platformItem.leftBarButtonItem?.accessibilityLabel = "返回 LumeMusic"
+    bar.setItems([platformItem], animated: false)
+    bar.translatesAutoresizingMaskIntoConstraints = false
     webView.translatesAutoresizingMaskIntoConstraints = false
-
+    view.addSubview(webView)
+    view.addSubview(bar)
+    let safe = view.safeAreaLayoutGuide
     NSLayoutConstraint.activate([
-      topBar.topAnchor.constraint(equalTo: view.topAnchor),
-      topBar.leadingAnchor.constraint(equalTo: view.leadingAnchor),
-      topBar.trailingAnchor.constraint(equalTo: view.trailingAnchor),
-      topBar.bottomAnchor.constraint(equalTo: view.safeAreaLayoutGuide.topAnchor, constant: 48),
-      closeButton.leadingAnchor.constraint(equalTo: topBar.leadingAnchor),
-      closeButton.widthAnchor.constraint(equalToConstant: 88),
-      closeButton.heightAnchor.constraint(equalToConstant: 48),
-      closeButton.bottomAnchor.constraint(equalTo: topBar.bottomAnchor),
-      titleLabel.leadingAnchor.constraint(equalTo: topBar.leadingAnchor, constant: 92),
-      titleLabel.trailingAnchor.constraint(equalTo: topBar.trailingAnchor, constant: -92),
-      titleLabel.centerYAnchor.constraint(equalTo: closeButton.centerYAnchor),
-      webView.topAnchor.constraint(equalTo: topBar.bottomAnchor),
-      webView.leadingAnchor.constraint(equalTo: view.leadingAnchor),
-      webView.trailingAnchor.constraint(equalTo: view.trailingAnchor),
-      webView.bottomAnchor.constraint(equalTo: view.bottomAnchor),
+      bar.topAnchor.constraint(equalTo: safe.topAnchor),
+      bar.heightAnchor.constraint(greaterThanOrEqualToConstant: 44),
+      bar.leadingAnchor.constraint(equalTo: safe.leadingAnchor),
+      bar.trailingAnchor.constraint(equalTo: safe.trailingAnchor),
+      webView.topAnchor.constraint(equalTo: bar.bottomAnchor),
+      webView.leadingAnchor.constraint(equalTo: safe.leadingAnchor),
+      webView.trailingAnchor.constraint(equalTo: safe.trailingAnchor),
+      webView.bottomAnchor.constraint(equalTo: safe.bottomAnchor),
     ])
   }
 
@@ -300,6 +273,17 @@ final class PlatformSession: NSObject, WKNavigationDelegate, WKUIDelegate {
 }
 
 class MobileExtrasPlugin: Plugin {
+  override func load(webview: WKWebView) {
+    // The page scrolls inside <main>. Keep the root view and player aligned
+    // when the software keyboard opens or the device rotates.
+    DispatchQueue.main.async {
+      webview.scrollView.bounces = false
+      webview.scrollView.keyboardDismissMode = .interactive
+      webview.scrollView.contentInsetAdjustmentBehavior = .never
+      webview.allowsBackForwardNavigationGestures = false
+    }
+  }
+
   private var sessions: [String: PlatformSession] = [:]
 
   private func rootController() -> UIViewController? {

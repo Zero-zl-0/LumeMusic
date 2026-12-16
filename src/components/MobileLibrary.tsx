@@ -1,8 +1,8 @@
-import { Download, FolderOpen, Heart, History, ListMusic, Plus } from 'lucide-react'
+import { Download, FolderOpen, Heart, History, Import, Plus } from 'lucide-react'
 import { Art } from './common'
 import { usePlayer } from '../store'
 import { moods } from '../core/studio'
-import { native } from '../adapters/platform'
+import { native, ios } from '../adapters/platform'
 import type { Playlist } from '../core/playlist/importer'
 
 function PlaylistCard({ list, go }: { list: Playlist; go: (id: string) => void }) {
@@ -25,24 +25,13 @@ export function MobileLibrary({
   modal,
 }: {
   go: (id: string) => void
-  modal: (value: 'create') => void
+  modal: (value: 'create' | 'import') => void
 }) {
   const lists = usePlayer((s) => s.playlists).filter((list) => list.id !== 'local')
   const favorites = usePlayer((s) => s.favorites.length)
   const history = usePlayer((s) => s.history.length)
   return (
     <div className="mobile-library">
-      <div className="library-head">
-        <div>
-          <h1>歌单</h1>
-          <p>我的歌单与默认精选歌单</p>
-        </div>
-        <button className="primary" onClick={() => modal('create')}>
-          <Plus />
-          新建歌单
-        </button>
-      </div>
-
       <div className="mobile-library-actions">
         <button type="button" onClick={() => go('favorites')}>
           <Heart />
@@ -70,7 +59,7 @@ export function MobileLibrary({
             <Download />
             <span>
               下载管理
-              <small>系统下载目录</small>
+              <small>{ios ? '在文件中查看' : '系统下载目录'}</small>
             </span>
           </button>
         )}
@@ -78,29 +67,31 @@ export function MobileLibrary({
 
       <div className="section-heading">
         <h2>我的歌单</h2>
-        <button className="plain" onClick={() => modal('create')}>
-          <Plus />
-          新建
-        </button>
-      </div>
-      <div className="playlist-grid">
-        {lists.map((list) => (
-          <PlaylistCard key={list.id} list={list} go={go} />
-        ))}
-        {!lists.length && (
-          <button type="button" className="playlist-card playlist-add" onClick={() => modal('create')}>
-            <span className="playlist-add-icon">
-              <ListMusic />
-            </span>
-            <strong>新建歌单</strong>
-            <small>创建自己的歌单</small>
+        <div className="library-actions">
+          <button onClick={() => modal('import')}>
+            <Import />
+            导入
           </button>
-        )}
+          <button onClick={() => modal('create')}>
+            <Plus />
+            新建
+          </button>
+        </div>
       </div>
-
+      {lists.length > 0 ? (
+        <div className="playlist-grid">
+          {lists.map((list) => (
+            <PlaylistCard key={list.id} list={list} go={go} />
+          ))}
+        </div>
+      ) : (
+        <button className="playlist-add" onClick={() => modal('import')}>
+          <Import />
+          粘贴分享链接，导入你的第一张歌单
+        </button>
+      )}
       <div className="section-heading">
-        <h2>默认歌单</h2>
-        <span className="playlist-default-note">开箱即听的精选歌单</span>
+        <h2>精选歌单</h2>
       </div>
       <div className="playlist-grid">
         {moods.map((list) => (

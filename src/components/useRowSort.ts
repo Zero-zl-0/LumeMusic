@@ -21,6 +21,9 @@ export function useRowSort(items: Track[], move?: Move) {
     const list = root.current
     const scroller = list?.closest<HTMLElement>('.modal-body,main')
     if (!element || !list || !scroller || element.parentElement !== list) return
+    const mini = scroller.matches('main')
+      ? document.querySelector<HTMLElement>('.phone-bottom .mini-player')
+      : null
     const from = Number(element.dataset.sortIndex)
     const { pointerId, clientX, clientY, pointerType } = event
     const touch = pointerType !== 'mouse'
@@ -44,10 +47,11 @@ export function useRowSort(items: Track[], move?: Move) {
     const paint = () => {
       if (!active) return
       const rect = scroller.getBoundingClientRect()
-      const edge = Math.min(58, rect.height / 4)
+      const bottom = mini?.getBoundingClientRect().top ?? rect.bottom
+      const edge = Math.min(58, (bottom - rect.top) / 4)
       const speed = Math.max(
         -16,
-        Math.min(16, (Math.min(0, y - rect.top - edge) + Math.max(0, y - rect.bottom + edge)) * 0.24),
+        Math.min(16, (Math.min(0, y - rect.top - edge) + Math.max(0, y - bottom + edge)) * 0.24),
       )
       if (speed) scroller.scrollTop += speed
       const offset = scroller.scrollTop - lastScroll

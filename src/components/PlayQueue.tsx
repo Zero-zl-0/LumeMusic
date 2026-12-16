@@ -36,6 +36,18 @@ export function PlayQueue({ close }: { close: () => void }) {
   const [selected, setSelected] = useState<Set<string>>(() => new Set())
   const [confirmClear, setConfirmClear] = useState(false)
   const sorting = useRowSort(queue, selecting ? undefined : reorderQueue)
+  const listRef = sorting.ref
+  useEffect(() => {
+    const list = listRef.current
+    if (!list?.closest('.handheld')) return
+    const frame = requestAnimationFrame(() => {
+      const row = list.querySelector<HTMLElement>('.queue-row.current')
+      const scroller = list.closest<HTMLElement>('.modal-body')
+      if (row && scroller)
+        scroller.scrollTop = Math.max(0, row.offsetTop - (scroller.clientHeight - row.offsetHeight) / 2)
+    })
+    return () => cancelAnimationFrame(frame)
+  }, [listRef])
   const [comments, setComments] = useState<SongMeta>()
   const [download, setDownload] = useState<SongMeta>()
   const [collect, setCollect] = useState<Track>()
@@ -113,7 +125,7 @@ export function PlayQueue({ close }: { close: () => void }) {
           ) : (
             <>
               <GripVertical />
-              长按歌曲或拖动左侧手柄排序
+              拖动左侧手柄排序
             </>
           )}
         </span>
@@ -302,7 +314,7 @@ export function PlayQueue({ close }: { close: () => void }) {
           track={more}
           items={queue}
           remove={remove}
-          removeLabel="从播放队列移除"
+          fromQueue
           close={() => setMore(undefined)}
         />
       )}

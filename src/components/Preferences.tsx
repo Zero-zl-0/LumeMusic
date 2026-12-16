@@ -204,7 +204,7 @@ export function Settings({
           on={lxOnly}
           toggle={() => prefer({ lxOnly: !lxOnly })}
         />
-        <ShortcutSettings />
+        {!mobile && <ShortcutSettings />}
         <h3>资料库与账号</h3>
         <Toggle
           label="记录搜索历史"

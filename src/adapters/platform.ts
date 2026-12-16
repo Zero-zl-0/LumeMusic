@@ -5,11 +5,14 @@ import Database from '@tauri-apps/plugin-sql'
 import type { Http, HttpReply, Track } from '../core/source-engine/types'
 import { shortcutActions, type ShortcutAction, type Shortcuts } from '../core/shortcuts'
 export const native = isTauri()
-export const desktop = native && !/Android|iPhone|iPad/i.test(navigator.userAgent)
-export const mobile = native && !desktop
-export const ios = native && /iPhone|iPad|iPod/i.test(navigator.userAgent)
-export const mac =
-  /Macintosh|Mac OS X/i.test(navigator.userAgent) && !/Android|iPhone|iPad/i.test(navigator.userAgent)
+// iPadOS can present a desktop Safari user agent, including inside WKWebView.
+const appleTouch =
+  /iPhone|iPad|iPod/i.test(navigator.userAgent) ||
+  (/Macintosh/i.test(navigator.userAgent) && navigator.maxTouchPoints > 1)
+export const ios = native && appleTouch
+export const mobile = native && (appleTouch || /Android/i.test(navigator.userAgent))
+export const desktop = native && !mobile
+export const mac = !appleTouch && /Macintosh|Mac OS X/i.test(navigator.userAgent)
 export const http: Http = async (request) => {
   if (!native) throw new Error('在线音源需要在 LumeMusic 桌面端或移动端使用')
   return invoke<HttpReply>('http_proxy', { request })

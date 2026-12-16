@@ -4,6 +4,7 @@ import {
   Play,
   FolderPlus as AddToList,
   Upload,
+  Ellipsis,
   PenLine,
   ChevronLeft,
   ChevronRight,
@@ -12,7 +13,9 @@ import {
   LoaderCircle,
 } from 'lucide-react'
 import { Downloads } from './components/Downloads'
-import { desktop, mobile } from './adapters/platform'
+import { desktop } from './adapters/platform'
+import { MobileLayout, useMobileNavigation } from './components/MobileLayout'
+import { useHandheld } from './components/mobileGestures'
 import { AmbientFluidBackground } from './components/AmbientFluidBackground'
 import { Sidebar, type Overlay, type Navigation } from './components/Sidebar'
 import { SearchResults } from './components/SearchResults'
@@ -21,7 +24,7 @@ import { FloatingPlayerDock } from './components/FloatingPlayerDock'
 import { useDesktopLyrics } from './components/CaptionButton'
 import { PlaylistImportModal } from './components/PlaylistImportModal'
 import { SourceManagerModal } from './components/SourceManagerModal'
-import { Art, Favorite, Icon, TrackList } from './components/common'
+import { Art, Favorite, Icon, TrackList, Modal } from './components/common'
 import {
   bindFrame,
   bindMedia,
@@ -171,7 +174,8 @@ function Listing({
   list?: Playlist
 }) {
   const input = useRef<HTMLInputElement>(null)
-  const [panel, set] = useState<'export' | 'collect' | 'edit'>()
+  const [panel, set] = useState<'export' | 'collect' | 'edit' | 'more'>()
+  const handheld = useHandheld()
   const editable = list?.id.startsWith('mix:')
   const owned = usePlayer((s) => !!list && s.playlists.includes(list))
   const close = () => set(undefined)
@@ -185,14 +189,20 @@ function Listing({
             {items.length} 首歌曲
             {owned && items.length > 1 && <span className="sort-hint"> · 拖动歌曲排序</span>}
           </p>
-          <div className="flex gap-3 flex-wrap">
+          <div className="list-commands flex gap-3 flex-wrap">
             {items.length > 0 && (
               <button className="primary" onClick={() => void play(items[0], items)}>
                 <Play fill="currentColor" />
                 播放全部
               </button>
             )}
-            {!!items.length && (
+            {handheld && items.length > 0 && !local && (
+              <button className="sub" onClick={() => set('collect')}>
+                <AddToList />
+                收藏到歌单
+              </button>
+            )}
+            {!handheld && !!items.length && (
               <>
                 <button className="sub" onClick={() => set('collect')}>
                   <AddToList />
@@ -204,7 +214,7 @@ function Listing({
                 </button>
               </>
             )}
-            {editable && (
+            {!handheld && editable && (
               <Icon title="重命名歌单" onClick={() => set('edit')}>
                 <PenLine />
               </Icon>
@@ -228,11 +238,44 @@ function Listing({
                 </button>
               </>
             )}
+            {handheld && (items.length > 0 || editable) && (
+              <Icon title="歌单操作" onClick={() => set('more')}>
+                <Ellipsis />
+              </Icon>
+            )}
           </div>
         </div>
       </div>
+      {panel === 'more' && (
+        <Modal title="歌单操作" close={close}>
+          <div className="sheet-actions">
+            {editable && (
+              <button className="sheet-action" onClick={() => set('edit')}>
+                <PenLine />
+                重命名歌单
+              </button>
+            )}
+            {items.length > 0 && (
+              <>
+                <button className="sheet-action" onClick={() => set('collect')}>
+                  <AddToList />
+                  全部加入歌单
+                </button>
+                <button className="sheet-action" onClick={() => set('export')}>
+                  <Upload />
+                  导出歌单
+                </button>
+              </>
+            )}
+          </div>
+        </Modal>
+      )}
       {editable && !items.length ? (
-        <p className="hint">在搜索、排行榜或本地音乐中，点击歌曲旁的文件夹加号即可加入。</p>
+        <p className="hint">
+          {handheld
+            ? '在歌曲右侧轻点「…」，选择「添加到歌单」。'
+            : '在搜索、排行榜或本地音乐中，点击歌曲旁的文件夹加号即可加入。'}
+        </p>
       ) : null}
       <TrackList
         items={items}
@@ -317,8 +360,9 @@ function DailyPlaylist({ platform }: { platform: Platform }) {
     )
   return <Listing title={q.data.title} items={q.data.tracks} cover={q.data.tracks[0]?.cover} />
 }
+let lastChart: Platform = 'netease'
 function Charts() {
-  const [platform, set] = useState<Platform>('netease')
+  const [platform, set] = useState<Platform>(() => lastChart)
   const disabled = usePlayer((s) => s.disabled)
   const q = useQuery({
     queryKey: ['charts', platform, disabled],
@@ -335,9 +379,17 @@ function Charts() {
   return (
     <>
       <h1>排行榜</h1>
-      <div className="tabs">
+      <div className="tabs chart-tabs">
         {platforms.map((p) => (
-          <button key={p} className={platform === p ? 'chosen' : ''} onClick={() => set(p)}>
+          <button
+            key={p}
+            className={platform === p ? 'chosen' : ''}
+            onClick={(e) => {
+              lastChart = p
+              set(p)
+              e.currentTarget.scrollIntoView({ inline: 'nearest', block: 'nearest' })
+            }}
+          >
             {names[p]}
           </button>
         ))}
@@ -374,6 +426,7 @@ function AccountMix({ page }: { page: string }) {
 }
 function Page(nav: Navigation) {
   const { page, go } = nav
+  const handheld = useHandheld()
   const lists = usePlayer((s) => s.playlists),
     fav = usePlayer((s) => s.favorites),
     history = usePlayer((s) => s.history)
@@ -394,13 +447,13 @@ function Page(nav: Navigation) {
     if (platforms.includes(platform as Platform))
       return <DailyPlaylist key={page} platform={platform as Platform} />
   }
+  if (page === 'search') return null
   if (page.startsWith('search:'))
     return <SearchResults key={page} term={page.slice(7)} manage={() => nav.modal('sources')} />
   if (page === 'library')
-    return (
-      mobile ? (
-        <MobileLibrary go={go} modal={nav.modal} />
-      ) : (
+    return handheld ? (
+      <MobileLibrary go={go} modal={nav.modal} />
+    ) : (
       <div className="library">
         <h1>我的音乐</h1>
         <button className="nav" onClick={() => nav.modal('create')}>
@@ -429,7 +482,6 @@ function Page(nav: Navigation) {
           设置
         </button>
       </div>
-      )
     )
   if (page === 'favorites') return <Listing title="我喜欢的" items={fav} />
   if (page === 'history') return <Listing title="最近播放" items={history} />
@@ -450,6 +502,8 @@ function App() {
   const [pages, setPages] = useState(['home']),
     [index, jump] = useState(0),
     [overlay, modal] = useState<Overlay>(null)
+  const handheld = useHandheld()
+  const router = useMobileNavigation()
   const page = pages[index],
     content = useRef<HTMLElement>(null)
   const go = (p: string) => {
@@ -458,7 +512,7 @@ function App() {
       jump(index + 1)
     }
   }
-  const nav = { go, page, modal }
+  const nav = handheld ? { go: router.go, page: router.page, modal } : { go, page, modal }
   const motion = usePlayer((s) => s.motion)
   const backgroundPlaying = usePlayer((s) => s.playing)
   const backgroundTrack = usePlayer((s) => s.current)
@@ -466,21 +520,24 @@ function App() {
     notice = usePlayer((s) => s.notice),
     shortcuts = usePlayer((s) => s.shortcuts)
   useEffect(() => {
+    if (!handheld) return
+    document.documentElement.style.colorScheme = light ? 'light' : 'dark'
+    document
+      .querySelector('meta[name="theme-color"]')
+      ?.setAttribute('content', light ? '#f4f4fa' : '#13131f')
+    return () => {
+      document.documentElement.style.removeProperty('color-scheme')
+    }
+  }, [handheld, light])
+  useEffect(() => {
     content.current?.scrollTo(0, 0)
   }, [page])
   useEffect(() => {
     if (!native || desktop) return
-    void syncBackgroundPlayback(
-      backgroundPlaying,
-      backgroundTrack.title,
-      backgroundTrack.artist,
-    ).catch(() => undefined)
-  }, [
-    backgroundPlaying,
-    backgroundTrack.id,
-    backgroundTrack.title,
-    backgroundTrack.artist,
-  ])
+    void syncBackgroundPlayback(backgroundPlaying, backgroundTrack.title, backgroundTrack.artist).catch(
+      () => undefined,
+    )
+  }, [backgroundPlaying, backgroundTrack.id, backgroundTrack.title, backgroundTrack.artist])
   useEffect(() => {
     if (!native) return
     const id = setTimeout(() => void checkForUpdate(), 2500)
@@ -567,20 +624,35 @@ function App() {
   }, [shortcuts])
   const close = () => modal(null)
   return (
-    <div className={'shell ' + (light ? 'light' : 'dark') + (motion ? '' : ' static-motion')}>
+    <div
+      className={
+        'shell ' +
+        (handheld ? 'handheld ' : '') +
+        (light ? 'light' : 'dark') +
+        (motion ? '' : ' static-motion')
+      }
+    >
       <AmbientFluidBackground />
-      <Sidebar {...nav} />
-      <div className="main">
-        <TitleBar
-          {...nav}
-          back={index ? () => jump(index - 1) : undefined}
-          forward={index < pages.length - 1 ? () => jump(index + 1) : undefined}
-        />
-        <main ref={content}>
+      {handheld ? (
+        <MobileLayout router={router} overlay={overlay} modal={modal}>
           <Page {...nav} />
-        </main>
-      </div>
-      <FloatingPlayerDock modal={modal} />
+        </MobileLayout>
+      ) : (
+        <>
+          <Sidebar {...nav} />
+          <div className="main">
+            <TitleBar
+              {...nav}
+              back={index ? () => jump(index - 1) : undefined}
+              forward={index < pages.length - 1 ? () => jump(index + 1) : undefined}
+            />
+            <main ref={content}>
+              <Page {...nav} />
+            </main>
+          </div>
+          <FloatingPlayerDock modal={modal} />
+        </>
+      )}
       {overlay === 'lyrics' && (
         <Suspense
           fallback={
@@ -593,13 +665,13 @@ function App() {
         </Suspense>
       )}
       {overlay === 'accounts' && <Accounts close={close} />}
-      {overlay === 'create' && <Collect close={close} go={go} />}
+      {overlay === 'create' && <Collect close={close} go={nav.go} />}
       {overlay === 'settings' && (
         <Settings close={close} accounts={() => modal('accounts')} about={() => modal('about')} />
       )}
       {overlay === 'about' && <About close={close} />}
       {overlay === 'sources' && <SourceManagerModal close={close} />}
-      {overlay === 'import' && <PlaylistImportModal go={go} close={close} />}
+      {overlay === 'import' && <PlaylistImportModal go={nav.go} close={close} />}
       {overlay === 'queue' && <PlayQueue close={close} />}
       <UpdatePrompt />
       {notice && (

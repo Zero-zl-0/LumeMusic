@@ -14,7 +14,10 @@ import './queue.css'
 import './shortcuts.css'
 import './discover.css'
 import './motion.css'
+import './mobile-shell.css'
 import './mobile.css'
+import './mobile-sheets.css'
+import './mobile-player.css'
 
 if (ios) document.documentElement.classList.add('ios')
 

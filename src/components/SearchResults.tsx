@@ -286,7 +286,14 @@ export function SearchResults({ term, manage }: { term: string; manage: () => vo
       </div>
       <nav className="platform-tabs" aria-label="搜索平台">
         {tabs.map((p) => (
-          <button key={p} aria-pressed={tab === p} onClick={() => select(p)}>
+          <button
+            key={p}
+            aria-pressed={tab === p}
+            onClick={(e) => {
+              select(p)
+              e.currentTarget.scrollIntoView({ block: 'nearest', inline: 'nearest' })
+            }}
+          >
             <Label type={p} />
           </button>
         ))}

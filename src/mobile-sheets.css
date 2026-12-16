@@ -1,0 +1,321 @@
+/* Keep the bottom sheet above the home indicator, keyboard and navigation bar. */
+.handheld .modal.glass {
+  --pad: clamp(16px, 5vw, 26px);
+  margin: auto auto calc(var(--keyboard-gap, 0px) - var(--viewport-offset, 0px));
+  width: min(680px, calc(100% - 2 * var(--safe-side)));
+  max-width: 100%;
+  max-height: 90vh;
+  max-height: calc(100dvh - var(--keyboard-gap, 0px) - var(--safe-top) - 12px);
+  padding-bottom: max(var(--safe-bottom), 6px);
+  border: 0;
+  border-radius: 28px 28px 0 0;
+  background: color-mix(in srgb, var(--base) 93%, transparent);
+  box-shadow:
+    inset 0 1px 1px var(--edge),
+    0 -10px 48px #130f3125;
+  -webkit-backdrop-filter: blur(32px) saturate(165%);
+  transition: translate 0.3s var(--settle);
+  overscroll-behavior: contain;
+}
+.handheld .modal[open] {
+  animation: sheet-in 0.32s var(--settle);
+}
+.handheld .modal::backdrop {
+  background: #0a0b214d;
+  -webkit-backdrop-filter: blur(5px);
+}
+.handheld .modal header {
+  margin-bottom: 12px;
+  padding: 22px var(--pad) 0;
+  min-height: 66px;
+  flex: none;
+}
+.handheld .modal header h2 {
+  font-size: 20px;
+  letter-spacing: -0.025em;
+}
+.handheld .modal header .icon {
+  width: 40px;
+  height: 40px;
+  background: var(--hover);
+}
+.handheld .modal header .icon svg {
+  width: 19px;
+}
+.handheld .modal-body {
+  padding: 0 var(--pad) 16px;
+  overscroll-behavior: contain;
+}
+.handheld .modal-toolbar {
+  padding: 0 var(--pad) 12px;
+  gap: 7px;
+}
+.handheld .modal .sheet-handle {
+  display: grid;
+  position: absolute;
+  inset: 0 23% auto;
+  height: 32px;
+  justify-items: center;
+  touch-action: none;
+  cursor: grab;
+}
+.handheld .modal .sheet-handle:after {
+  content: '';
+  margin-top: 9px;
+  width: 39px;
+  height: 5px;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--muted) 35%, transparent);
+}
+.handheld .modal :is(.primary, .sub, .field) {
+  min-height: 42px;
+}
+.handheld .modal .actions {
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.handheld .modal .actions :is(.primary, .sub) {
+  flex: 1 1 auto;
+  justify-content: center;
+}
+.handheld .modal .options h3 {
+  margin: 22px 0 6px;
+  font-size: 15px;
+}
+.handheld .modal .options h3:first-child {
+  margin-top: 0;
+}
+.handheld .option {
+  min-height: 52px;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+.handheld .option .tabs {
+  overflow-x: auto;
+  scrollbar-width: none;
+  margin: 0;
+  max-width: 100%;
+}
+.handheld .option .tabs button {
+  min-height: 38px;
+  font-size: 12px;
+  padding: 0 9px;
+}
+.handheld .option .switch {
+  flex: none;
+}
+.handheld .modal .provider,
+.handheld .fields {
+  flex-wrap: wrap;
+}
+.handheld .modal .provider .grow {
+  min-width: 100px;
+}
+.handheld .modal .provider .account-actions {
+  flex-wrap: wrap;
+}
+.handheld .sheet-actions {
+  border-radius: 18px;
+  background: var(--field);
+  padding: 4px 6px;
+}
+.handheld .sheet-action {
+  height: 50px;
+  gap: 14px;
+}
+.handheld .sheet-action svg {
+  color: var(--accent);
+}
+.handheld .sheet-action.danger svg {
+  color: var(--danger);
+}
+.handheld .sheet-action[aria-pressed='true'] {
+  color: var(--accent);
+}
+.handheld .sheet-action .caption-symbol {
+  font-size: 13px;
+  border: 1.5px solid currentColor;
+  border-radius: 5px;
+  width: 20px;
+  height: 20px;
+  line-height: 17px;
+  text-align: center;
+}
+.handheld .modal input:not([type='range']),
+.handheld .modal textarea {
+  font-size: 16px;
+}
+.handheld .modal .queue-hint {
+  font-size: 12px;
+  flex: auto;
+}
+.handheld .modal .queue-list {
+  padding-bottom: 6px;
+}
+.handheld .modal .modal-toolbar .sub {
+  padding: 0 11px;
+}
+.handheld .comment-head {
+  flex-wrap: wrap;
+  gap: 5px;
+  padding: 5px 10px;
+}
+.handheld .comment-head button {
+  min-height: 38px;
+}
+.handheld .comment-body {
+  padding: 0 12px;
+  scrollbar-gutter: auto;
+  -webkit-user-select: text;
+}
+.handheld .song-comment {
+  grid-template-columns: 30px minmax(0, 1fr);
+  gap: 9px;
+  padding: 14px 0;
+}
+.handheld .comment-avatar {
+  width: 30px;
+  height: 30px;
+}
+.handheld .comment-pages {
+  padding: 4px;
+  gap: 5px;
+}
+.handheld .comment-pages button {
+  min-height: 40px;
+}
+.handheld .settings-tabs button {
+  min-height: 40px;
+}
+@media (min-width: 760px) and (min-height: 650px) {
+  .handheld .modal.glass {
+    max-width: 584px;
+    max-height: calc(84dvh - var(--keyboard-gap, 0px));
+    margin: auto;
+    bottom: calc(var(--keyboard-gap, 0px) - var(--viewport-offset, 0px));
+    border-radius: 28px;
+    padding-bottom: 10px;
+  }
+}
+@media (max-height: 470px) {
+  .handheld .modal header {
+    min-height: 54px;
+    padding-top: 13px;
+    margin-bottom: 3px;
+  }
+  .handheld .modal-toolbar {
+    padding-bottom: 5px;
+  }
+}
+.settings-tabs {
+  display: flex;
+  gap: 4px;
+  margin: 0 0 18px;
+  padding: 4px;
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  background: var(--field);
+}
+.settings-tabs button {
+  flex: 1;
+  min-height: 35px;
+  border-radius: 12px;
+  color: var(--muted);
+  font-size: 13px;
+  -webkit-tap-highlight-color: transparent;
+}
+.settings-tabs button.chosen {
+  color: var(--accent);
+  background: var(--chosen);
+  font-weight: 600;
+  box-shadow: inset 0 1px #ffffff22;
+}
+@keyframes sheet-in {
+  from {
+    transform: translateY(100%);
+  }
+}
+.sheet-song {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-bottom: 8px;
+  padding-bottom: 14px;
+  border-bottom: 1px solid var(--line);
+}
+.sheet-song .art {
+  width: 46px;
+  height: 46px;
+  border-radius: 11px;
+}
+.sheet-song strong {
+  font-size: 15px;
+  font-weight: 600;
+}
+.sheet-song small {
+  color: var(--muted);
+  font-size: 12px;
+}
+.sheet-actions {
+  display: grid;
+  gap: 2px;
+}
+.sheet-action {
+  display: flex;
+  align-items: center;
+  gap: 13px;
+  width: 100%;
+  min-height: 48px;
+  padding: 0 10px;
+  border-radius: 13px;
+  font-size: 15px;
+  text-align: left;
+  -webkit-tap-highlight-color: transparent;
+}
+.sheet-action:active {
+  background: var(--hover);
+}
+.sheet-action svg {
+  width: 20px;
+  height: 20px;
+  color: var(--sub);
+}
+.sheet-action.danger,
+.sheet-action.danger svg {
+  color: var(--danger);
+}
+.handheld .modal .provider {
+  gap: 6px;
+}
+.handheld .modal .provider .grow strong {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+.handheld .modal-body > .tabs {
+  max-width: 100%;
+  overflow-x: auto;
+  flex-wrap: nowrap;
+  scrollbar-width: none;
+}
+.handheld .modal-body > .tabs button {
+  flex: none;
+  min-height: 40px;
+}
+.handheld .modal-body textarea {
+  max-width: 100%;
+}
+.handheld .modal .sheet-song .art {
+  width: 54px;
+  height: 54px;
+}
+.handheld .modal .sheet-song {
+  margin-bottom: 12px;
+}
+.handheld .modal-body .option .level {
+  max-width: 100%;
+}
+.handheld .modal-body .hint {
+  overflow-wrap: anywhere;
+}

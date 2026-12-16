@@ -16,6 +16,7 @@ import {
   Pause,
   Ellipsis,
 } from 'lucide-react'
+import { usePullDown } from './mobileGestures'
 import { useRowSort } from './useRowSort'
 import { CommentsDialog } from './SongComments'
 import { DownloadSheet } from './Downloads'
@@ -233,7 +234,10 @@ export function TrackList({
                 ) : null}
                 {live && <AudioLines size={16} />}
               </span>
-              <span className="truncate singer">{t.artist}</span>
+              <span className="truncate singer">
+                {t.artist}
+                {!grouped && remote(t) && <span className="touch-origin"> · {displayPlatform(t)}</span>}
+              </span>
               <span className="truncate album">{t.album || '单曲'}</span>
             </button>
             {showVip && (
@@ -319,13 +323,13 @@ export function SongActions({
   track,
   items,
   remove,
-  removeLabel = '从歌单移除',
+  fromQueue = false,
   close,
 }: {
   track: Track
   items: Track[]
   remove?: (t: Track) => void
-  removeLabel?: string
+  fromQueue?: boolean
   close: () => void
 }) {
   const [comments, viewComments] = useState<SongMeta>()
@@ -335,6 +339,11 @@ export function SongActions({
     playing = usePlayer((s) => s.playing)
   const meta = remote(track) ? track : undefined
   const live = playing && keyOf(track) === keyOf(current)
+  const loved = usePlayer((s) => liked(track, s.favorites))
+  // A destination sheet must take over before unmounting its owner.
+  if (comments) return <CommentsDialog song={comments} close={close} />
+  if (download) return <DownloadSheet song={download} close={close} />
+  if (collect) return <Collect items={[collect]} close={close} />
   const run = (action: () => void) => () => {
     close()
     action()
@@ -355,35 +364,36 @@ export function SongActions({
         <div className="sheet-actions">
           <button
             className="sheet-action"
-            onClick={run(() =>
-              keyOf(track) === keyOf(current) ? toggle() : void play(track, items),
-            )}
+            onClick={run(() => (keyOf(track) === keyOf(current) ? toggle() : void play(track, items)))}
           >
             {live ? <Pause /> : <Play />}
             {live ? '暂停' : '播放'}
           </button>
-          <button className="sheet-action" onClick={run(() => enqueue(track))}>
-            <ListPlus />
-            加入队列
+          <button className="sheet-action" onClick={run(() => like(track))}>
+            <Heart fill={loved ? 'currentColor' : 'none'} />
+            {loved ? '取消喜欢' : '我喜欢'}
           </button>
-          <button className="sheet-action" onClick={run(() => set(track))}>
+          {!fromQueue && (
+            <button className="sheet-action" onClick={run(() => enqueue(track))}>
+              <ListPlus />
+              加入队列
+            </button>
+          )}
+          <button className="sheet-action" onClick={() => set(track)}>
             <FolderPlus />
             添加到歌单
           </button>
           {native && meta && (
             <>
-              <button className="sheet-action" onClick={run(() => selectDownload(meta))}>
+              <button className="sheet-action" onClick={() => selectDownload(meta)}>
                 <Download />
                 下载
               </button>
-              <button className="sheet-action" onClick={run(() => viewComments(meta))}>
+              <button className="sheet-action" onClick={() => viewComments(meta)}>
                 <MessageCircle />
                 查看评论
               </button>
-              <button
-                className="sheet-action"
-                onClick={run(() => void visit(meta.platform, meta.id))}
-              >
+              <button className="sheet-action" onClick={run(() => void visit(meta.platform, meta.id))}>
                 <ExternalLink />
                 {displayPlatform(track) + '官方网页'}
               </button>
@@ -392,14 +402,11 @@ export function SongActions({
           {remove && (
             <button className="sheet-action danger" onClick={run(() => remove(track))}>
               <MinusCircle />
-              {removeLabel}
+              {fromQueue ? '从播放队列移除' : '从歌单移除'}
             </button>
           )}
         </div>
       </Modal>
-      {comments && <CommentsDialog song={comments} close={() => viewComments(undefined)} />}
-      {download && <DownloadSheet song={download} close={() => selectDownload(undefined)} />}
-      {collect && <Collect items={[collect]} close={() => set(undefined)} />}
     </>
   )
 }
@@ -418,34 +425,12 @@ export function Modal({
   toolbar?: ReactNode
 }) {
   const dialog = useRef<HTMLDialogElement>(null)
-  const pulled = useRef(0)
+  const pull = usePullDown(dialog, close)
   useEffect(() => {
     const d = dialog.current
     d?.showModal()
     return () => d?.close()
   }, [])
-  // Touch layouts present the dialog as a bottom sheet: pulling its handle down dismisses it.
-  const pull = (y: number) => {
-    const d = dialog.current
-    if (!d) return
-    const move = (e: PointerEvent) => {
-      pulled.current = Math.max(0, e.clientY - y)
-      d.style.transition = 'none'
-      d.style.translate = pulled.current + 'px'
-    }
-    const end = () => {
-      window.removeEventListener('pointermove', move)
-      window.removeEventListener('pointerup', end)
-      window.removeEventListener('pointercancel', end)
-      d.style.transition = 'translate 0.26s var(--settle)'
-      d.style.translate = ''
-      if (pulled.current > 90) close()
-      pulled.current = 0
-    }
-    window.addEventListener('pointermove', move)
-    window.addEventListener('pointerup', end)
-    window.addEventListener('pointercancel', end)
-  }
   return (
     <dialog
       ref={dialog}
@@ -462,7 +447,7 @@ export function Modal({
         }
       }}
     >
-      <span className="sheet-handle" onPointerDown={(e) => pull(e.clientY)} aria-hidden />
+      <span className="sheet-handle" {...pull} aria-hidden />
       <header>
         <h2>{title}</h2>
         <Icon title="关闭" onClick={close}>

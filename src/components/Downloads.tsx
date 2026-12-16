@@ -231,7 +231,7 @@ export function Downloads() {
       {!items.length ? (
         <div className="empty">
           <Download />
-          点击在线歌曲旁的下载按钮，选择音质
+          在歌曲操作中选择下载和音质
         </div>
       ) : (
         <div className="download-items">

@@ -1,0 +1,384 @@
+/* The artwork, lyrics and comments share a flexible stage. Playback stays in reach. */
+.handheld .phone-listening {
+  z-index: 40;
+  grid-template-rows: 60px minmax(0, 1fr);
+  padding: var(--safe-top) var(--safe-side) var(--dock-edge);
+  transition: translate 0.3s var(--settle);
+  animation: sheet-in 0.42s var(--settle);
+}
+.phone-listening .listening-bg img {
+  opacity: 0.35;
+  filter: blur(64px) saturate(140%);
+}
+.light .phone-listening .listening-bg img {
+  opacity: 0.26;
+}
+.phone-listening .listening-bg:after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(transparent 40%, color-mix(in srgb, var(--base) 58%, transparent));
+}
+.phone-listening-header,
+.phone-info,
+.phone-modes,
+.phone-volume,
+.player-pull span,
+.phone-modes button {
+  display: flex;
+  align-items: center;
+}
+.phone-listening-header {
+  justify-content: space-between;
+  padding: 0 var(--gutter);
+  gap: 8px;
+}
+.phone-listening-header .icon {
+  width: 44px;
+  height: 44px;
+  background: var(--field);
+  color: var(--text);
+  box-shadow: inset 0 0 0 1px var(--edge);
+}
+.phone-listening-header .icon svg {
+  width: 23px;
+  height: 23px;
+}
+.player-pull {
+  height: 100%;
+  flex: 1;
+  display: grid;
+  place-items: center;
+  align-content: center;
+  gap: 6px;
+  touch-action: none;
+}
+.player-pull i {
+  width: 38px;
+  height: 5px;
+  background: var(--muted);
+  opacity: 0.38;
+  border-radius: 999px;
+}
+.player-pull span {
+  gap: 7px;
+  color: var(--sub);
+  font-size: 13px;
+  font-weight: 550;
+}
+.player-pull canvas {
+  width: 18px;
+  height: 16px;
+}
+.phone-stage {
+  display: grid;
+  min-height: 0;
+  min-width: 0;
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-rows: minmax(0, 1fr) auto;
+  padding: 0 var(--gutter);
+  gap: clamp(9px, 1.8dvh, 24px);
+  margin: 0 auto;
+  width: min(100%, 720px);
+}
+.phone-artwork {
+  min-height: 0;
+  min-width: 0;
+  position: relative;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-rows: minmax(0, 1fr);
+  container-type: size;
+}
+.phone-artwork .turntable {
+  width: min(70vw, 36vh);
+  width: min(84cqw, 83cqh, 495px);
+  align-self: center;
+  justify-self: center;
+  margin: 0;
+}
+.phone-listening .record,
+.phone-info .record-info {
+  touch-action: pan-y;
+}
+.handheld .phone-artwork .listening-pane {
+  padding: 0;
+  align-self: stretch;
+}
+.phone-artwork .comment-panel {
+  border-radius: 22px;
+  background: var(--field);
+  backdrop-filter: none;
+}
+.phone-artwork .lyrics button {
+  font-size: clamp(22px, 6.55vw, 36px);
+  line-height: 1.45;
+  text-align: left;
+  transform-origin: left center;
+  padding: clamp(10px, 2.3cqh, 20px) 4px;
+}
+.phone-artwork .lyrics button.near {
+  opacity: 0.56;
+  filter: none;
+}
+.phone-artwork .lyrics button.mid {
+  opacity: 0.4;
+  filter: blur(0.4px);
+}
+.phone-artwork .lyric-return {
+  bottom: 0;
+  right: 4px;
+  min-height: 42px;
+}
+.phone-artwork .instrumental {
+  gap: 12px;
+  max-height: 100%;
+  overflow: auto;
+}
+.phone-artwork .instrumental canvas {
+  max-height: 38cqh;
+}
+.phone-artwork .instrumental button {
+  min-height: 44px;
+}
+.phone-console {
+  min-width: 0;
+  width: min(100%, 540px);
+  margin: auto;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: clamp(8px, 1.8dvh, 22px);
+  padding: 0 5px 8px;
+}
+.phone-info {
+  gap: 14px;
+}
+.phone-info .record-info {
+  text-align: center;
+}
+.phone-info h2 {
+  font-size: clamp(21px, 5.9vw, 28px);
+  line-height: 1.35;
+  letter-spacing: -0.03em;
+  font-weight: 700;
+}
+.phone-info p {
+  margin: 4px 0 0;
+  font-size: clamp(14px, 3.7vw, 17px);
+  line-height: 1.4;
+}
+.phone-info .return-art {
+  flex: none;
+}
+.phone-info .return-art .art {
+  width: 50px;
+  height: 50px;
+  border-radius: 12px;
+  box-shadow: 0 4px 12px #10102022;
+}
+.phone-stage:not([data-panel='cover']) .record-info {
+  text-align: left;
+}
+.phone-stage:not([data-panel='cover']) .record-info h2 {
+  font-size: 18px;
+}
+.phone-stage:not([data-panel='cover']) .record-info p {
+  font-size: 13px;
+  margin-top: 1px;
+}
+.phone-console .transport {
+  gap: clamp(8px, 1.9dvh, 24px);
+}
+.phone-console .timeline {
+  order: -1;
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  grid-template-rows: 32px auto;
+  gap: 0;
+}
+.phone-console .timeline span {
+  display: block;
+  font-size: 12px;
+  text-align: left;
+  line-height: 1.2;
+}
+.phone-console .timeline span:last-child {
+  text-align: right;
+}
+.handheld input[type='range'] {
+  touch-action: pan-y;
+  height: 32px;
+}
+.phone-console .timeline input[type='range'] {
+  grid-column: 1/-1;
+  grid-row: 1;
+}
+.handheld input[type='range']::-webkit-slider-runnable-track {
+  height: 5px;
+  border-radius: 999px;
+}
+.handheld input[type='range']::-webkit-slider-thumb {
+  width: 15px;
+  height: 15px;
+  margin-top: -5px;
+  box-shadow: 0 1px 4px #100f242b;
+}
+.phone-console .buttons {
+  justify-content: space-between;
+  gap: 0;
+}
+.phone-console .buttons .icon {
+  display: inline-grid;
+  width: 46px;
+  height: 46px;
+}
+.phone-console .buttons .loved {
+  color: #ed5889;
+}
+.phone-console .buttons .play {
+  width: clamp(58px, 8.7dvh, 78px);
+  height: clamp(58px, 8.7dvh, 78px);
+  box-shadow: 0 8px 24px #120a3129;
+  color: var(--base);
+  background: var(--text);
+}
+.phone-console .buttons .play svg {
+  width: 43%;
+  height: 43%;
+}
+.phone-console .buttons .skip svg {
+  width: 26px;
+  height: 26px;
+}
+.phone-console .buttons :is(.favorite-button, .mode) svg {
+  width: 23px;
+  height: 23px;
+}
+.phone-modes {
+  width: min(100%, 360px);
+  justify-self: center;
+  gap: 6px;
+  justify-content: space-between;
+  margin-top: clamp(5px, 1.4dvh, 18px);
+}
+.phone-modes button {
+  flex: 1;
+  justify-content: center;
+  gap: 7px;
+  height: 45px;
+  padding: 0 6px;
+  font-size: 14px;
+  font-weight: 550;
+  white-space: nowrap;
+  color: var(--sub);
+  border-radius: 999px;
+}
+.phone-modes button[aria-pressed='true'] {
+  background: var(--chosen);
+  color: var(--accent);
+}
+.phone-modes button:active {
+  background: var(--field);
+}
+.phone-modes button svg {
+  width: 19px;
+  height: 19px;
+}
+.phone-volume {
+  gap: 14px;
+  padding: 8px 4px 18px;
+}
+.phone-volume small {
+  min-width: 37px;
+  text-align: end;
+  font-variant-numeric: tabular-nums;
+}
+@media (max-height: 690px) {
+  .handheld .phone-listening {
+    grid-template-rows: 50px minmax(0, 1fr);
+  }
+  .phone-stage,
+  .phone-console,
+  .phone-console .transport {
+    gap: 6px;
+  }
+  .phone-console {
+    padding-bottom: 0;
+  }
+  .phone-modes {
+    margin-top: 2px;
+  }
+  .phone-info h2 {
+    font-size: 20px;
+  }
+  .phone-info p {
+    margin-top: 0;
+    font-size: 13px;
+  }
+  .phone-info .return-art .art {
+    width: 44px;
+    height: 44px;
+  }
+}
+@media (orientation: landscape) and (min-width: 500px) {
+  .phone-stage {
+    width: min(100%, 1140px);
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    grid-template-rows: minmax(0, 1fr);
+    gap: 4vw;
+    padding: 0 var(--gutter) 4px;
+  }
+  .phone-console {
+    align-self: center;
+    max-height: 100%;
+    overflow: auto;
+    scrollbar-width: none;
+    padding: 0;
+  }
+  .phone-info h2 {
+    font-size: clamp(17px, 2.6vw, 26px);
+  }
+  .phone-artwork .lyrics button {
+    font-size: clamp(18px, 2.8vw, 35px);
+  }
+  .phone-modes button {
+    font-size: 13px;
+    gap: 4px;
+  }
+  .phone-console .buttons .icon {
+    width: 42px;
+    height: 44px;
+  }
+  .phone-console .buttons .play {
+    width: 54px;
+    height: 54px;
+  }
+  .phone-console .buttons .skip svg {
+    width: 22px;
+    height: 22px;
+  }
+  .phone-console .buttons :is(.favorite-button, .mode) svg {
+    width: 19px;
+    height: 19px;
+  }
+}
+@media (max-height: 380px), (max-width: 350px) {
+  .phone-modes button {
+    font-size: 12px;
+    gap: 4px;
+    padding: 0 2px;
+  }
+  .phone-console .buttons .icon {
+    width: 40px;
+  }
+  .phone-console .buttons .play {
+    width: 50px;
+    height: 50px;
+  }
+  .phone-info .record-info h2 {
+    font-size: 17px;
+  }
+  .phone-listening .phone-stage {
+    gap: 9px;
+  }
+}

@@ -1,6 +1,11 @@
+import { flushSync } from 'react-dom'
 import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties } from 'react'
 import {
   ChevronDown,
+  Ellipsis,
+  ListMusic,
+  FolderPlus,
+  Disc3,
   AudioLines,
   FileMusic,
   MessageCircle,
@@ -10,10 +15,13 @@ import {
   VolumeX,
   Music2,
 } from 'lucide-react'
-import { output, seek, usePlayer, loadLyrics, notify, toggle, prefer } from '../store'
+import { move, output, seek, usePlayer, loadLyrics, notify, toggle, prefer } from '../store'
 import { coverScale } from '../core/artwork'
-import { Icon, Range, time, useCover, useTrackCover } from './common'
+import { Modal, Icon, Range, time, useCover, useTrackCover } from './common'
 import { native } from '../adapters/platform'
+import { useHandheld, useSwipe, usePullDown } from './mobileGestures'
+import { PlayQueue } from './PlayQueue'
+import { Collect } from './CollectionDialogs'
 import { keyOf, remote, type SongMeta, type Line } from '../core/source-engine/types'
 import { Transport } from './FloatingPlayerDock'
 import { DownloadSheet } from './Downloads'
@@ -430,7 +438,189 @@ function DetailPane({
     </>
   )
 }
+function RecordView({
+  src,
+  playing,
+  touch = false,
+}: {
+  src?: string
+  playing: boolean
+  touch?: boolean
+}) {
+  const swipe = useSwipe(move)
+  return (
+    <div className="turntable">
+      <RecordPulse />
+      <button
+        className="record"
+        title={playing ? '暂停当前歌曲' : '播放当前歌曲'}
+        onClick={toggle}
+        {...(touch ? swipe : {})}
+        aria-label={playing ? '暂停当前歌曲' : '播放当前歌曲'}
+      >
+        <span className="record-spin">
+          <Cover src={src} key={src} />
+        </span>
+        <span className="spindle" aria-hidden />
+      </button>
+      <ToneArm />
+    </div>
+  )
+}
+
+function PlayerOptions({ close, importFile }: { close: () => void; importFile: () => void }) {
+  const track = usePlayer((s) => s.current)
+  const volume = usePlayer((s) => s.volume)
+  const status = usePlayer((s) => s.status)
+  const [action, setAction] = useState<'collect' | 'download'>()
+  if (action === 'collect') return <Collect items={[track]} close={close} />
+  if (action === 'download' && remote(track)) return <DownloadSheet song={track} close={close} />
+  return (
+    <Modal title="播放选项" close={close}>
+      {status && <p className="hint">{status}</p>}
+      <div className="phone-volume">
+        <Volume2 />
+        <Range label="播放音量" value={volume} change={(v) => prefer({ volume: v })} />
+        <small>{Math.round(volume * 100)}%</small>
+      </div>
+      <div className="sheet-actions">
+        {native && <CaptionButton labelled />}
+        <button
+          className="sheet-action"
+          onClick={() => {
+            flushSync(close)
+            importFile()
+          }}
+        >
+          <FileMusic />
+          导入本地歌词
+        </button>
+        <button className="sheet-action" onClick={() => setAction('collect')}>
+          <FolderPlus />
+          添加到歌单
+        </button>
+        {native && remote(track) && (
+          <button className="sheet-action" onClick={() => setAction('download')}>
+            <Download />
+            下载歌曲
+          </button>
+        )}
+      </div>
+    </Modal>
+  )
+}
+
+function PhoneListening({
+  src,
+  close,
+  root,
+}: {
+  src?: string
+  close: () => void
+  root: React.RefObject<HTMLDivElement | null>
+}) {
+  const t = usePlayer((s) => s.current)
+  const playing = usePlayer((s) => s.playing)
+  const [panel, select] = useState<'cover' | 'lyrics' | 'comments'>('cover')
+  const [sheet, setSheet] = useState<'queue' | 'options'>()
+  const input = useRef<HTMLInputElement>(null)
+  const pull = usePullDown(root, close)
+  const swipe = useSwipe(move)
+  const key = keyOf(t)
+  const importFile = () => input.current?.click()
+  const dismiss = () => setSheet(undefined)
+  const cover = panel === 'cover'
+  return (
+    <>
+      <header className="phone-listening-header">
+        <Icon title="收起播放页" onClick={close}>
+          <ChevronDown />
+        </Icon>
+        <div className="player-pull" {...pull}>
+          <i />
+          <span>
+            <Spectrum mini />
+            {panel === 'lyrics'
+              ? '同步歌词'
+              : panel === 'comments'
+                ? '歌曲评论'
+                : playing
+                  ? '正在播放'
+                  : '已暂停'}
+          </span>
+        </div>
+        <Icon title="播放选项" onClick={() => setSheet('options')}>
+          <Ellipsis />
+        </Icon>
+        <input
+          type="file"
+          hidden
+          ref={input}
+          accept=".lrc,.yrc,.krc"
+          onChange={(event) => {
+            const file = event.target.files?.[0]
+            event.target.value = ''
+            if (file)
+              void loadLyrics(file)
+                .then(() => select('lyrics'))
+                .catch(notify)
+          }}
+        />
+      </header>
+      <div className="phone-stage" data-panel={panel}>
+        <div className="phone-artwork">
+          {cover ? (
+            <RecordView key={key} src={src} playing={playing} touch />
+          ) : (
+            <DetailPane key={key} track={t} panel={panel} importFile={importFile} />
+          )}
+        </div>
+        <section className="phone-console" aria-label="播放控制">
+          <div className="phone-info">
+            {!cover && (
+              <button aria-label="回到封面" className="return-art" onClick={() => select('cover')}>
+                <Cover src={src} key={src} />
+              </button>
+            )}
+            <div className="record-info" key={key} {...swipe}>
+              <h2 className="truncate">{t.title}</h2>
+              <p className="truncate">
+                {t.artist}
+                {t.album ? ' · ' + t.album : ''}
+              </p>
+            </div>
+          </div>
+          <Transport track={t} />
+          <div className="phone-modes" role="group" aria-label="播放视图">
+            <button
+              aria-pressed={panel === 'lyrics'}
+              onClick={() => select(panel === 'lyrics' ? 'cover' : 'lyrics')}
+            >
+              {panel === 'lyrics' ? <Disc3 /> : <MicVocal />}
+              {panel === 'lyrics' ? '封面' : '歌词'}
+            </button>
+            <button
+              aria-pressed={panel === 'comments'}
+              onClick={() => select(panel === 'comments' ? 'cover' : 'comments')}
+            >
+              {panel === 'comments' ? <Disc3 /> : <MessageCircle />}
+              {panel === 'comments' ? '封面' : '评论'}
+            </button>
+            <button onClick={() => setSheet('queue')}>
+              <ListMusic />
+              队列
+            </button>
+          </div>
+        </section>
+      </div>
+      {sheet === 'queue' && <PlayQueue close={dismiss} />}
+      {sheet === 'options' && <PlayerOptions key={key} close={dismiss} importFile={importFile} />}
+    </>
+  )
+}
+
 export function Immersive({ close }: { close: () => void }) {
+  const handheld = useHandheld()
   const t = usePlayer((s) => s.current),
     url = usePlayer((s) => s.cover || s.current.cover),
     playing = usePlayer((s) => s.playing),
@@ -445,7 +635,9 @@ export function Immersive({ close }: { close: () => void }) {
   const importFile = () => input.current?.click()
   useLayoutEffect(() => {
     const previous = document.activeElement
-    const hidden = document.querySelectorAll<HTMLElement>('.shell>.sidebar,.shell>.main,.shell>.dock')
+    const hidden = document.querySelectorAll<HTMLElement>(
+      '.shell>.sidebar,.shell>.main,.shell>.dock,.shell>.phone-bottom',
+    )
     hidden.forEach((el) => {
       el.inert = true
     })
@@ -459,7 +651,7 @@ export function Immersive({ close }: { close: () => void }) {
   }, [])
   return (
     <div
-      className={'immersive' + (playing ? ' is-playing' : '')}
+      className={'immersive' + (handheld ? ' phone-listening' : '') + (playing ? ' is-playing' : '')}
       ref={root}
       tabIndex={-1}
       role="dialog"
@@ -472,94 +664,87 @@ export function Immersive({ close }: { close: () => void }) {
         <i />
         <i />
       </div>
-      <div className="listening-bar" data-tauri-drag-region>
-        <div className="listening-state" data-tauri-drag-region>
-          <Icon title="收起播放页" onClick={close}>
-            <ChevronDown />
-          </Icon>
-          <Spectrum mini />
-          <span>{playing ? '正在播放' : '已暂停'}</span>
-        </div>
-        <div className="listening-tabs" role="group" aria-label="歌曲详情视图" data-panel={panel}>
-          <button onClick={() => select('lyrics')} aria-pressed={panel === 'lyrics'}>
-            <MicVocal />
-            歌词
-          </button>
-          <button onClick={() => select('comments')} aria-pressed={panel === 'comments'}>
-            <MessageCircle />
-            评论
-          </button>
-        </div>
-        <div className="listening-tools">
-          <input
-            ref={input}
-            type="file"
-            hidden
-            accept=".lrc,.yrc,.krc"
-            onChange={(event) => {
-              const file = event.target.files?.[0]
-              event.target.value = ''
-              if (file)
-                void loadLyrics(file)
-                  .then(() => select('lyrics'))
-                  .catch(notify)
-            }}
-          />
-          <Icon title="导入本地歌词" onClick={importFile}>
-            <FileMusic />
-          </Icon>
-          {native && <CaptionButton />}
-          <WindowControls />
-        </div>
-      </div>
-      <div className="listening-grid">
-        <section className="big-disc" aria-label="播放控制">
-          <div className="turntable" key={key}>
-            <RecordPulse />
-            <button
-              className="record"
-              title={playing ? '暂停当前歌曲' : '播放当前歌曲'}
-              onClick={toggle}
-            >
-              <span className="record-spin" key={key}>
-                <Cover src={src} key={src} />
-              </span>
-              <span className="spindle" aria-hidden />
-            </button>
-            <ToneArm />
-          </div>
-          <div className="big-title">
-            <div key={key} className="record-info">
-              <h2 className="truncate" title={t.title}>
-                {t.title}
-              </h2>
-              <p className="truncate" title={t.artist + (t.album ? ' · ' + t.album : '')}>
-                {t.artist}
-                {t.album && ' · ' + t.album}
-              </p>
-            </div>
-            {native && remote(t) && (
-              <Icon title="下载当前歌曲" onClick={() => choose(t)}>
-                <Download />
+      {handheld ? (
+        <PhoneListening src={src} close={close} root={root} />
+      ) : (
+        <>
+          <div className="listening-bar" data-tauri-drag-region>
+            <div className="listening-state" data-tauri-drag-region>
+              <Icon title="收起播放页" onClick={close}>
+                <ChevronDown />
               </Icon>
-            )}
-            <Level />
+              <Spectrum mini />
+              <span>{playing ? '正在播放' : '已暂停'}</span>
+            </div>
+            <div className="listening-tabs" role="group" aria-label="歌曲详情视图" data-panel={panel}>
+              <button onClick={() => select('lyrics')} aria-pressed={panel === 'lyrics'}>
+                <MicVocal />
+                歌词
+              </button>
+              <button onClick={() => select('comments')} aria-pressed={panel === 'comments'}>
+                <MessageCircle />
+                评论
+              </button>
+            </div>
+            <div className="listening-tools">
+              <input
+                ref={input}
+                type="file"
+                hidden
+                accept=".lrc,.yrc,.krc"
+                onChange={(event) => {
+                  const file = event.target.files?.[0]
+                  event.target.value = ''
+                  if (file)
+                    void loadLyrics(file)
+                      .then(() => select('lyrics'))
+                      .catch(notify)
+                }}
+              />
+              <Icon title="导入本地歌词" onClick={importFile}>
+                <FileMusic />
+              </Icon>
+              {native && <CaptionButton />}
+              <WindowControls />
+            </div>
           </div>
-          <Transport track={t} />
-          <div className="detail-badges">
-            {status && (
-              <>
-                <Music2 />
-                <span className="truncate" title={status}>
-                  {status}
-                </span>
-              </>
-            )}
+          <div className="listening-grid">
+            <section className="big-disc" aria-label="播放控制">
+              <RecordView key={key} src={src} playing={playing} />
+              <div className="big-title">
+                <div key={key} className="record-info">
+                  <h2 className="truncate" title={t.title}>
+                    {t.title}
+                  </h2>
+                  <p className="truncate" title={t.artist + (t.album ? ' · ' + t.album : '')}>
+                    {t.artist}
+                    {t.album && ' · ' + t.album}
+                  </p>
+                </div>
+                {native && remote(t) && (
+                  <Icon title="下载当前歌曲" onClick={() => choose(t)}>
+                    <Download />
+                  </Icon>
+                )}
+                <Level />
+              </div>
+              <Transport track={t} />
+              <div className="detail-badges">
+                {status && (
+                  <>
+                    <Music2 />
+                    <span className="truncate" title={status}>
+                      {status}
+                    </span>
+                  </>
+                )}
+              </div>
+            </section>
+            <DetailPane key={key} track={t} panel={panel} importFile={importFile} />
           </div>
-        </section>
-        <DetailPane key={key} track={t} panel={panel} importFile={importFile} />
-      </div>
-      {download && <DownloadSheet song={download} close={() => choose(undefined)} />}
+          {download && <DownloadSheet song={download} close={() => choose(undefined)} />}
+        </>
+      )}
     </div>
   )
 }

@@ -127,10 +127,63 @@ class MobileExtrasPlugin(private val activity: Activity) : Plugin(activity) {
     var readyHost: String? = null
   }
 
+  private var player: WebView? = null
+  private var previousInsets = ""
+
+  // Older Android WebViews don't expose CSS safe-area-insets. Pass only the
+  // overlap with the player, so insets already applied by its parent aren't doubled.
+  private fun updatePlayerInsets(web: WebView) {
+    if (web.width == 0 || web.height == 0) return
+    val insets = ViewCompat.getRootWindowInsets(web) ?: return
+    val bars = insets.getInsets(WindowInsetsCompat.Type.systemBars() or WindowInsetsCompat.Type.displayCutout())
+    val loc = IntArray(2)
+    web.getLocationInWindow(loc)
+    val density = web.resources.displayMetrics.density
+    val values = listOf(
+      bars.top - loc[1],
+      bars.right - (web.rootView.width - web.width - loc[0]),
+      bars.bottom - (web.rootView.height - web.height - loc[1]),
+      bars.left - loc[0],
+    ).map { (it.coerceAtLeast(0) / density).toInt() }
+    val signature = values.joinToString(",")
+    if (previousInsets == signature) return
+    previousInsets = signature
+    web.evaluateJavascript(
+      "['top','right','bottom','left'].forEach((side,i)=>document.documentElement.style.setProperty('--inset-'+side,[$signature][i]+'px'))",
+      null,
+    )
+  }
+
+  override fun load(webView: WebView) {
+    player = webView
+    webView.post {
+      backCallback.isEnabled = true
+      webView.addOnLayoutChangeListener { _, _, _, _, _, _, _, _, _ -> updatePlayerInsets(webView) }
+      updatePlayerInsets(webView)
+    }
+  }
+
+  override fun onWebViewHistoryChanged(webView: WebView) {
+    previousInsets = ""
+    webView.post { updatePlayerInsets(webView) }
+  }
+
   private val backCallback =
     object : OnBackPressedCallback(false) {
       override fun handleOnBackPressed() {
-        shown?.let { hide(it) }
+        val overlay = shown
+        if (overlay != null) {
+          hide(overlay)
+          return
+        }
+        val web = player ?: return
+        web.evaluateJavascript(
+          "window.dispatchEvent(new Event('lume-back',{cancelable:true}))"
+        ) { unhandled ->
+          if (unhandled == "true" && shown == null && !activity.isFinishing) {
+            activity.moveTaskToBack(true)
+          }
+        }
       }
     }
 
@@ -267,7 +320,7 @@ class MobileExtrasPlugin(private val activity: Activity) : Plugin(activity) {
     views[platform]?.container?.visibility = View.INVISIBLE
     if (shown == platform) {
       shown = null
-      backCallback.isEnabled = false
+      backCallback.isEnabled = player != null
     }
   }
 
@@ -590,7 +643,8 @@ class MobileExtrasPlugin(private val activity: Activity) : Plugin(activity) {
       viewport.web.destroy()
     }
     views.clear()
-    backCallback.isEnabled = false
+    player = null
+    backCallback.remove()
   }
 
   override fun onPause(activity: AppCompatActivity) {

@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import {
   LoaderCircle,
@@ -62,6 +62,8 @@ function PlatformAvatar({ url, name }: { url?: string; name?: string }) {
 export function Discover({ go, accounts }: { go: (id: string) => void; accounts: () => void }) {
   const [choice, setPlatform] = useState<Platform | undefined>(selected)
   const [hero, setHero] = useState(0)
+  const touch = useRef<{ x: number; y: number } | null>(null)
+  const swiped = useRef(false)
   const [busy, setBusy] = useState<string>()
   const sessions = useSites()
   const platform = choice ?? platforms.find((p) => sessions[p]?.logged) ?? 'netease'
@@ -159,7 +161,8 @@ export function Discover({ go, accounts }: { go: (id: string) => void; accounts:
                 title={label}
                 aria-label={label}
                 aria-pressed={platform === p}
-                onClick={() => {
+                onClick={(e) => {
+                  e.currentTarget.scrollIntoView({ block: 'nearest', inline: 'nearest' })
                   selected = p
                   setPlatform(p)
                 }}
@@ -172,7 +175,34 @@ export function Discover({ go, accounts }: { go: (id: string) => void; accounts:
         </div>
       </div>
       {dailyList || feature ? (
-        <section className="spotlight" key={platform + ':' + (dailyList?.id ?? feature.id)}>
+        <section
+          className="spotlight"
+          key={platform + ':' + (dailyList?.id ?? feature.id)}
+          onPointerDown={() => {
+            swiped.current = false
+          }}
+          onTouchStart={(e) => {
+            const t = e.touches[0]
+            touch.current =
+              slides.length > 1 && e.touches.length === 1 ? { x: t.clientX, y: t.clientY } : null
+          }}
+          onTouchEnd={(e) => {
+            if (!touch.current || slides.length < 2) return
+            const t = e.changedTouches[0]
+            const dx = t.clientX - touch.current.x
+            if (Math.abs(dx) > Math.max(45, Math.abs(t.clientY - touch.current.y) * 1.6)) {
+              swiped.current = true
+              setHero((active + slides.length + (dx < 0 ? 1 : -1)) % slides.length)
+            }
+            touch.current = null
+          }}
+          onClickCapture={(e) => {
+            if (swiped.current && e.detail) {
+              e.preventDefault()
+              e.stopPropagation()
+            }
+          }}
+        >
           {cover && <div className="spotlight-haze" style={{ backgroundImage: 'url(' + cover + ')' }} />}
           <div className="spotlight-info">
             <div className="spotlight-label">

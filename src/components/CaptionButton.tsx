@@ -152,7 +152,13 @@ export function useDesktopLyrics() {
   }, [])
 }
 
-export function CaptionButton({ compact = false }: { compact?: boolean }) {
+export function CaptionButton({
+  compact = false,
+  labelled = false,
+}: {
+  compact?: boolean
+  labelled?: boolean
+}) {
   const { mode, busy } = useCaptionMode()
   const title = mobile
     ? ios
@@ -167,6 +173,18 @@ export function CaptionButton({ compact = false }: { compact?: boolean }) {
       : mode === 'locked'
         ? '解锁桌面歌词'
         : '关闭桌面歌词'
+  if (labelled)
+    return (
+      <button
+        className="sheet-action"
+        aria-pressed={mode !== 'off'}
+        disabled={busy}
+        onClick={() => void changeMode(mode === 'open' ? 'off' : 'open')}
+      >
+        <span className="caption-symbol">词</span>
+        {title}
+      </button>
+    )
   return (
     <button
       type="button"
