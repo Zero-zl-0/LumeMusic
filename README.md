@@ -1,4 +1,4 @@
-# LumeMusic 0.4.5
+# LumeMusic 0.4.6
 
 Windows x64、Android 与 iOS 三端发布的跨平台聚合播放器。项目使用 React 19、严格模式 TypeScript 5、Tailwind CSS 4、Vite、Tauri 2、Zustand + Immer、TanStack Query 和 SQLite。页面展示的十首器乐曲在设备上合成。歌名、艺名、专辑和插图是为这个项目创作的演示内容。
 
@@ -12,7 +12,7 @@ Windows 安装了 WebView2 Runtime 后可以直接运行发布目录中的 `Lume
 
 源码、问题反馈和下载地址见 [Zero-zl-0/LumeMusic](https://github.com/Zero-zl-0/LumeMusic)。
 
-## 未发布
+## 0.4.6 网易云歌单同步、Android 滑动与 iOS 透明标题栏修复
 
 - 修复网易云音乐网页登录后点击「我的音乐」无法同步歌单：歌单读取改为调用账号歌单 API，不再依赖易变的网页 DOM。
 - 导入歌单弹窗新增提示：登录平台账号后，打开「我的音乐」即可自动导入自己的歌单。
