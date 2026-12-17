@@ -679,3 +679,36 @@
     grid-template-columns: repeat(6, minmax(0, 1fr));
   }
 }
+
+.handheld .playlist-grid {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 14px 10px;
+}
+.handheld .playlist-card .art {
+  border-radius: 13px;
+}
+.handheld .playlist-card strong {
+  margin: 6px 0 2px;
+  font-size: 12px;
+  line-height: 1.35;
+}
+.handheld .playlist-card small {
+  font-size: 10.5px;
+  line-height: 1.3;
+}
+@media (min-width: 560px) {
+  .handheld .playlist-grid {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 18px 14px;
+  }
+}
+@media (min-width: 760px) {
+  .handheld .playlist-grid {
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+  }
+}
+@media (min-width: 1020px) {
+  .handheld .playlist-grid {
+    grid-template-columns: repeat(6, minmax(0, 1fr));
+  }
+}

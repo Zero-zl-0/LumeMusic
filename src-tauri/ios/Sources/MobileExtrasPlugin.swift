@@ -345,6 +345,10 @@ class MobileExtrasPlugin: Plugin {
     // The page scrolls inside <main>. Keep the root view and player aligned
     // when the software keyboard opens or the device rotates.
     DispatchQueue.main.async {
+      // Configure the playback category before the first WKWebView media
+      // element starts, so background audio is not suspended by iOS.
+      let audio = AVAudioSession.sharedInstance()
+      try? audio.setCategory(.playback, mode: .default, options: [])
       webview.scrollView.bounces = false
       webview.scrollView.keyboardDismissMode = .interactive
       webview.scrollView.contentInsetAdjustmentBehavior = .never

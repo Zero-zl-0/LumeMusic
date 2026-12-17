@@ -15,7 +15,7 @@ import {
 import { Downloads } from './components/Downloads'
 import { desktop } from './adapters/platform'
 import { MobileLayout, useMobileNavigation } from './components/MobileLayout'
-import { useHandheld } from './components/mobileGestures'
+import { useHandheld, useHorizontalSwipe } from './components/mobileGestures'
 import { AmbientFluidBackground } from './components/AmbientFluidBackground'
 import { Sidebar, type Overlay, type Navigation } from './components/Sidebar'
 import { SearchResults } from './components/SearchResults'
@@ -363,6 +363,14 @@ function DailyPlaylist({ platform }: { platform: Platform }) {
 let lastChart: Platform = 'netease'
 function Charts() {
   const [platform, set] = useState<Platform>(() => lastChart)
+  const choose = (next: Platform) => {
+    lastChart = next
+    set(next)
+  }
+  const swipe = useHorizontalSwipe((direction) => {
+    const index = platforms.indexOf(platform)
+    choose(platforms[(index + direction + platforms.length) % platforms.length])
+  })
   const disabled = usePlayer((s) => s.disabled)
   const q = useQuery({
     queryKey: ['charts', platform, disabled],
@@ -377,7 +385,7 @@ function Charts() {
     },
   })
   return (
-    <>
+    <div className="charts-page" {...swipe}>
       <h1>排行榜</h1>
       <div className="tabs chart-tabs">
         {platforms.map((p) => (
@@ -385,8 +393,7 @@ function Charts() {
             key={p}
             className={platform === p ? 'chosen' : ''}
             onClick={(e) => {
-              lastChart = p
-              set(p)
+              choose(p)
               e.currentTarget.scrollIntoView({ inline: 'nearest', block: 'nearest' })
             }}
           >
@@ -409,7 +416,7 @@ function Charts() {
       ) : (
         <TrackList items={q.data} rank />
       )}
-    </>
+    </div>
   )
 }
 function AccountMix({ page }: { page: string }) {

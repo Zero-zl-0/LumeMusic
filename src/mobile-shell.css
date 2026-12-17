@@ -51,6 +51,7 @@
   height: 100%;
   width: min(100%, 1100px);
   margin: auto;
+  position: relative;
 }
 .handheld main {
   padding: 4px var(--gutter) var(--bottom-space);
@@ -59,6 +60,37 @@
   overflow-x: hidden;
   overscroll-behavior-y: contain;
   -webkit-overflow-scrolling: touch;
+}
+.handheld .phone-main > .phone-bar {
+  position: absolute;
+  z-index: 4;
+  top: 0;
+  left: 0;
+  right: 0;
+  background: transparent;
+}
+.handheld .phone-bar::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+  background: linear-gradient(
+    to bottom,
+    color-mix(in srgb, var(--base) 42%, transparent) 0%,
+    color-mix(in srgb, var(--base) 18%, transparent) 68%,
+    transparent 100%
+  );
+  -webkit-backdrop-filter: blur(24px) saturate(165%);
+  backdrop-filter: blur(24px) saturate(165%);
+  -webkit-mask-image: linear-gradient(to bottom, #000 58%, transparent 100%);
+  mask-image: linear-gradient(to bottom, #000 58%, transparent 100%);
+}
+.handheld .phone-main > main {
+  padding-top: 74px;
+}
+.handheld .phone-main > main.nested {
+  padding-top: 62px;
 }
 .handheld .phone-bar,
 .phone-tools,
@@ -580,6 +612,10 @@
   .phone-bar.nested {
     height: 48px;
   }
+  .handheld .phone-main > main,
+  .handheld .phone-main > main.nested {
+    padding-top: 52px;
+  }
   .handheld .phone-bar h1 {
     font-size: 23px;
   }
@@ -597,5 +633,12 @@
 @media (prefers-reduced-transparency: reduce) {
   .handheld .liquid {
     background: var(--base);
+  }
+  .handheld .phone-bar::before {
+    background: var(--base);
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+    -webkit-mask-image: none;
+    mask-image: none;
   }
 }

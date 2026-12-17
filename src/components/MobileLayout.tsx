@@ -396,7 +396,7 @@ export function MobileLayout({ router, overlay, modal, children }: ChromeProps) 
             </Icon>
           </div>
         </header>
-        <main ref={main} onScroll={down}>
+        <main ref={main} className={root ? undefined : 'nested'} onScroll={down}>
           {search ? (
             <MobileSearch input={input} nav={{ ...router, modal }}>
               {children}

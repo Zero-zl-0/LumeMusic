@@ -1,4 +1,5 @@
 import { timed } from '../core/source-engine/types'
+import { ios } from './platform'
 interface Deck {
   el: HTMLAudioElement
   gain?: GainNode
@@ -14,7 +15,11 @@ export class AudioOutput {
   private master?: GainNode
   wake() {
     try {
-      if (!this.context && typeof AudioContext !== 'undefined') {
+      // WebKit suspends AudioContext when an iPhone app enters the background.
+      // Keep iOS on the native HTMLAudioElement route so the media element can
+      // keep playing under UIBackgroundModes=audio; other platforms retain the
+      // Web Audio graph for fades and the visualizer.
+      if (!ios && !this.context && typeof AudioContext !== 'undefined') {
         const ctx = new AudioContext()
         const master = ctx.createGain()
         const analyser = ctx.createAnalyser()
@@ -71,13 +76,9 @@ export class AudioOutput {
       param.setValueAtTime(from, now)
       param.linearRampToValueAtTime(to, now + seconds)
     } else {
-      const start = performance.now()
-      const tick = () => {
-        const t = Math.min(1, (performance.now() - start) / (1000 * seconds))
-        deck.el.volume = (from + (to - from) * t) * this.volume
-        if (t < 1) deck.frame = requestAnimationFrame(tick)
-      }
-      tick()
+      // requestAnimationFrame is suspended in the background on iOS, so a
+      // JS-driven fade would leave the next background track stuck at 0.
+      deck.el.volume = to * this.volume
     }
   }
   async load(

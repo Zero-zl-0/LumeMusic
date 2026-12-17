@@ -43,6 +43,42 @@ export function useSwipe(swipe: (direction: -1 | 1) => void) {
   }
 }
 
+// Page-level platform swipes must not capture the pointer: buttons, cards and
+// links inside the page still need their normal click targets. Touch pointers
+// are implicitly captured by their target, so the events still bubble here.
+export function useHorizontalSwipe(swipe: (direction: -1 | 1) => void) {
+  const gesture = useRef<{ id: number; x: number; y: number } | undefined>(undefined)
+  const swiped = useRef(false)
+  return {
+    onPointerDown(e: PointerEvent<HTMLElement>) {
+      if (!e.isPrimary || e.button !== 0) return
+      swiped.current = false
+      gesture.current = { id: e.pointerId, x: e.clientX, y: e.clientY }
+    },
+    onPointerCancel() {
+      gesture.current = undefined
+    },
+    onPointerUp(e: PointerEvent<HTMLElement>) {
+      const start = gesture.current
+      if (!start || start.id !== e.pointerId) return
+      gesture.current = undefined
+      const dx = e.clientX - start.x
+      const dy = e.clientY - start.y
+      if (Math.abs(dx) > Math.max(48, Math.abs(dy) * 1.6)) {
+        swiped.current = true
+        swipe(dx < 0 ? 1 : -1)
+      }
+    },
+    onClickCapture(e: MouseEvent<HTMLElement>) {
+      if (swiped.current && e.detail) {
+        e.preventDefault()
+        e.stopPropagation()
+        swiped.current = false
+      }
+    },
+  }
+}
+
 // Only the handle owns this gesture. Scrolling lyrics, lists and sliders stays native.
 export function usePullDown(ref: RefObject<HTMLElement | null>, close: () => void) {
   const origin = useRef<{ y: number; id: number; time: number } | undefined>(undefined)

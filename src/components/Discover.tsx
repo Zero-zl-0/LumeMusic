@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import {
   LoaderCircle,
@@ -12,6 +12,7 @@ import {
   ListMusic,
 } from 'lucide-react'
 import { Art, useCover } from './common'
+import { useHorizontalSwipe } from './mobileGestures'
 import { native } from '../adapters/platform'
 import type { Recommendation } from '../adapters/official'
 import { dailyPlaylist, supportsDaily } from '../adapters/daily'
@@ -62,11 +63,17 @@ function PlatformAvatar({ url, name }: { url?: string; name?: string }) {
 export function Discover({ go, accounts }: { go: (id: string) => void; accounts: () => void }) {
   const [choice, setPlatform] = useState<Platform | undefined>(selected)
   const [hero, setHero] = useState(0)
-  const touch = useRef<{ x: number; y: number } | null>(null)
-  const swiped = useRef(false)
   const [busy, setBusy] = useState<string>()
   const sessions = useSites()
   const platform = choice ?? platforms.find((p) => sessions[p]?.logged) ?? 'netease'
+  const choosePlatform = (next: Platform) => {
+    selected = next
+    setPlatform(next)
+  }
+  const swipe = useHorizontalSwipe((direction) => {
+    const index = platforms.indexOf(platform)
+    choosePlatform(platforms[(index + direction + platforms.length) % platforms.length])
+  })
   const site = sessions[platform]
   const personal = !!site?.logged
   const checking =
@@ -147,7 +154,7 @@ export function Discover({ go, accounts }: { go: (id: string) => void; accounts:
   const loading = q.isFetching || daily.isFetching || site?.checking || (checking && !site?.problem)
   const openFeature = () => go(dailyList ? 'daily:' + platform : link(feature))
   return (
-    <div className="discovery">
+    <div className="discovery" {...swipe}>
       <div className="discover-head">
         <h1>发现音乐</h1>
         <div className="discover-tabs" role="group" aria-label="音乐平台">
@@ -163,8 +170,7 @@ export function Discover({ go, accounts }: { go: (id: string) => void; accounts:
                 aria-pressed={platform === p}
                 onClick={(e) => {
                   e.currentTarget.scrollIntoView({ block: 'nearest', inline: 'nearest' })
-                  selected = p
-                  setPlatform(p)
+                  choosePlatform(p)
                 }}
               >
                 {user?.logged && <PlatformAvatar url={user.avatar} name={user.nickname} />}
@@ -178,30 +184,6 @@ export function Discover({ go, accounts }: { go: (id: string) => void; accounts:
         <section
           className="spotlight"
           key={platform + ':' + (dailyList?.id ?? feature.id)}
-          onPointerDown={() => {
-            swiped.current = false
-          }}
-          onTouchStart={(e) => {
-            const t = e.touches[0]
-            touch.current =
-              slides.length > 1 && e.touches.length === 1 ? { x: t.clientX, y: t.clientY } : null
-          }}
-          onTouchEnd={(e) => {
-            if (!touch.current || slides.length < 2) return
-            const t = e.changedTouches[0]
-            const dx = t.clientX - touch.current.x
-            if (Math.abs(dx) > Math.max(45, Math.abs(t.clientY - touch.current.y) * 1.6)) {
-              swiped.current = true
-              setHero((active + slides.length + (dx < 0 ? 1 : -1)) % slides.length)
-            }
-            touch.current = null
-          }}
-          onClickCapture={(e) => {
-            if (swiped.current && e.detail) {
-              e.preventDefault()
-              e.stopPropagation()
-            }
-          }}
         >
           {cover && <div className="spotlight-haze" style={{ backgroundImage: 'url(' + cover + ')' }} />}
           <div className="spotlight-info">
