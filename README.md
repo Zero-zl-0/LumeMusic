@@ -1,4 +1,4 @@
-# LumeMusic 0.4.10
+# LumeMusic 0.5.0
 
 Windows x64、Android 与 iOS 三端发布的跨平台聚合播放器。项目使用 React 19、严格模式 TypeScript 5、Tailwind CSS 4、Vite、Tauri 2、Zustand + Immer、TanStack Query 和 SQLite。页面展示的十首器乐曲在设备上合成。歌名、艺名、专辑和插图是为这个项目创作的演示内容。
 
@@ -12,7 +12,7 @@ Windows 安装了 WebView2 Runtime 后可以直接运行发布目录中的 `Lume
 
 源码、问题反馈和下载地址见 [Zero-zl-0/LumeMusic](https://github.com/Zero-zl-0/LumeMusic)。
 
-## 未发布
+## 0.5.0 修复了一些bug
 
 - 修复旧版导入的网易云等歌单缺少 VIP 标记时，开启「仅播放 VIP 歌曲时使用洛雪音源解析」后这些 VIP 曲目无法播放：缺少 VIP 标记的曲目现在先尝试平台公开音源，没有可用地址时再回退洛雪音源；显式标记为非 VIP 的曲目行为不变。
 - 修复 iOS 点击播放后停在 0 秒无法播放：iOS 的 WKWebView 媒体元素无法稳定读取自定义协议的分段响应，iOS 改回通过 `media_bytes` 整首缓冲后再播放（与加入分段流式播放前的路径一致），Windows 与 Android 继续使用分段会话。
