@@ -1,0 +1,226 @@
+.modal-toolbar .settings-tabs {
+  width: 100%;
+  margin: 0;
+}
+.log-view {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 12px;
+  font-size: 14px;
+}
+.log-controls,
+.log-search,
+.log-search label,
+.log-levels,
+.log-meta,
+.log-more,
+.log-confirm div {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.log-controls strong {
+  margin-right: auto;
+  font-size: 14px;
+  font-variant-numeric: tabular-nums;
+}
+.log-view .sub {
+  font-size: 13px;
+  min-height: 36px;
+  gap: 5px;
+  padding: 7px 12px;
+}
+.log-danger {
+  color: var(--danger);
+}
+.log-view .log-danger.sub {
+  background: color-mix(in srgb, var(--danger) 8%, transparent);
+}
+.log-confirm,
+.log-result {
+  padding: 12px;
+  border-radius: 14px;
+  font-size: 13px;
+  background: var(--chosen);
+  overflow-wrap: anywhere;
+}
+.log-confirm div {
+  margin-top: 8px;
+  justify-content: flex-end;
+}
+.log-search label,
+.log-search select {
+  background: var(--field);
+  border: 1px solid var(--line);
+  border-radius: 13px;
+  min-height: 39px;
+  padding-inline: 11px;
+  color: var(--sub);
+}
+.log-search label {
+  flex: 1;
+  min-width: 0;
+}
+.log-search label:focus-within {
+  border-color: var(--accent);
+}
+.log-search input {
+  width: 100%;
+  min-width: 0;
+  background: none;
+  outline: 0;
+  color: var(--text);
+}
+.log-search select {
+  padding-inline: 9px;
+  font: inherit;
+  cursor: pointer;
+}
+.log-search option {
+  color: var(--text);
+  background: var(--base);
+}
+.log-search svg {
+  width: 17px;
+}
+.log-levels {
+  gap: 4px;
+}
+.log-levels button {
+  min-height: 32px;
+  padding-inline: 13px;
+  font-size: 13px;
+  border-radius: 99px;
+  color: var(--muted);
+}
+.log-levels button:hover {
+  background: var(--hover);
+}
+.log-levels [aria-pressed='true'] {
+  font-weight: 600;
+  background: var(--chosen);
+  color: var(--accent);
+}
+.log-entries {
+  position: relative;
+  height: clamp(170px, 41dvh, 430px);
+  overflow: auto;
+  overscroll-behavior: contain;
+  border-radius: 16px;
+  border: 1px solid var(--line);
+  background: var(--field);
+  user-select: text;
+  -webkit-user-select: text;
+}
+.log-entries article {
+  margin-inline: 15px;
+  padding: 12px 0;
+  border-bottom: 1px solid var(--line);
+  overflow-wrap: anywhere;
+}
+.log-entries article:last-child {
+  border-bottom: 0;
+}
+.log-meta,
+.log-entries small,
+.log-note {
+  font-size: 12px;
+  color: var(--muted);
+  line-height: 1.6;
+}
+.log-meta {
+  margin-bottom: 5px;
+}
+.log-meta strong {
+  color: var(--muted);
+  border-radius: 7px;
+  padding: 1px 7px;
+  background: color-mix(in srgb, currentColor 10%, transparent);
+}
+.log-meta strong[data-level='error'] {
+  color: var(--danger);
+}
+.log-meta strong[data-level='info'] {
+  color: var(--accent);
+}
+.log-meta strong[data-level='warn'] {
+  color: #ffc477;
+}
+.light .log-meta strong[data-level='warn'] {
+  color: #915410;
+}
+.log-meta time {
+  margin-left: auto;
+  font-variant-numeric: tabular-nums;
+}
+.log-entries p {
+  font-weight: 550;
+}
+.log-empty,
+.log-more {
+  justify-content: center;
+  gap: 7px;
+  color: var(--muted);
+}
+.log-empty {
+  display: grid;
+  place-content: center;
+  justify-items: center;
+  height: 100%;
+}
+.log-empty svg {
+  width: 28px;
+  height: 28px;
+}
+.log-more {
+  width: 100%;
+  min-height: 45px;
+  color: var(--accent);
+}
+.handheld .log-levels button {
+  flex: 1;
+  min-height: 38px;
+  padding: 0;
+}
+.handheld .log-view .sub,
+.handheld .log-search select,
+.handheld .log-search label {
+  min-height: 42px;
+}
+.handheld .log-search select {
+  font-size: 16px;
+}
+.handheld .log-entries {
+  height: clamp(180px, 43dvh, 500px);
+}
+@media (max-width: 420px) {
+  .log-view {
+    gap: 9px;
+  }
+  .log-controls,
+  .log-search {
+    gap: 5px;
+  }
+  .log-controls strong,
+  .log-meta {
+    font-size: 12px;
+  }
+  .log-view .sub {
+    padding-inline: 9px;
+  }
+  .log-entries article {
+    margin-inline: 11px;
+  }
+  .log-search select,
+  .log-search label {
+    padding-inline: 6px;
+  }
+}
+@media (max-width: 354px) {
+  .log-controls svg {
+    display: none;
+  }
+  .log-meta {
+    font-size: 11px;
+  }
+}

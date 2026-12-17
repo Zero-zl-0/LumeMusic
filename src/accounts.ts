@@ -1,3 +1,4 @@
+import { log } from './core/diagnostics'
 import { create } from 'zustand'
 import { native } from './adapters/platform'
 import { openPlatform, platformLists, platformLogin, type Profile } from './adapters/sites'
@@ -30,7 +31,11 @@ function applyProfile(p: Platform, profile: Profile) {
   const identity = profile.account || profile.nickname || profile.avatar
   const previous = current?.account || current?.nickname || current?.avatar
   const changed = current?.logged !== profile.logged || previous !== identity
-  if (changed) watched.get(p)?.seen.clear()
+  if (changed) {
+    watched.get(p)?.seen.clear()
+    if (profile.logged || current?.logged)
+      log('info', 'account', profile.logged ? '已识别登录状态' : '账号已退出', { platform: p })
+  }
   useSites.setState({
     [p]: {
       open: current?.open ?? false,
@@ -58,6 +63,7 @@ export async function restoreProfile(p: Platform, force = false) {
     const profile = await platformLogin(p, true)
     if (!watched.has(p)) applyProfile(p, profile)
   } catch (error) {
+    log('warn', 'account', '恢复平台会话失败', { platform: p }, error)
     if (!watched.has(p))
       useSites.setState({ [p]: { ...useSites.getState()[p], checking: false, problem: message(error) } })
   }
@@ -73,6 +79,7 @@ export async function visit(p: Platform, id?: string) {
       void scan(p)
     } else if (!id) void scan(p)
   } catch (error) {
+    log('warn', 'account', '打开平台网页失败', { platform: p }, error)
     notify(error)
   }
 }
@@ -105,7 +112,7 @@ export async function scan(p: Platform, force = false) {
         notify(names[p] + ' · 已退出登录')
       }
     } catch (error) {
-      console.warn('登录状态检测失败', p, error)
+      log('warn', 'account', '登录状态检测失败', { platform: p }, error)
       return
     }
     if (!logged) {
@@ -147,16 +154,23 @@ export async function scan(p: Platform, force = false) {
         const synced = [...new Set([...(current?.synced ?? []), 'sync:' + p + ':' + playlistId])]
         useSites.setState({ [p]: { ...current, synced } })
         saved++
-      } catch {
+      } catch (error) {
+        log('warn', 'account', '读取平台歌单失败', { platform: p }, error)
         failed++
       }
       observer.seen.add(playlistId)
     }
+    log(failed ? 'warn' : 'info', 'account', '平台歌单同步完成', {
+      platform: p,
+      count: saved + failed,
+      failed,
+    })
     const result =
       '已同步 ' + saved + ' 个歌单' + (failed ? '，' + failed + ' 个无法读取，可手动重试' : '')
     set(p, result)
     notify(names[p] + ' · ' + result)
   } catch (error) {
+    log('warn', 'account', '同步平台信息失败', { platform: p }, error)
     set(p, message(error))
   } finally {
     observer.running = false

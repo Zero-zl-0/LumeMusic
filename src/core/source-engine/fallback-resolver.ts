@@ -44,6 +44,7 @@ export type ResolutionOptions = {
   lxVipOnly?: boolean
   indexes?: SearchProvider[]
   onAttempt?: (source: ISourcePlugin, candidate: SongMeta) => void
+  onFailure?: (source: ISourcePlugin, candidate: SongMeta, quality: Quality, error: unknown) => void
   onLXFailure?: (reason: string) => void
 }
 export async function* resolveStreams(
@@ -97,12 +98,14 @@ export async function* resolveStreams(
         (!isLX && candidate.preview) ||
         (stream.duration && song.duration && stream.duration < song.duration - 3)
       ) {
+        options.onFailure?.(source, candidate, q, '仅返回试听片段')
         if (isLX) options.onLXFailure?.('LX 仅返回试听片段')
         preview ??= { ...item, stream: { ...stream, preview: true } }
       } else return item
     } catch (error) {
       signal?.throwIfAborted()
       if (group?.aborted) return
+      options.onFailure?.(source, candidate, q, error)
       if (isLX)
         options.onLXFailure?.(
           error instanceof Error && error.message.includes('超时') ? 'LX 解析超时' : 'LX 未返回可用地址',

@@ -1,3 +1,4 @@
+import { log } from './core/diagnostics'
 import { lazy, Suspense, useEffect, useRef, useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import {
@@ -542,7 +543,7 @@ function App() {
   useEffect(() => {
     if (!native || desktop) return
     void syncBackgroundPlayback(backgroundPlaying, backgroundTrack.title, backgroundTrack.artist).catch(
-      () => undefined,
+      (error) => log('warn', 'app', '后台播放状态同步失败', {}, error),
     )
   }, [backgroundPlaying, backgroundTrack.id, backgroundTrack.title, backgroundTrack.artist])
   useEffect(() => {
@@ -554,7 +555,7 @@ function App() {
     void init()
     const id = setInterval(tick, 100)
     const frame = bindFrame(() => state().closeToTray).catch((error) => {
-      console.warn(error)
+      log('warn','app','窗口事件绑定失败',{},error)
       return () => {}
     })
     const media = bindMedia({
@@ -574,7 +575,7 @@ function App() {
         !e.altKey &&
         !e.shiftKey &&
         !e.metaKey &&
-        !(e.target instanceof HTMLElement && e.target.closest('input,textarea,button,dialog'))
+        !(e.target instanceof HTMLElement && e.target.closest('input,textarea,select,button,dialog'))
       ) {
         e.preventDefault()
         toggle()

@@ -1,3 +1,4 @@
+import { log } from '../core/diagnostics'
 import { invoke, isTauri } from '@tauri-apps/api/core'
 import { invokeRequest } from './request'
 import { getCurrentWindow } from '@tauri-apps/api/window'
@@ -16,7 +17,22 @@ export const desktop = native && !mobile
 export const mac = !appleTouch && /Macintosh|Mac OS X/i.test(navigator.userAgent)
 export const http: Http = async (request, signal) => {
   if (!native) throw new Error('在线音源需要在 LumeMusic 桌面端或移动端使用')
-  return invokeRequest<HttpReply>('http_proxy', { request }, signal)
+  const started = performance.now()
+  try {
+    const result = await invokeRequest<HttpReply>('http_proxy', { request }, signal)
+    const elapsed = performance.now() - started
+    if (result.status >= 400 || elapsed >= 3000) {
+      log('warn', 'network', result.status >= 400 ? '代理请求返回异常' : '代理请求响应较慢', {
+        status: result.status,
+        elapsed,
+      })
+    }
+    return result
+  } catch (error) {
+    if (!signal?.aborted)
+      log('warn', 'network', '代理请求失败', { elapsed: performance.now() - started }, error)
+    throw error
+  }
 }
 export async function media(url: string, cover = false, timeoutMs?: number, signal?: AbortSignal) {
   if (!native) throw new Error('在线媒体需要原生客户端')
@@ -58,12 +74,12 @@ export async function bindFrame(toTray: () => boolean) {
   const sync = async () => document.documentElement.classList.toggle('is-max', await win.isMaximized())
   await sync()
   const resize = await win.onResized(() => {
-    void sync().catch(console.warn)
+    void sync().catch((error) => log('warn', 'app', '窗口状态同步失败', {}, error))
   })
   const close = await win.onCloseRequested((e) => {
     if (toTray()) {
       e.preventDefault()
-      void win.hide().catch(console.warn)
+      void win.hide().catch((error) => log('warn', 'app', '隐藏窗口失败', {}, error))
     }
   })
   return () => {
@@ -97,7 +113,7 @@ export async function bindMedia(controls: {
         })
         registered.push(key)
       } catch (error) {
-        console.warn('媒体键注册失败', key, error)
+        log('warn', 'app', '媒体键注册失败', {}, error)
       }
     }
   }
@@ -126,7 +142,7 @@ export function bindPlaybackShortcuts(
       try {
         await unregister(shortcut)
       } catch (error) {
-        console.warn('撤销快捷键失败', shortcut, error)
+        log('warn', 'app', '撤销快捷键失败', {}, error)
       }
     }
     shortcutKeys = []
@@ -159,6 +175,7 @@ export function bindPlaybackShortcuts(
         })
         shortcutKeys.push(shortcut)
       } catch (error) {
+        log('warn', 'app', '快捷键注册失败', {}, error)
         failures.push({
           action,
           shortcut,
@@ -266,7 +283,7 @@ async function openBlobs() {
   try {
     await migrateAudioDatabase(current)
   } catch (error) {
-    console.warn('本地音乐索引迁移失败', error)
+    log('error', 'library', '本地音乐索引迁移失败', {}, error)
   }
   return current
 }

@@ -1,3 +1,4 @@
+import { log } from '../core/diagnostics'
 import { useRef, useState } from 'react'
 import { useQueryClient } from '@tanstack/react-query'
 import { Import } from 'lucide-react'
@@ -15,6 +16,8 @@ export function PlaylistImportModal({ close, go }: { close: () => void; go: (p: 
   const query = useQueryClient()
   async function start() {
     const abort = new AbortController()
+    const started = performance.now()
+    let platform: Platform | undefined
     controller.current = abort
     fail('')
     report(0)
@@ -24,6 +27,7 @@ export function PlaylistImportModal({ close, go }: { close: () => void; go: (p: 
         hint,
         async (url) => (await http({ url })).url,
       )
+      platform = target.platform
       abort.signal.throwIfAborted()
       if (target.code) throw new Error('请将酷狗码在酷狗中打开，复制公开歌单网址后导入')
       if (!native)
@@ -43,6 +47,11 @@ export function PlaylistImportModal({ close, go }: { close: () => void; go: (p: 
         report,
         abort.signal,
       )
+      log('info', 'library', '歌单导入完成', {
+        platform,
+        count: list.tracks.length,
+        elapsed: performance.now() - started,
+      })
       go(list.id)
       close()
       notify(
@@ -53,6 +62,7 @@ export function PlaylistImportModal({ close, go }: { close: () => void; go: (p: 
       )
     } catch (e) {
       if (!abort.signal.aborted) {
+        log('error', 'library', '导入歌单失败', { platform, elapsed: performance.now() - started }, e)
         fail(message(e))
         report(undefined)
       }

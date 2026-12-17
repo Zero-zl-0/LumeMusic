@@ -9,6 +9,7 @@ import { names, platforms, qualities } from '../core/source-engine/types'
 import { checkForUpdate, useUpdate } from '../update'
 import { ShortcutSettings } from './ShortcutSettings'
 import { SourceManagerContent } from './SourceManagerModal'
+import { LogViewer } from './LogViewer'
 import { UpdateSourceTabs } from './UpdateSourceTabs'
 const author = 'https://github.com/Zero-zl-0'
 const repository = 'https://github.com/Zero-zl-0/LumeMusic'
@@ -24,9 +25,9 @@ export function About({ close }: { close: () => void }) {
         </div>
       </div>
       <p className="hint">
-        LumeMusic
-        是一个 Windows 首发的跨平台聚合播放器，支持在线检索、洛雪音源、本地音乐与歌单管理。项目在
-        GitHub 开源，欢迎反馈问题和建议。
+        LumeMusic 是一个 Windows
+        首发的跨平台聚合播放器，支持在线检索、洛雪音源、本地音乐与歌单管理。项目在 GitHub
+        开源，欢迎反馈问题和建议。
       </p>
       <div className="actions">
         <button className="sub" onClick={() => link(author)}>
@@ -109,7 +110,7 @@ export function Settings({
   about: () => void
 }) {
   const updating = useUpdate((s) => s.checking)
-  const [section, setSection] = useState<'general' | 'sources'>('general')
+  const [section, setSection] = useState<'general' | 'sources' | 'logs'>('general')
   const light = usePlayer((s) => s.light),
     fade = usePlayer((s) => s.crossfade),
     level = usePlayer((s) => s.quality),
@@ -124,148 +125,165 @@ export function Settings({
     volume = usePlayer((s) => s.volume),
     sync = usePlayer((s) => s.autoSync),
     autoUpdate = usePlayer((s) => s.autoUpdate)
+  const sections = [
+    { id: 'general', label: '常规' },
+    { id: 'sources', label: '账号与音源' },
+    { id: 'logs', label: '运行日志' },
+  ] as const
+  const tabs = (
+    <div className="settings-tabs" role="tablist" aria-label="设置分类">
+      {sections
+        .filter((item) => mobile || item.id !== 'sources')
+        .map(({ id, label }) => (
+          <button
+            key={id}
+            role="tab"
+            aria-selected={section === id}
+            className={section === id ? 'chosen' : ''}
+            onClick={(event) => {
+              event.currentTarget.closest('dialog')?.querySelector('.modal-body')?.scrollTo(0, 0)
+              setSection(id)
+            }}
+          >
+            {label}
+          </button>
+        ))}
+    </div>
+  )
   return (
-    <Modal title="设置" close={close} wide>
-      {mobile && (
-        <div className="settings-tabs" role="tablist" aria-label="设置分类">
-          <button
-            role="tab"
-            aria-selected={section === 'general'}
-            className={section === 'general' ? 'chosen' : ''}
-            onClick={() => setSection('general')}
-          >
-            常规
-          </button>
-          <button
-            role="tab"
-            aria-selected={section === 'sources'}
-            className={section === 'sources' ? 'chosen' : ''}
-            onClick={() => setSection('sources')}
-          >
-            账号与音源
-          </button>
+    <Modal title="设置" close={close} wide toolbar={tabs}>
+      {section === 'logs' ? (
+        <LogViewer />
+      ) : (
+        <div className="options" key={section}>
+          {mobile && section === 'sources' ? (
+            <>
+              <h3>平台账号</h3>
+              <AccountSettings />
+              <h3>音源</h3>
+              <SourceManagerContent />
+            </>
+          ) : (
+            <>
+              <h3>{desktop ? '外观与窗口' : '外观'}</h3>
+              <Toggle label="浅色模式" on={light} toggle={() => prefer({ light: !light })} />
+              <Toggle
+                label="界面动效与音乐律动"
+                on={motion}
+                toggle={() => prefer({ motion: !motion })}
+              />
+              {desktop && (
+                <Toggle
+                  label="关闭主窗口时隐藏到托盘"
+                  on={tray}
+                  toggle={() => prefer({ closeToTray: !tray })}
+                />
+              )}
+              <h3>播放</h3>
+              <div className="option">
+                在线音质
+                <div className="tabs">
+                  {qualities.map((q) => (
+                    <button
+                      key={q}
+                      disabled={loadingAudio}
+                      className={q === level ? 'chosen' : ''}
+                      onClick={() => quality(q)}
+                    >
+                      {q === 'hires' ? 'Hi-Res' : q.toUpperCase()}
+                    </button>
+                  ))}
+                </div>
+              </div>
+              <div className="option">
+                播放音量
+                <div className="level">
+                  <Range label="播放音量" value={volume} change={(v) => prefer({ volume: v })} />
+                  <small>{Math.round(volume * 100)}%</small>
+                </div>
+              </div>
+              <div className="option">
+                交叉淡化
+                <div className="level">
+                  <Range
+                    label="交叉淡化"
+                    value={fade}
+                    max={6}
+                    step={0.5}
+                    change={(v) => prefer({ crossfade: v })}
+                  />
+                  <small>{fade} 秒</small>
+                </div>
+              </div>
+              <Toggle
+                label="播放失败时自动跨平台换源"
+                on={fallback}
+                toggle={() => prefer({ fallback: !fallback })}
+              />
+              <Toggle
+                label="在线歌曲仅使用洛雪音源播放"
+                on={lxOnly}
+                toggle={() => prefer({ lxOnly: !lxOnly })}
+              />
+              <Toggle
+                label="仅播放 VIP 歌曲时使用洛雪音源解析"
+                on={lxVipOnly}
+                toggle={() => prefer({ lxVipOnly: !lxVipOnly })}
+              />
+              {!mobile && <ShortcutSettings />}
+              <h3>资料库与账号</h3>
+              <Toggle
+                label="记录搜索历史"
+                on={recordSearch}
+                toggle={() => prefer({ recordSearch: !recordSearch })}
+              />
+              <Toggle label="记录播放历史" on={record} toggle={() => prefer({ record: !record })} />
+              {native && !mobile && (
+                <>
+                  <Toggle
+                    label="自动同步网页可见歌单"
+                    on={sync}
+                    toggle={() => prefer({ autoSync: !sync })}
+                  />
+                  <button className="sub" onClick={accounts}>
+                    <UserRound />
+                    管理平台账号
+                  </button>
+                </>
+              )}
+              <h3>版本与关于</h3>
+              <div className="option">
+                更新源
+                <UpdateSourceTabs />
+              </div>
+              <small className="update-source-hint">{updateSourceHint}</small>
+              {mobile && !ios && (
+                <Toggle
+                  label="检查到新版本后自动下载并安装"
+                  on={autoUpdate}
+                  toggle={() => prefer({ autoUpdate: !autoUpdate })}
+                />
+              )}
+              <div className="update-links">
+                <button
+                  className="sub"
+                  disabled={updating}
+                  onClick={() => void checkForUpdate(true)}
+                  title="从 GitHub 检查是否有新版本"
+                >
+                  <RefreshCw className={updating ? 'animate-spin' : ''} />
+                  {updating ? '正在检查更新' : '检查更新'}
+                </button>
+                <button className="sub" onClick={about} title="查看作者信息">
+                  <CircleUserRound />
+                  关于作者
+                </button>
+              </div>
+              <small className="version">LumeMusic {__APP_VERSION__}</small>
+            </>
+          )}
         </div>
       )}
-      <div className="options">
-        {mobile && section === 'sources' ? (
-          <>
-            <h3>平台账号</h3>
-            <AccountSettings />
-            <h3>音源</h3>
-            <SourceManagerContent />
-          </>
-        ) : (
-          <>
-        <h3>{desktop ? '外观与窗口' : '外观'}</h3>
-        <Toggle label="浅色模式" on={light} toggle={() => prefer({ light: !light })} />
-        <Toggle label="界面动效与音乐律动" on={motion} toggle={() => prefer({ motion: !motion })} />
-        {desktop && (
-          <Toggle
-            label="关闭主窗口时隐藏到托盘"
-            on={tray}
-            toggle={() => prefer({ closeToTray: !tray })}
-          />
-        )}
-        <h3>播放</h3>
-        <div className="option">
-          在线音质
-          <div className="tabs">
-            {qualities.map((q) => (
-              <button
-                key={q}
-                disabled={loadingAudio}
-                className={q === level ? 'chosen' : ''}
-                onClick={() => quality(q)}
-              >
-                {q === 'hires' ? 'Hi-Res' : q.toUpperCase()}
-              </button>
-            ))}
-          </div>
-        </div>
-        <div className="option">
-          播放音量
-          <div className="level">
-            <Range label="播放音量" value={volume} change={(v) => prefer({ volume: v })} />
-            <small>{Math.round(volume * 100)}%</small>
-          </div>
-        </div>
-        <div className="option">
-          交叉淡化
-          <div className="level">
-            <Range
-              label="交叉淡化"
-              value={fade}
-              max={6}
-              step={0.5}
-              change={(v) => prefer({ crossfade: v })}
-            />
-            <small>{fade} 秒</small>
-          </div>
-        </div>
-        <Toggle
-          label="播放失败时自动跨平台换源"
-          on={fallback}
-          toggle={() => prefer({ fallback: !fallback })}
-        />
-        <Toggle
-          label="在线歌曲仅使用洛雪音源播放"
-          on={lxOnly}
-          toggle={() => prefer({ lxOnly: !lxOnly })}
-        />
-        <Toggle
-          label="仅播放 VIP 歌曲时使用洛雪音源解析"
-          on={lxVipOnly}
-          toggle={() => prefer({ lxVipOnly: !lxVipOnly })}
-        />
-        {!mobile && <ShortcutSettings />}
-        <h3>资料库与账号</h3>
-        <Toggle
-          label="记录搜索历史"
-          on={recordSearch}
-          toggle={() => prefer({ recordSearch: !recordSearch })}
-        />
-        <Toggle label="记录播放历史" on={record} toggle={() => prefer({ record: !record })} />
-        {native && !mobile && (
-          <>
-            <Toggle label="自动同步网页可见歌单" on={sync} toggle={() => prefer({ autoSync: !sync })} />
-            <button className="sub" onClick={accounts}>
-              <UserRound />
-              管理平台账号
-            </button>
-          </>
-        )}
-        <h3>版本与关于</h3>
-        <div className="option">
-          更新源
-          <UpdateSourceTabs />
-        </div>
-        <small className="update-source-hint">{updateSourceHint}</small>
-        {mobile && !ios && (
-          <Toggle
-            label="检查到新版本后自动下载并安装"
-            on={autoUpdate}
-            toggle={() => prefer({ autoUpdate: !autoUpdate })}
-          />
-        )}
-        <div className="update-links">
-          <button
-            className="sub"
-            disabled={updating}
-            onClick={() => void checkForUpdate(true)}
-            title="从 GitHub 检查是否有新版本"
-          >
-            <RefreshCw className={updating ? 'animate-spin' : ''} />
-            {updating ? '正在检查更新' : '检查更新'}
-          </button>
-          <button className="sub" onClick={about} title="查看作者信息">
-            <CircleUserRound />
-            关于作者
-          </button>
-        </div>
-        <small className="version">LumeMusic {__APP_VERSION__}</small>
-          </>
-        )}
-      </div>
     </Modal>
   )
 }

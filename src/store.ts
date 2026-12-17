@@ -1,3 +1,4 @@
+import { log, type LogFields } from './core/diagnostics'
 import { create } from 'zustand'
 import { immer } from 'zustand/middleware/immer'
 import { tracks, renderTrack } from './core/studio'
@@ -122,6 +123,10 @@ export function notify(value: unknown) {
   toastTimer = setTimeout(() => update({ notice: '' }), 4000)
 }
 let writing = Promise.resolve()
+function libraryFailure(error: unknown) {
+  log('error', 'library', '本地数据读写失败', {}, error)
+  notify(error)
+}
 export function prefer(patch: Partial<Preferences>) {
   update(patch)
   const prefs: Preferences = { ...defaults }
@@ -129,7 +134,7 @@ export function prefer(patch: Partial<Preferences>) {
     Object.assign(prefs, { [key]: state()[key] })
   const { volume } = prefs
   output.setVolume(volume)
-  writing = writing.then(() => library.put('settings', 'main', prefs)).catch(notify)
+  writing = writing.then(() => library.put('settings', 'main', prefs)).catch(libraryFailure)
 }
 export async function init() {
   try {
@@ -159,7 +164,10 @@ export async function init() {
     })
     output.setVolume(state().volume)
     if (migrating) prefer({})
+    log('info', 'library', '资料库已就绪')
+    log('info', 'source', '已启用音源', { count: sources().length, requested: state().quality })
   } catch (e) {
+    log('error', 'library', '资料库初始化失败', {}, e)
     notify('资料库打开失败 · ' + message(e))
   } finally {
     update({ ready: true })
@@ -171,14 +179,25 @@ export function sources() {
     (s) => !disabled.includes(s.meta.id),
   )
 }
+export function sourceLabel(id: string): LogFields['source'] {
+  const index = builtinSources.findIndex((item) => item.meta.id === id)
+  if (index >= 0) return `内置 LX #${index + 1}`
+  if (official.plugins.some((item) => item.meta.id === id)) return '官方'
+  return state().plugins.find((item) => item.meta.id === id)?.meta.protocol === 'lx' ? 'LX' : '自定义'
+}
 export function toggleSource(id: string) {
   const { disabled } = state()
+  log('info', 'source', disabled.includes(id) ? '启用音源' : '停用音源', {
+    source: sourceLabel(id),
+    platform: official.plugins.find((p) => p.meta.id === id)?.meta.supportedPlatforms[0],
+  })
   prefer({ disabled: disabled.includes(id) ? disabled.filter((x) => x !== id) : [...disabled, id] })
 }
 export async function install(record: PluginRecord) {
   if (state().plugins.some((plugin) => plugin.meta.id === record.meta.id && plugin.builtin))
     throw new Error('该音源为软件内置音源，不能覆盖')
   await library.put('plugins', record.meta.id, record)
+  log('info', 'source', '安装或更新音源', { source: record.meta.protocol === 'lx' ? 'LX' : '自定义' })
   update((s) => {
     s.plugins = [record, ...s.plugins.filter((p) => p.meta.id !== record.meta.id)]
   })
@@ -187,6 +206,7 @@ export async function uninstall(id: string) {
   if (state().plugins.some((plugin) => plugin.meta.id === id && plugin.builtin))
     throw new Error('内置音源不能删除')
   await library.put('plugins', id, null)
+  log('info', 'source', '移除音源', { source: sourceLabel(id) })
   update((s) => {
     s.plugins = s.plugins.filter((p) => p.meta.id !== id)
   })
@@ -206,7 +226,7 @@ export function like(t: Track) {
     if (remove) s.favorites = s.favorites.filter((f) => keyOf(f) !== keyOf(t))
     else s.favorites.unshift(t)
   })
-  void library.put('favorites', keyOf(t), remove ? null : t).catch(notify)
+  void library.put('favorites', keyOf(t), remove ? null : t).catch(libraryFailure)
 }
 export async function addFiles(files: File[]) {
   if (!files.length) return
@@ -229,6 +249,7 @@ export async function addFiles(files: File[]) {
     all.set(id, track)
   }
   await savePlaylist({ id: 'local', title: '本地音乐', tracks: [...all.values()] })
+  log('info', 'library', '导入本地音乐', { count: files.length })
   notify('已导入 ' + files.length + ' 个文件')
 }
 let revision = 0
@@ -251,6 +272,7 @@ export async function loadLyrics(file: File) {
     revision++
     update({ lyrics: lines })
   }
+  log('info', 'library', '关联本地歌词')
   notify('已关联本地歌词')
 }
 export function enqueue(t: Track) {
@@ -397,9 +419,29 @@ function schedulePrefetch() {
     const controller = new AbortController()
     const job: PreloadJob = { key, controller, promise: prepareAudio(next, controller.signal) }
     preloadJob = job
-    job.promise.catch(() => {
-      if (preloadJob === job) preloadJob = undefined
-    })
+    const started = performance.now()
+    void job.promise.then(
+      ({ source, stream }) => {
+        if (!controller.signal.aborted)
+          log('debug', 'playback', '下一首预载就绪', {
+            platform: next.platform,
+            source: sourceLabel(source.meta.id),
+            quality: stream.quality,
+            elapsed: performance.now() - started,
+          })
+      },
+      (error) => {
+        if (!controller.signal.aborted)
+          log(
+            'debug',
+            'playback',
+            '下一首预载失败',
+            { platform: next.platform, elapsed: performance.now() - started },
+            error,
+          )
+        if (preloadJob === job) preloadJob = undefined
+      },
+    )
   }, 1000)
 }
 usePlayer.subscribe((next, prev) => {
@@ -418,6 +460,8 @@ usePlayer.subscribe((next, prev) => {
 })
 
 export function stop() {
+  if (state().playing || state().loading)
+    log('debug', 'playback', state().loading ? '取消加载' : '暂停播放')
   operation?.abort()
   output.pause()
   cancelPreload()
@@ -437,10 +481,14 @@ export function toggle() {
     void output
       .resume()
       .then(() => {
+        log('debug', 'playback', '继续播放')
         update({ playing: true })
         schedulePrefetch()
       })
-      .catch(notify)
+      .catch((error) => {
+        log('error', 'playback', '恢复播放失败', {}, error)
+        notify(error)
+      })
   } else void play(state().current)
 }
 export function seek(value: number) {
@@ -462,10 +510,25 @@ export function move(dir: number, auto = false) {
 }
 export function quality(level: Quality) {
   if (state().quality === level || state().loading) return
+  log('info', 'playback', '调整在线音质', { requested: level })
   prefer({ quality: level })
   if (remote(state().current) && state().playing) void play(state().current, undefined, true)
 }
+let playbackNumber = 0
 export async function play(t: Track, queue?: Track[], keep = false, auto = false, wholeFile = false) {
+  const started = performance.now()
+  const attempt = ++playbackNumber
+  const fields: LogFields = {
+    attempt,
+    platform: t.platform,
+    requested: remote(t) ? state().quality : undefined,
+  }
+  log(
+    'info',
+    'playback',
+    wholeFile ? '整首缓冲重试' : keep ? '保留进度重新加载' : auto ? '自动切歌' : '开始加载',
+    fields,
+  )
   output.wake()
   operation?.abort()
   operation = new AbortController()
@@ -528,6 +591,15 @@ export async function play(t: Track, queue?: Track[], keep = false, auto = false
             if (!signal.aborted && state().resolving?.label !== label)
               update({ resolving: { id: keyOf(t), label } })
           },
+          onFailure: (source, candidate, quality, error) => {
+            log(
+              'debug',
+              'source',
+              '音源未返回完整播放地址',
+              { attempt, source: sourceLabel(source.meta.id), platform: candidate.platform, quality },
+              error,
+            )
+          },
           onLXFailure: (reason) => {
             lxFailure = reason
           },
@@ -542,6 +614,16 @@ export async function play(t: Track, queue?: Track[], keep = false, auto = false
         const isLX = source.meta.protocol === 'lx'
         const prepared = 'input' in result ? (result as PreparedAudio) : undefined
         if (prepared?.lxFailure) lxFailure = prepared.lxFailure
+        const candidate = {
+          attempt,
+          source: sourceLabel(source.meta.id),
+          platform: song.platform,
+          quality: stream.quality,
+        }
+        log('debug', 'source', prepared ? '使用预载音频' : '已取得播放地址', {
+          ...candidate,
+          elapsed: performance.now() - started,
+        })
         let decoding = false
         try {
           const input =
@@ -551,7 +633,10 @@ export async function play(t: Track, queue?: Track[], keep = false, auto = false
               : await openAudio(stream.url, signal))
           decoding = true
           el = await output.load(input, signal, start, fade, t.duration, !!stream.preview)
+          fields.source = candidate.source
+          fields.platform = song.platform
           actualQuality = stream.preview ? undefined : stream.quality
+          if (stream.preview) log('warn', 'playback', '当前仅有试听片段', candidate)
           via = isLX ? 'LX' : source.meta.name
           if (lxFailure && !isLX) notice = lxFailure + '，已切换到' + source.meta.name
           if (isLX && song.platform !== t.platform)
@@ -571,7 +656,11 @@ export async function play(t: Track, queue?: Track[], keep = false, auto = false
           lyrics = lyricSource
             .getLyric(song)
             .then(parseLyrics)
-            .catch(() => [])
+            .catch((error) => {
+              if (!signal.aborted)
+                log('warn', 'playback', '歌词读取失败', { attempt, platform: song.platform }, error)
+              return []
+            })
           cover = cover || song.cover
           if (!cover)
             void lyricSource
@@ -582,6 +671,14 @@ export async function play(t: Track, queue?: Track[], keep = false, auto = false
               .catch(() => undefined)
           break
         } catch (e) {
+          if (!signal.aborted)
+            log(
+              'warn',
+              'playback',
+              decoding ? '候选音频解码失败' : '候选音频加载失败',
+              { ...candidate, elapsed: performance.now() - started },
+              e,
+            )
           failure = message(e)
           if (isLX)
             lxFailure = failure.includes('试听')
@@ -605,11 +702,17 @@ export async function play(t: Track, queue?: Track[], keep = false, auto = false
     autoStarted = false
     loaded = keyOf(t)
     loadedPolicy = activePolicy
+    log('info', 'playback', '开始播放', {
+      ...fields,
+      quality: actualQuality,
+      elapsed: performance.now() - started,
+    })
     el.onended = () => {
       if (!state().loading) move(1, true)
     }
     el.onerror = () => {
       if (state().loading || output.element !== el) return
+      log('error', 'playback', '媒体播放中断', { attempt, platform: t.platform }, el.error?.message)
       if (!wholeFile && remote(t) && state().playing && !el.src.startsWith('blob:')) {
         void play(t, undefined, true, false, true)
         return
@@ -636,7 +739,7 @@ export async function play(t: Track, queue?: Track[], keep = false, auto = false
     if (notice) notify(notice)
     metadata(current)
     schedulePrefetch()
-    if (state().record) void library.put('history', loaded, current).catch(notify)
+    if (state().record) void library.put('history', loaded, current).catch(libraryFailure)
     const generation = ++revision
     void library
       .get<Lyrics>('lyrics', loaded)
@@ -644,9 +747,13 @@ export async function play(t: Track, queue?: Track[], keep = false, auto = false
         const lines = saved ? parseLyrics(saved) : await lyrics
         if (generation === revision && lines) update({ lyrics: lines })
       })
-      .catch(notify)
+      .catch(libraryFailure)
   } catch (error) {
-    if (signal.aborted) return
+    if (signal.aborted) {
+      log('debug', 'playback', '播放请求已取消', { attempt, elapsed: performance.now() - started })
+      return
+    }
+    log('error', 'playback', '播放失败', { ...fields, elapsed: performance.now() - started }, error)
     update({ loading: false, resolving: undefined, playing: !!prev && !prev.paused && !prev.error })
     if (auto && prev?.ended) update({ playing: false })
     notify(error)

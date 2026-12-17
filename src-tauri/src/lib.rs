@@ -1,5 +1,6 @@
 #[cfg(desktop)]
 mod desktop;
+mod diagnostics;
 mod downloads;
 #[cfg(windows)]
 mod frame;
@@ -26,6 +27,12 @@ fn setup_desktop(app: &tauri::App) -> tauri::Result<()> {
         // shell, and transparent corners must show the desktop instead of a
         // light system backdrop.
         if let Err(e) = frame::fit_to_monitor(&win) {
+            diagnostics::record(
+                diagnostics::Level::Warn,
+                diagnostics::Area::App,
+                "窗口尺寸适配失败，已尝试居中",
+                String::new(),
+            );
             eprintln!("Window sizing unavailable: {e}");
             let _ = win.center();
         }
@@ -76,6 +83,12 @@ pub fn run() {
     #[cfg(desktop)]
     migrate::migrate_legacy_data();
     let app = tauri::Builder::default()
+        .setup(|app| {
+            diagnostics::init(app);
+            #[cfg(desktop)]
+            setup_desktop(app)?;
+            Ok(())
+        })
         .manage(http_proxy::Requests::default())
         .manage(playback::Streams::default())
         .register_asynchronous_uri_scheme_protocol("lumeaudio", playback::serve)
@@ -88,6 +101,9 @@ pub fn run() {
         .manage(downloads::Downloads::default())
         .manage(update::UpdateState::default())
         .invoke_handler(tauri::generate_handler![
+            diagnostics::append_logs,
+            diagnostics::read_logs,
+            diagnostics::clear_logs,
             http_proxy::http_proxy,
             http_proxy::cancel_request,
             http_proxy::media_bytes,
@@ -115,6 +131,9 @@ pub fn run() {
         .manage(update::UpdateState::default())
         .plugin(tauri_plugin_global_shortcut::Builder::new().build())
         .invoke_handler(tauri::generate_handler![
+            diagnostics::append_logs,
+            diagnostics::read_logs,
+            diagnostics::clear_logs,
             http_proxy::http_proxy,
             http_proxy::cancel_request,
             http_proxy::media_bytes,
@@ -139,10 +158,6 @@ pub fn run() {
             if window.label() == "main" && matches!(event, tauri::WindowEvent::Destroyed) {
                 window.app_handle().exit(0)
             }
-        })
-        .setup(|app| {
-            setup_desktop(app)?;
-            Ok(())
         });
     let context = tauri::generate_context!();
     #[cfg(windows)]

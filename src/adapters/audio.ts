@@ -1,3 +1,4 @@
+import { log } from '../core/diagnostics'
 import { timed } from '../core/source-engine/types'
 import { ios } from './platform'
 import { type AudioInput, releaseInput } from './streaming'
@@ -104,6 +105,7 @@ export class AudioOutput {
       } catch (error) {
         if (signal.aborted || error instanceof PreviewError) throw error
         // WebKit and some Android WebViews cannot play a range-backed custom URI.
+        log('warn', 'playback', '分段播放不可用，切换整首缓冲', {}, error)
         const full = await input.whole()
         input.release()
         return await load(full)

@@ -453,9 +453,11 @@ pub async fn save_export(
             Err(e) if e.kind() == std::io::ErrorKind::AlreadyExists => continue,
             Err(e) => return Err(e.to_string()),
         };
-        file.write_all(content.as_bytes())
-            .and_then(|_| file.sync_all())
-            .map_err(|e| e.to_string())?;
+        if let Err(error) = file.write_all(content.as_bytes()).and_then(|_| file.sync_all()) {
+            drop(file);
+            let _ = std::fs::remove_file(&path);
+            return Err(error.to_string());
+        }
         return Ok(path.display().to_string());
     }
     Err("下载目录中同名文件过多".into())

@@ -1,6 +1,7 @@
+import { log } from '../core/diagnostics'
 import { useRef, useState } from 'react'
 import { Download, RefreshCw, Trash2, FileUp, Activity, Check, Link2 } from 'lucide-react'
-import { prefer, install, official, sandbox, toggleSource, uninstall, usePlayer } from '../store'
+import { prefer, install, official, sandbox, sourceLabel, toggleSource, uninstall, usePlayer } from '../store'
 import { names, message, type PluginRecord, type ISourcePlugin } from '../core/source-engine/types'
 import { Modal, Icon } from './common'
 import { native } from '../adapters/platform'
@@ -35,6 +36,7 @@ export function SourceManagerContent() {
     try {
       await action()
     } catch (e) {
+      log('warn', 'source', '音源操作失败', {}, e)
       setNote(message(e).slice(0, 180))
     } finally {
       setBusy(false)
@@ -56,7 +58,9 @@ export function SourceManagerContent() {
             status = 'LX 初始化正常'
           }
         } else await source.search('piano', source.meta.supportedPlatforms[0], 1, 1)
+        log('info', 'source', '音源检测通过', { source: sourceLabel(id) })
       } catch (e) {
+        log('warn', 'source', '音源检测失败', { source: sourceLabel(id) }, e)
         status = '检测失败'
         setNote(message(e))
       }

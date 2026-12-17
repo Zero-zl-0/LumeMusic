@@ -1,7 +1,9 @@
 import { createRoot } from 'react-dom/client'
-import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
+import { QueryCache, QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { captionView } from './adapters/captions'
-import { ios } from './adapters/platform'
+import { ios, native } from './adapters/platform'
+import { startLogging } from './adapters/diagnostics'
+import { log } from './core/diagnostics'
 import { DesktopLyrics } from './components/DesktopLyrics'
 import './styles.css'
 import './layers.css'
@@ -18,6 +20,17 @@ import './mobile-shell.css'
 import './mobile.css'
 import './mobile-sheets.css'
 import './mobile-player.css'
+import './logs.css'
+
+const queryFailures = new Map<string, string>([
+  ['song-comments', '评论加载失败'],
+  ['catalog', '搜索请求失败'],
+  ['recommend', '推荐歌单加载失败'],
+  ['recommend-playlist', '推荐歌单详情加载失败'],
+  ['daily-playlist', '每日推荐加载失败'],
+  ['charts', '排行榜加载失败'],
+  ['playlist', '歌单分页请求失败'],
+])
 
 if (ios) document.documentElement.classList.add('ios')
 
@@ -25,10 +38,21 @@ const root = createRoot(document.getElementById('root')!)
 if (captionView) {
   root.render(<DesktopLyrics />)
 } else {
+  startLogging(native)
   // Keep audio, the local library and platform sessions out of the overlay WebView.
   void import('./App')
     .then(({ default: App }) => {
-      const client = new QueryClient({ defaultOptions: { queries: { refetchOnWindowFocus: false } } })
+      const client = new QueryClient({
+        defaultOptions: { queries: { refetchOnWindowFocus: false } },
+        queryCache: new QueryCache({
+          onError: (error, query) => {
+            const kind = query.queryKey[0]
+            if (kind === 'cover' || kind === 'track-cover') return
+            const action = queryFailures.get(typeof kind === 'string' ? kind : '') ?? '在线数据加载失败'
+            log('warn', 'network', action, {}, error)
+          },
+        }),
+      })
       root.render(
         <QueryClientProvider client={client}>
           <App />
@@ -36,6 +60,7 @@ if (captionView) {
       )
     })
     .catch((error) => {
+      log('error', 'app', '播放器初始化失败', {}, error)
       console.error(error)
       root.render(<button onClick={() => location.reload()}>播放器加载失败，点击重新加载</button>)
     })

@@ -1,3 +1,4 @@
+import { log } from './core/diagnostics'
 import { create } from 'zustand'
 import { download, type Progress, type DownloadRequest, type SavedFile } from './core/downloads'
 import { message, type SongMeta, type Quality } from './core/source-engine/types'
@@ -39,6 +40,9 @@ async function runNext() {
   const { id, song } = job
   const controller = new AbortController()
   active = { id, controller }
+  const started = performance.now()
+  const context = { platform: song.platform, quality: job.quality }
+  log('info', 'download', '开始下载', context)
   try {
     const result = await download(job, sources, saveAudio, controller.signal, (source, progress) => {
       patch(id, {
@@ -47,11 +51,15 @@ async function runNext() {
         status: progress ? (progress.checking ? 'checking' : 'receiving') : 'resolving',
       })
     })
+    log('info', 'download', '下载完成', { ...context, elapsed: performance.now() - started })
     patch(id, { status: 'done', ...result })
     notify(song.title + ' 已下载 · ' + result.result.format)
   } catch (e) {
-    if (controller.signal.aborted) patch(id, { status: 'cancelled' })
-    else {
+    if (controller.signal.aborted) {
+      log('info', 'download', '下载已取消', context)
+      patch(id, { status: 'cancelled' })
+    } else {
+      log('error', 'download', '下载失败', { ...context, elapsed: performance.now() - started }, e)
       patch(id, { error: message(e), status: 'failed' })
       notify(song.title + ' 下载失败 · 请在下载管理中查看原因')
     }

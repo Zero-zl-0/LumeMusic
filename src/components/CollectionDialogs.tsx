@@ -1,3 +1,4 @@
+import { log } from '../core/diagnostics'
 import { useState } from 'react'
 import { Check, Plus, Download, Copy, ExternalLink, ListMusic, ArrowRight } from 'lucide-react'
 import { Art, Modal } from './common'
@@ -108,7 +109,9 @@ export function ExportPlaylist({ title, items, close }: { title: string; items: 
         await navigator.clipboard.writeText(plan.text)
         done('已复制曲目文本')
       } else done(await saveText(title, platform, plan.text))
+      log('info', 'library', copy ? '已复制歌单' : '已导出歌单', { platform })
     } catch (e) {
+      log('warn', 'library', '导出歌单失败', { platform }, e)
       fail(message(e))
     } finally {
       pending(false)

@@ -1,3 +1,4 @@
+import { log } from './core/diagnostics'
 import { create } from 'zustand'
 import { desktop, ios, mobile, native } from './adapters/platform'
 import { checkUpdate, downloadUpdate, installUpdate, type UpdateInfo } from './adapters/update'
@@ -39,6 +40,7 @@ export async function checkForUpdate(manual = false) {
   }
   try {
     const info = await checkUpdate(usePlayer.getState().updateSource)
+    log('info', 'update', info.available ? '发现新版本' : '已是最新版本')
     if (!info.available || !info.asset) {
       if (manual)
         notify(
@@ -56,8 +58,8 @@ export async function checkForUpdate(manual = false) {
     })
     if (mobile && !ios && usePlayer.getState().autoUpdate) void applyUpdate()
   } catch (error) {
+    log('warn', 'update', '检查更新失败', {}, error)
     if (manual) notify('检查更新失败 · ' + message(error))
-    else console.warn('检查更新失败', error)
   } finally {
     if (manual) update({ checking: false })
   }
@@ -66,6 +68,7 @@ export async function checkForUpdate(manual = false) {
 export async function applyUpdate() {
   const { info, phase } = useUpdate.getState()
   if (!info || phase !== 'idle') return
+  log('info', 'update', '开始下载更新')
   update({ phase: 'downloading', error: undefined, received: 0 })
   try {
     const source = usePlayer.getState().updateSource
@@ -73,12 +76,14 @@ export async function applyUpdate() {
       update({ received: progress.received, total: progress.total ?? useUpdate.getState().total })
     })
     update({ phase: 'installing', received: done.bytes, total: done.bytes })
+    log('info', 'update', '更新包已下载，交给系统处理')
     const saved = await installUpdate()
     if (!desktop) {
       update({ phase: 'idle', open: false, error: undefined })
       if (saved) notify(ios ? 'IPA 已保存到 ' + saved + '，请签名后安装' : saved)
     }
   } catch (error) {
+    log('error', 'update', '应用更新失败', {}, error)
     update({ phase: 'idle', error: message(error) })
   }
 }

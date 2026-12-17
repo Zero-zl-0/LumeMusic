@@ -1,4 +1,5 @@
 //! Short-lived playback sessions. The webview sees a random handle, never a proxy URL.
+use crate::diagnostics::{self, Area, Level};
 use crate::http_proxy::{media_part, read};
 use std::{
     collections::HashMap,
@@ -370,7 +371,25 @@ pub fn serve(
             } else {
                 35
             };
-            s.run(timeout, handle(&s, request)).await.ok()
+            let started = Instant::now();
+            let outcome = s.run(timeout, handle(&s, request)).await;
+            if let Err(error) = &outcome {
+                if !*s.stop.borrow() {
+                    let reason = match error.as_str() {
+                        INVALID => "分段范围不一致",
+                        "音频请求超时" => "超时",
+                        "音频传输中断" => "传输中断",
+                        _ => "读取错误",
+                    };
+                    diagnostics::record(
+                        Level::Warn,
+                        Area::Playback,
+                        "音频分段请求失败",
+                        format!("{reason} · {} ms", started.elapsed().as_millis()),
+                    );
+                }
+            }
+            outcome.ok()
         } else {
             None
         };

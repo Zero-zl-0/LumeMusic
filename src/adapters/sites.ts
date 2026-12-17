@@ -43,7 +43,9 @@ export async function platformLogin(platform: Platform, restore = false): Promis
   }
 }
 export async function saveText(title: string, platform: Platform, text: string) {
-  const filename = title + '-' + names[platform]
+  return saveTextFile(title + '-' + names[platform], text)
+}
+export async function saveTextFile(filename: string, text: string) {
   const content = '\ufeff' + text + '\r\n'
   if (native) return invoke<string>('save_export', { filename, content })
   const a = document.createElement('a')

@@ -357,9 +357,11 @@ pub async fn save_export(
         .write(true)
         .open(&temp)
         .map_err(|_| "无法写入导出文件")?;
-    file.write_all(content.as_bytes())
-        .and_then(|_| file.sync_all())
-        .map_err(|_| "无法写入导出文件")?;
+    if file.write_all(content.as_bytes()).and_then(|_| file.sync_all()).is_err() {
+        drop(file);
+        let _ = std::fs::remove_file(&temp);
+        return Err("无法写入导出文件".into());
+    }
     drop(file);
     let result = call(
         &extras,
@@ -371,9 +373,9 @@ pub async fn save_export(
         }),
     )
     .await
-    .map_err(|error| format!("保存导出文件失败：{error}"))?;
+    .map_err(|error| format!("保存导出文件失败：{error}"));
     let _ = std::fs::remove_file(&temp);
-    Ok(result)
+    result
 }
 
 #[tauri::command]
