@@ -26,6 +26,7 @@ pub struct Reply {
     binary: bool,
 }
 
+#[cfg_attr(mobile, allow(dead_code))]
 fn public(ip: IpAddr) -> bool {
     match ip {
         IpAddr::V4(v) => {
@@ -78,26 +79,34 @@ async fn client_for(host: &str) -> Result<Client, String> {
             return Ok(client.clone());
         }
     }
-    let addresses: Vec<_> = tokio::net::lookup_host((host, 443))
-        .await
-        .map_err(|_| "DNS 解析失败")?
-        .take(16)
-        .collect();
-    if addresses.is_empty() || addresses.iter().any(|a| !public(a.ip())) {
-        return Err("已阻止访问本地或保留地址".into());
-    }
-    // Pin the validated answers for this hop. The TLS name is still the original host.
     let agent = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36 LumeMusic/0.2";
-    let client = Client::builder()
+    let builder = Client::builder()
         .https_only(true)
         .no_proxy()
         .redirect(redirect::Policy::none())
         .pool_max_idle_per_host(4)
         .connect_timeout(Duration::from_secs(6))
-        .resolve_to_addrs(host, &addresses)
-        .user_agent(agent)
-        .build()
-        .map_err(|_| "网络初始化失败")?;
+        .user_agent(agent);
+    // On Android and iOS a system VPN commonly maps hostnames to fake or
+    // private addresses (Clash/Mihomo, Surge and Shadowrocket fake-IP pools
+    // such as 198.18.x.x, or a LAN DNS relay). Pinning and rejecting those
+    // answers would block every online request while the VPN is active, so
+    // mobile lets the system resolver supply addresses per connection and does
+    // not cache the answers. Desktop keeps the pinned public-address check.
+    #[cfg(not(mobile))]
+    let builder = {
+        let addresses: Vec<_> = tokio::net::lookup_host((host, 443))
+            .await
+            .map_err(|_| "DNS 解析失败")?
+            .take(16)
+            .collect();
+        if addresses.is_empty() || addresses.iter().any(|a| !public(a.ip())) {
+            return Err("已阻止访问本地或保留地址".into());
+        }
+        // Pin the validated answers for this hop. The TLS name is still the original host.
+        builder.resolve_to_addrs(host, &addresses)
+    };
+    let client = builder.build().map_err(|_| "网络初始化失败")?;
 
     if let Ok(mut entries) = pool.lock() {
         if entries.len() >= 32 {
@@ -127,11 +136,14 @@ async fn send(input: &HttpRequest) -> Result<Response, String> {
     };
     for hop in 0..=5 {
         let host = url.domain().ok_or("仅允许公网域名")?;
+        let lower = host.to_ascii_lowercase();
         if url.scheme() != "https"
             || url.port_or_known_default() != Some(443)
             || !url.username().is_empty()
             || url.password().is_some()
             || host.ends_with('.')
+            || lower == "localhost"
+            || lower.ends_with(".localhost")
         {
             return Err("仅允许标准 HTTPS 网址".into());
         }
