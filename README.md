@@ -1,4 +1,4 @@
-# LumeMusic 0.4.6
+# LumeMusic 0.4.7
 
 Windows x64、Android 与 iOS 三端发布的跨平台聚合播放器。项目使用 React 19、严格模式 TypeScript 5、Tailwind CSS 4、Vite、Tauri 2、Zustand + Immer、TanStack Query 和 SQLite。页面展示的十首器乐曲在设备上合成。歌名、艺名、专辑和插图是为这个项目创作的演示内容。
 
@@ -12,7 +12,7 @@ Windows 安装了 WebView2 Runtime 后可以直接运行发布目录中的 `Lume
 
 源码、问题反馈和下载地址见 [Zero-zl-0/LumeMusic](https://github.com/Zero-zl-0/LumeMusic)。
 
-## 未发布
+## 0.4.7 播放性能优化与仅 VIP 歌曲使用 LX 解析
 
 - 新增播放设置「仅播放 VIP 歌曲时使用洛雪音源解析」，默认开启。普通歌曲不再等待 LX 脚本，直接使用平台公开音源；仍可手动关闭该选项恢复所有歌曲优先尝试 LX，或开启「在线歌曲仅使用洛雪音源播放」让所有歌曲都走 LX。
 - 三端播放预加载：当前歌曲开始播放约 1 秒后，后台解析并下载队列下一首普通歌曲；切歌时直接复用已下载的音频，不再重复请求平台和下载。预加载只保留一首、在暂停或切歌后自动取消，不会预载 VIP 歌曲或高音质 LX 大文件。
