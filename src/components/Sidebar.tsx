@@ -12,23 +12,20 @@ import {
 } from 'lucide-react'
 import { native } from '../adapters/platform'
 import { pending, useJobs } from '../downloads'
-import { usePlayer } from '../store'
+import { PlaylistRows, usePersonalPlaylists } from './PlaylistRows'
 import { moods } from '../core/studio'
 import { Art, Icon } from './common'
 export type Overlay =
-  | 'sources'
-  | 'import'
-  | 'settings'
-  | 'queue'
-  | 'lyrics'
-  | 'create'
-  | 'accounts'
-  | 'about'
-  | null
+  'sources' | 'import' | 'settings' | 'queue' | 'lyrics' | 'create' | 'accounts' | 'about' | null
 export type Navigation = { page: string; go: (value: string) => void; modal: (v: Overlay) => void }
-export function Sidebar({ page, go, modal }: Navigation) {
+export function Sidebar({
+  page,
+  go,
+  modal,
+  onDeleted,
+}: Navigation & { onDeleted: (id: string) => void }) {
   const count = useJobs((s) => s.items.filter(pending).length)
-  const lists = usePlayer((s) => s.playlists)
+  const lists = usePersonalPlaylists()
   const link = (id: string, IconType: typeof Heart, label: string) => (
     <button className={'nav ' + (page === id ? 'selected' : '')} onClick={() => go(id)}>
       <IconType />
@@ -63,19 +60,18 @@ export function Sidebar({ page, go, modal }: Navigation) {
             <Plus />
           </Icon>
         </h4>
-        {lists
-          .filter((p) => p.id !== 'local')
-          .concat([moods[7], moods[6], moods[9]])
-          .map((p) => (
-            <button
-              key={p.id}
-              className={'nav mini ' + (page === p.id ? 'selected' : '')}
-              onClick={() => go(p.id)}
-            >
-              <Art url={p.tracks[0]?.cover} track={p.tracks[0]} />
-              <span className="truncate">{p.title}</span>
-            </button>
-          ))}
+        <PlaylistRows lists={lists} page={page} go={go} onDeleted={onDeleted} />
+        <h4>精选歌单</h4>
+        {[moods[7], moods[6], moods[9]].map((p) => (
+          <button
+            key={p.id}
+            className={'nav mini ' + (page === p.id ? 'selected' : '')}
+            onClick={() => go(p.id)}
+          >
+            <Art url={p.tracks[0]?.cover} track={p.tracks[0]} />
+            <span className="truncate">{p.title}</span>
+          </button>
+        ))}
       </div>
       <div className="side-foot">
         <button className="nav" onClick={() => modal('sources')}>

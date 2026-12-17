@@ -43,6 +43,8 @@ type Preferences = {
   lxVipOnly: boolean
   closeToTray: boolean
   autoSync: boolean
+  playlistOrder: string[]
+  hiddenSyncedLists: string[]
   autoUpdate: boolean
   updateSource: UpdateSource
   crossfade: number
@@ -84,6 +86,8 @@ const defaults: Preferences = {
   lxVipOnly: true,
   closeToTray: false,
   autoSync: true,
+  playlistOrder: [],
+  hiddenSyncedLists: [],
   autoUpdate: true,
   updateSource: 'github',
   crossfade: 1.5,
@@ -132,8 +136,7 @@ export function prefer(patch: Partial<Preferences>) {
   const prefs: Preferences = { ...defaults }
   for (const key of Object.keys(defaults) as (keyof Preferences)[])
     Object.assign(prefs, { [key]: state()[key] })
-  const { volume } = prefs
-  output.setVolume(volume)
+  if (patch.volume !== undefined) output.setVolume(prefs.volume)
   writing = writing.then(() => library.put('settings', 'main', prefs)).catch(libraryFailure)
 }
 export async function init() {
@@ -146,6 +149,10 @@ export async function init() {
       library.read<PluginRecord>('plugins'),
     ])
     const stored = settings[0]
+    // Older libraries only had a modification timestamp. Keep that order until
+    // the first edit and put previously unseen imports before the saved rows.
+    const rank = new Map((stored?.playlistOrder ?? []).map((id, i) => [id, i]))
+    playlists.sort((a, b) => (rank.get(a.id) ?? -1) - (rank.get(b.id) ?? -1))
     const migrating = (stored?.sourceDefaults ?? 0) < defaults.sourceDefaults
     const disabled = stored?.disabled ?? []
     update({
@@ -163,7 +170,7 @@ export async function init() {
       plugins: [...builtinSources, ...plugins.filter((plugin) => !builtinSourceIds.has(plugin.meta.id))],
     })
     output.setVolume(state().volume)
-    if (migrating) prefer({})
+    if (migrating || !stored?.playlistOrder) prefer({ playlistOrder: playlistIds() })
     log('info', 'library', '资料库已就绪')
     log('info', 'source', '已启用音源', { count: sources().length, requested: state().quality })
   } catch (e) {
@@ -211,10 +218,57 @@ export async function uninstall(id: string) {
     s.plugins = s.plugins.filter((p) => p.meta.id !== id)
   })
 }
-export async function savePlaylist(list: Playlist) {
-  await library.put('playlists', list.id, list)
-  update((s) => {
-    s.playlists = [list, ...s.playlists.filter((p) => p.id !== list.id)]
+function playlistIds() {
+  return state().playlists.filter((p) => p.id !== 'local').map((p) => p.id)
+}
+
+// A pending song edit or automatic sync must never write back over a deletion.
+let playlistWrites = Promise.resolve()
+function writePlaylist(task: () => Promise<void>) {
+  const result = playlistWrites.then(task)
+  playlistWrites = result.catch(() => {})
+  return result
+}
+
+export function savePlaylist(list: Playlist, automatic = false) {
+  return writePlaylist(async () => {
+    if (automatic && state().hiddenSyncedLists.includes(list.id)) return
+    await library.put('playlists', list.id, list)
+    const index = state().playlists.findIndex((p) => p.id === list.id)
+    update((s) => {
+      if (index < 0) s.playlists.unshift(list)
+      else s.playlists[index] = list
+    })
+    if (index < 0 && list.id !== 'local') {
+      prefer({
+        playlistOrder: playlistIds(),
+        hiddenSyncedLists: state().hiddenSyncedLists.filter((id) => id !== list.id),
+      })
+    }
+  })
+}
+
+export function movePlaylist(from: number, to: number) {
+  const items = state().playlists.filter((p) => p.id !== 'local')
+  if (from === to || !items[from] || !items[to]) return
+  items.splice(to, 0, ...items.splice(from, 1))
+  const local = state().playlists.filter((p) => p.id === 'local')
+  update({ playlists: items.concat(local) })
+  prefer({ playlistOrder: playlistIds() })
+}
+
+export function deletePlaylist(id: string) {
+  return writePlaylist(async () => {
+    if (id === 'local' || !state().playlists.some((p) => p.id === id))
+      throw new Error('该歌单无法删除或已被移除')
+    await library.put('playlists', id, null)
+    update({ playlists: state().playlists.filter((p) => p.id !== id) })
+    const hidden = state().hiddenSyncedLists
+    prefer({
+      playlistOrder: playlistIds(),
+      hiddenSyncedLists: id.startsWith('sync:') ? [...hidden, id] : hidden,
+    })
+    log('info', 'library', '删除本机歌单')
   })
 }
 export function liked(t: Track, favorites: Track[]) {
@@ -313,8 +367,9 @@ export function reorderPlaylist(list: Playlist, from: number, to: number) {
   update((s) => {
     s.playlists[index] = changed
   })
-  void library
-    .put('playlists', id, changed)
+  void writePlaylist(async () => {
+    if (state().playlists.includes(changed)) await library.put('playlists', id, changed)
+  })
     .catch((error) => {
       const at = state().playlists.findIndex((item) => item === changed)
       if (at >= 0)

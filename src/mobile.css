@@ -265,6 +265,44 @@
   border-radius: 999px;
   padding: 0 13px;
 }
+.mobile-library .playlist-rows {
+  gap: 6px;
+}
+.mobile-library .playlist-row {
+  background: var(--field);
+  border-radius: 15px;
+}
+.mobile-library .playlist-main {
+  padding: 9px 0 9px 10px;
+  font-size: 15px;
+  color: var(--text);
+}
+.mobile-library .playlist-main .art {
+  width: 40px;
+  height: 40px;
+  border-radius: 10px;
+}
+.mobile-library .playlist-trash,
+.mobile-library .playlist-grip {
+  width: 44px;
+  height: 48px;
+  margin: 0;
+}
+.mobile-library .playlist-trash svg {
+  width: 19px;
+}
+.mobile-library .playlist-grip {
+  touch-action: none;
+  margin-right: 3px;
+}
+@media (max-width: 380px) {
+  .library-actions button:not(:last-child) {
+    padding-inline: 6px;
+  }
+  .library-actions button svg {
+    display: none;
+  }
+}
 .playlist-add {
   gap: 8px;
   justify-content: center;

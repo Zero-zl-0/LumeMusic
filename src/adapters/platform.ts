@@ -62,8 +62,21 @@ export function mediaBlob(bytes: ArrayBuffer, cover = false) {
 export async function windowCommand(cmd: 'minimize' | 'toggleMaximize' | 'hide' | 'close') {
   if (desktop) await getCurrentWindow()[cmd]()
 }
-export async function syncBackgroundPlayback(playing: boolean, title: string, artist: string) {
-  if (mobile) await invoke('playback_state', { playing, title, artist })
+interface PlaybackDetails {
+  trackId: string
+  album: string
+  duration: number
+  elapsed: number
+  rate: number
+  artwork?: string
+}
+export async function syncBackgroundPlayback(
+  playing: boolean,
+  title: string,
+  artist: string,
+  details?: PlaybackDetails,
+) {
+  if (mobile) await invoke('playback_state', { playing, title, artist, details: details ?? null })
 }
 export async function syncLyricNotification(enabled: boolean, text: string) {
   if (mobile) await invoke('lyric_state', { text: enabled ? text : '' })
@@ -93,12 +106,57 @@ export async function bindMedia(controls: {
   next: () => void
   previous: () => void
   toggle: () => void
+  seek: (seconds: number) => void
 }) {
+  type Command = keyof typeof controls
+  let last: { action: Command; native: boolean; time: number } | undefined
+  const dispatch = (action: Command, fromNative: boolean, seconds?: number) => {
+    // WebKit and MPRemoteCommandCenter can deliver the same headset press.
+    const now = performance.now()
+    if (last && last.native !== fromNative && now - last.time < 250) {
+      const pair = [last.action, action]
+      if (
+        last.action === action ||
+        (pair.includes('toggle') && (pair.includes('play') || pair.includes('pause')))
+      )
+        return
+    }
+    last = { action, native: fromNative, time: now }
+    if (action !== 'seek') controls[action]()
+    else if (seconds !== undefined && Number.isFinite(seconds)) controls.seek(seconds)
+  }
+  const remote = (event: Event) => {
+    if (!(event instanceof CustomEvent)) return
+    const detail = event.detail as { action?: string; seconds?: number } | undefined
+    const action = detail?.action
+    if (
+      action === 'play' ||
+      action === 'pause' ||
+      action === 'toggle' ||
+      action === 'previous' ||
+      action === 'next' ||
+      action === 'seek'
+    )
+      dispatch(action, true, detail?.seconds)
+  }
+  if (ios) window.addEventListener('lume-media-command', remote)
+  const boundActions: MediaSessionAction[] = []
   if ('mediaSession' in navigator) {
-    navigator.mediaSession.setActionHandler('play', controls.play)
-    navigator.mediaSession.setActionHandler('pause', controls.pause)
-    navigator.mediaSession.setActionHandler('nexttrack', controls.next)
-    navigator.mediaSession.setActionHandler('previoustrack', controls.previous)
+    const handlers: [MediaSessionAction, MediaSessionActionHandler][] = [
+      ['play', () => dispatch('play', false)],
+      ['pause', () => dispatch('pause', false)],
+      ['nexttrack', () => dispatch('next', false)],
+      ['previoustrack', () => dispatch('previous', false)],
+      ['seekto', (event) => dispatch('seek', false, event.seekTime)],
+    ]
+    for (const [action, handler] of handlers) {
+      try {
+        navigator.mediaSession.setActionHandler(action, handler)
+        boundActions.push(action)
+      } catch {
+        // Some WebViews expose only a subset of Media Session actions.
+      }
+    }
   }
   const registered: string[] = []
   if (desktop) {
@@ -118,6 +176,8 @@ export async function bindMedia(controls: {
     }
   }
   return () => {
+    window.removeEventListener('lume-media-command', remote)
+    for (const action of boundActions) navigator.mediaSession.setActionHandler(action, null)
     if (registered.length) void unregister(registered)
   }
 }
@@ -188,13 +248,18 @@ export function bindPlaybackShortcuts(
   shortcutQueue = shortcutQueue.catch(() => []).then(apply)
   return shortcutQueue
 }
-export const metadata = (t: Track) => {
-  if ('mediaSession' in navigator)
+export const metadata = (t: Track, artwork?: string) => {
+  if (!('mediaSession' in navigator) || typeof MediaMetadata === 'undefined') return
+  try {
     navigator.mediaSession.metadata = new MediaMetadata({
       title: t.title,
       artist: t.artist,
       album: t.album,
+      artwork: artwork ? [{ src: artwork, type: 'image/jpeg', sizes: '384x384' }] : [],
     })
+  } catch (error) {
+    log('warn', 'playback', '系统媒体信息更新失败', {}, error)
+  }
 }
 let connection: Promise<Database> | undefined
 async function sql() {

@@ -1,6 +1,5 @@
 import AVFoundation
 import Foundation
-import MediaPlayer
 import SwiftRs
 import Tauri
 import UIKit
@@ -50,12 +49,6 @@ class PublishFileArgs: Decodable {
   let path: String
   let name: String
   let mime: String?
-}
-
-class PlaybackStateArgs: Decodable {
-  let playing: Bool
-  let title: String
-  let artist: String
 }
 
 class LyricStateArgs: Decodable {
@@ -341,6 +334,8 @@ final class PlatformSession: NSObject, WKNavigationDelegate, WKUIDelegate {
 }
 
 class MobileExtrasPlugin: Plugin {
+  private let nowPlaying = NowPlayingController()
+
   override func load(webview: WKWebView) {
     // The page scrolls inside <main>. Keep the root view and player aligned
     // when the software keyboard opens or the device rotates.
@@ -349,6 +344,7 @@ class MobileExtrasPlugin: Plugin {
       // element starts, so background audio is not suspended by iOS.
       let audio = AVAudioSession.sharedInstance()
       try? audio.setCategory(.playback, mode: .default, options: [])
+      self.nowPlaying.webView = webview
       webview.scrollView.bounces = false
       webview.scrollView.keyboardDismissMode = .interactive
       webview.scrollView.contentInsetAdjustmentBehavior = .never
@@ -653,30 +649,19 @@ class MobileExtrasPlugin: Plugin {
   @objc func playbackState(_ invoke: Invoke) throws {
     let args = try invoke.parseArgs(PlaybackStateArgs.self)
     DispatchQueue.main.async {
-      let audio = AVAudioSession.sharedInstance()
       do {
-        try audio.setCategory(.playback, mode: .default, options: [])
-        if args.playing {
-          try audio.setActive(true)
-        } else {
-          try audio.setActive(false, options: .notifyOthersOnDeactivation)
-        }
-      } catch {}
-      var info = MPNowPlayingInfoCenter.default().nowPlayingInfo ?? [:]
-      info[MPMediaItemPropertyTitle] = args.title
-      info[MPMediaItemPropertyArtist] = args.artist
-      info[MPNowPlayingInfoPropertyPlaybackRate] = args.playing ? 1.0 : 0.0
-      MPNowPlayingInfoCenter.default().nowPlayingInfo = info
-      invoke.resolve()
+        try self.nowPlaying.update(args)
+        invoke.resolve()
+      } catch {
+        invoke.reject("无法激活后台音频会话：" + error.localizedDescription)
+      }
     }
   }
 
   @objc func lyricState(_ invoke: Invoke) throws {
     let args = try invoke.parseArgs(LyricStateArgs.self)
     DispatchQueue.main.async {
-      var info = MPNowPlayingInfoCenter.default().nowPlayingInfo ?? [:]
-      info[MPMediaItemPropertyLyrics] = args.text
-      MPNowPlayingInfoCenter.default().nowPlayingInfo = info
+      self.nowPlaying.updateLyrics(args.text)
       invoke.resolve()
     }
   }

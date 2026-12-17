@@ -136,7 +136,10 @@ export async function scan(p: Platform, force = false) {
       observer.seen.clear()
       observer.force = false
     }
-    const pending = ids.filter((id) => !observer.seen.has(id))
+    const hidden = new Set(state().hiddenSyncedLists)
+    const pending = ids.filter(
+      (id) => !observer.seen.has(id) && (manual || !hidden.has('sync:' + p + ':' + id)),
+    )
     if (!pending.length) return
     let saved = 0,
       failed = 0
@@ -147,9 +150,10 @@ export async function scan(p: Platform, force = false) {
         await importPlaylist(
           { platform: p, playlistId },
           official.reader,
-          async (list) => savePlaylist({ ...list, id: 'sync:' + list.id }),
+          (list) => savePlaylist({ ...list, id: 'sync:' + list.id }, !manual),
           () => {},
         )
+        if (state().hiddenSyncedLists.includes('sync:' + p + ':' + playlistId)) continue
         const current = useSites.getState()[p]
         const synced = [...new Set([...(current?.synced ?? []), 'sync:' + p + ':' + playlistId])]
         useSites.setState({ [p]: { ...current, synced } })

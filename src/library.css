@@ -31,6 +31,85 @@
   width: 18px;
   height: 18px;
 }
+.playlist-rows {
+  display: flex;
+  flex-direction: column;
+  position: relative;
+  gap: 3px;
+}
+.playlist-row,
+.playlist-main {
+  display: flex;
+  align-items: center;
+  min-width: 0;
+  border-radius: 12px;
+}
+.playlist-row {
+  position: relative;
+  color: var(--sub);
+  transition: background-color 0.18s;
+}
+.playlist-row:hover,
+.playlist-row:focus-within {
+  background: var(--hover);
+}
+.playlist-row.selected {
+  background: var(--chosen);
+  color: var(--accent);
+  font-weight: 600;
+}
+.playlist-main {
+  flex: 1;
+  padding: 6px 2px 6px 12px;
+  gap: 10px;
+  text-align: left;
+  font-size: 14px;
+  min-height: 42px;
+  cursor: grab;
+  user-select: none;
+}
+.playlist-main .art {
+  width: 29px;
+  height: 29px;
+  border-radius: 7px;
+  flex: none;
+}
+.playlist-row .playlist-trash {
+  width: 30px;
+  height: 30px;
+  color: var(--danger);
+  margin-right: 4px;
+  flex: none;
+}
+.playlist-trash svg {
+  width: 16px;
+}
+.sidebar .playlist-grip {
+  position: absolute;
+  left: 0;
+  width: 12px;
+  opacity: 0;
+}
+.sidebar .playlist-grip svg {
+  width: 13px;
+}
+.sidebar .playlist-row:is(:hover, :focus-within, .dragging) .playlist-grip {
+  opacity: 0.9;
+}
+@media (hover: hover) {
+  .sidebar .playlist-row:not(:hover, :focus-within) .playlist-trash {
+    opacity: 0;
+    pointer-events: none;
+  }
+}
+.playlist-confirm {
+  overflow-wrap: anywhere;
+  margin-bottom: 8px;
+}
+.modal .primary.playlist-delete {
+  background: #c33150;
+  color: white;
+}
 .static-motion *,
 .static-motion *::before,
 .static-motion *::after {

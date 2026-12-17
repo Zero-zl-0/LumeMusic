@@ -438,24 +438,42 @@ pub async fn update_install(
     }
 }
 
+#[derive(serde::Deserialize, serde::Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct PlaybackDetails {
+    track_id: String,
+    album: String,
+    elapsed: f64,
+    duration: f64,
+    rate: f64,
+    artwork: Option<String>,
+}
+
 #[tauri::command]
 pub async fn playback_state(
     extras: State<'_, MobileExtras>,
     playing: bool,
     title: String,
     artist: String,
+    details: Option<PlaybackDetails>,
 ) -> Result<(), String> {
-    call_value(
-        &extras,
-        "playbackState",
-        json!({
-            "playing": playing,
-            "title": title.chars().take(180).collect::<String>(),
-            "artist": artist.chars().take(180).collect::<String>()
-        }),
-    )
-    .await
-    .map(|_| ())
+    let mut payload = json!({
+        "playing": playing,
+        "title": title.chars().take(180).collect::<String>(),
+        "artist": artist.chars().take(180).collect::<String>()
+    });
+    if let Some(mut info) = details {
+        if info.duration <= 0.0 || info.rate <= 0.0 || info.track_id.len() > 2048 {
+            return Err("无效的播放信息".into());
+        }
+        info.elapsed = info.elapsed.clamp(0.0, info.duration);
+        info.album = info.album.chars().take(180).collect();
+        info.artwork = info.artwork.filter(|data| data.len() <= 512 * 1024);
+        payload["details"] = json!(info);
+    }
+    call_value(&extras, "playbackState", payload)
+        .await
+        .map(|_| ())
 }
 
 #[tauri::command]

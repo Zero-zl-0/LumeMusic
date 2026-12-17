@@ -1,11 +1,10 @@
 import { flushSync } from 'react-dom'
 import { useLayoutEffect, useRef, type PointerEvent as ReactPointerEvent, type MouseEvent } from 'react'
-import type { Track } from '../core/source-engine/types'
 
 type Move = (from: number, to: number) => void
 
 // Keep the DOM order stable while dragging. Only the final drop changes the collection.
-export function useRowSort(items: Track[], move?: Move) {
+export function useRowSort<T>(items: readonly T[], move?: Move) {
   const root = useRef<HTMLDivElement>(null)
   const cancel = useRef<() => void>(undefined)
   const blockClickUntil = useRef(0)
@@ -16,14 +15,15 @@ export function useRowSort(items: Track[], move?: Move) {
     blockClickUntil.current = 0
     const hit = event.target as HTMLElement
     const grip = hit.closest('.sort-grip')
-    if (!grip && !hit.closest('.song-main, .queue-main')) return
+    if (!grip && !hit.closest('.song-main, .queue-main, .playlist-main')) return
     const element = hit.closest<HTMLElement>('[data-sort-index]')
     const list = root.current
-    const scroller = list?.closest<HTMLElement>('.modal-body,main')
+    const scroller = list?.closest<HTMLElement>('.modal-body,main,.side-scroll')
     if (!element || !list || !scroller || element.parentElement !== list) return
     const mini = scroller.matches('main')
       ? document.querySelector<HTMLElement>('.phone-bottom .mini-player')
       : null
+    const header = scroller.parentElement?.querySelector<HTMLElement>(':scope > .phone-bar')
     const from = Number(element.dataset.sortIndex)
     const { pointerId, clientX, clientY, pointerType } = event
     const touch = pointerType !== 'mouse'
@@ -47,11 +47,12 @@ export function useRowSort(items: Track[], move?: Move) {
     const paint = () => {
       if (!active) return
       const rect = scroller.getBoundingClientRect()
+      const top = header?.getBoundingClientRect().bottom ?? rect.top
       const bottom = mini?.getBoundingClientRect().top ?? rect.bottom
-      const edge = Math.min(58, (bottom - rect.top) / 4)
+      const edge = Math.min(58, (bottom - top) / 4)
       const speed = Math.max(
         -16,
-        Math.min(16, (Math.min(0, y - rect.top - edge) + Math.max(0, y - bottom + edge)) * 0.24),
+        Math.min(16, (Math.min(0, y - top - edge) + Math.max(0, y - bottom + edge)) * 0.24),
       )
       if (speed) scroller.scrollTop += speed
       const offset = scroller.scrollTop - lastScroll

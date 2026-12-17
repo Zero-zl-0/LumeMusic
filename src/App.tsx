@@ -23,6 +23,7 @@ import { SearchResults } from './components/SearchResults'
 import { TitleBar } from './components/TitleBar'
 import { FloatingPlayerDock } from './components/FloatingPlayerDock'
 import { useDesktopLyrics } from './components/CaptionButton'
+import { useNowPlaying } from './components/useNowPlaying'
 import { PlaylistImportModal } from './components/PlaylistImportModal'
 import { SourceManagerModal } from './components/SourceManagerModal'
 import { Art, Favorite, Icon, TrackList, Modal } from './components/common'
@@ -32,7 +33,6 @@ import {
   bindPlaybackShortcuts,
   mac,
   native,
-  syncBackgroundPlayback,
 } from './adapters/platform'
 import { moods, tracks } from './core/studio'
 import { keyOf, message, names, platforms, type Platform, type Track } from './core/source-engine/types'
@@ -51,6 +51,7 @@ import {
   play,
   savePlaylist,
   reorderPlaylist,
+  seek,
   state,
   stop,
   tick,
@@ -362,7 +363,7 @@ function DailyPlaylist({ platform }: { platform: Platform }) {
   return <Listing title={q.data.title} items={q.data.tracks} cover={q.data.tracks[0]?.cover} />
 }
 let lastChart: Platform = 'netease'
-function Charts() {
+function Charts({ handheld }: { handheld: boolean }) {
   const [platform, set] = useState<Platform>(() => lastChart)
   const choose = (next: Platform) => {
     lastChart = next
@@ -387,7 +388,7 @@ function Charts() {
   })
   return (
     <div className="charts-page" {...swipe}>
-      <h1>排行榜</h1>
+      {!handheld && <h1>排行榜</h1>}
       <div className="tabs chart-tabs">
         {platforms.map((p) => (
           <button
@@ -441,7 +442,7 @@ function Page(nav: Navigation) {
   if (page === 'home')
     return native ? <Discover go={go} accounts={() => nav.modal('accounts')} /> : <Home go={go} />
   if (page === 'downloads') return <Downloads />
-  if (page === 'charts') return <Charts />
+  if (page === 'charts') return <Charts handheld={handheld} />
   if (page.startsWith('account-mix:')) return <AccountMix page={page} />
   if (page.startsWith('rec:')) {
     const [, platform, ...rest] = page.split(':')
@@ -494,6 +495,7 @@ function Page(nav: Navigation) {
   if (page === 'favorites') return <Listing title="我喜欢的" items={fav} />
   if (page === 'history') return <Listing title="最近播放" items={history} />
   const p = [...lists, ...moods].find((p) => p.id === page)
+  if (!p && page !== 'local') return <div className="empty">歌单已移除</div>
   return (
     <Listing
       title={p?.title ?? '本地音乐'}
@@ -522,8 +524,7 @@ function App() {
   }
   const nav = handheld ? { go: router.go, page: router.page, modal } : { go, page, modal }
   const motion = usePlayer((s) => s.motion)
-  const backgroundPlaying = usePlayer((s) => s.playing)
-  const backgroundTrack = usePlayer((s) => s.current)
+  useNowPlaying()
   const light = usePlayer((s) => s.light),
     notice = usePlayer((s) => s.notice),
     shortcuts = usePlayer((s) => s.shortcuts)
@@ -541,12 +542,6 @@ function App() {
     content.current?.scrollTo(0, 0)
   }, [page])
   useEffect(() => {
-    if (!native || desktop) return
-    void syncBackgroundPlayback(backgroundPlaying, backgroundTrack.title, backgroundTrack.artist).catch(
-      (error) => log('warn', 'app', '后台播放状态同步失败', {}, error),
-    )
-  }, [backgroundPlaying, backgroundTrack.id, backgroundTrack.title, backgroundTrack.artist])
-  useEffect(() => {
     if (!native) return
     const id = setTimeout(() => void checkForUpdate(), 2500)
     return () => clearTimeout(id)
@@ -560,9 +555,10 @@ function App() {
     })
     const media = bindMedia({
       play: () => {
-        if (!state().playing) toggle()
+        if (!state().playing && !state().loading) toggle()
       },
       pause: stop,
+      seek,
       next: () => move(1),
       previous: () => move(-1),
       toggle,
@@ -647,7 +643,13 @@ function App() {
         </MobileLayout>
       ) : (
         <>
-          <Sidebar {...nav} />
+          <Sidebar
+            {...nav}
+            onDeleted={(id) => {
+              setPages(pages.filter((p) => p !== id))
+              jump(pages.slice(0, index + 1).filter((p) => p !== id).length - 1)
+            }}
+          />
           <div className="main">
             <TitleBar
               {...nav}

@@ -643,18 +643,27 @@
   }
 }
 
-/* On iOS the title floats directly over the page and extends behind the
-   system status bar. Keep the Android frosted edge above, but remove it on
-   iOS so cards stay clearly visible through the whole top area. */
+/* Carry the frosted title through the status bar, then feather the blur
+   over the scrolling content without extending the header's hit area. */
 html.ios .shell.handheld {
   padding-top: 0;
 }
 html.ios .handheld .phone-bar::before {
-  background: transparent;
-  -webkit-backdrop-filter: none;
-  backdrop-filter: none;
-  -webkit-mask-image: none;
-  mask-image: none;
+  inset: 0 calc((100% - 100vw) / 2) -14px;
+  background: linear-gradient(
+    to bottom,
+    var(--base),
+    var(--surface) var(--safe-top),
+    transparent
+  );
+  --title-fade: linear-gradient(
+    to bottom,
+    #000 calc(100% - 44px),
+    #000a calc(100% - 26px),
+    transparent
+  );
+  -webkit-mask-image: var(--title-fade);
+  mask-image: var(--title-fade);
 }
 html.ios .handheld .phone-main > .phone-bar {
   height: calc(70px + var(--safe-top));
@@ -681,6 +690,9 @@ html.ios .handheld .phone-main > main.nested {
 }
 @media (prefers-reduced-transparency: reduce) {
   html.ios .handheld .phone-bar::before {
+    bottom: 0;
     background: var(--base);
+    -webkit-mask-image: none;
+    mask-image: none;
   }
 }

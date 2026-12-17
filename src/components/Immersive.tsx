@@ -50,7 +50,29 @@ function useMotion() {
   return enabled && !reduce
 }
 
+// iOS keeps background playback on HTMLAudioElement. When a WebView has no
+// live FFT, use the media clock so buffering and pausing also stop the waves.
+function sampleSpectrum(bins: Uint8Array<ArrayBuffer>, handheld: boolean) {
+  const analyser = output.analyser
+  if (analyser) {
+    analyser.getByteFrequencyData(bins)
+    if (!handheld || bins.some((value) => value > 0)) return
+  }
+  const audio = output.element
+  if (!handheld || !audio) {
+    bins.fill(0)
+    return
+  }
+  const time = audio.currentTime
+  const pulse = Math.max(0, Math.sin(time * 10.4 + Math.sin(time * 1.7))) ** 3
+  for (let i = 0; i < bins.length; i++) {
+    const wave = Math.sin(i * 0.35 - time * 4.3) + Math.sin(i * 0.83 + time * 2.8)
+    bins[i] = 110 + wave * 34 + pulse * (24 + 48 * Math.exp(-i / 12))
+  }
+}
+
 function Spectrum({ mini = false }: { mini?: boolean }) {
+  const handheld = useHandheld()
   const ref = useRef<HTMLCanvasElement>(null)
   const playing = usePlayer((s) => s.playing)
   const motion = useMotion()
@@ -62,15 +84,14 @@ function Spectrum({ mini = false }: { mini?: boolean }) {
     const bars = mini ? 5 : 68,
       w = canvas.width,
       h = canvas.height
-    const values = new Uint8Array(256)
+    const values = new Uint8Array(mini ? 14 : 44)
     let frame = 0,
       last = -100
     const draw = (now: number) => {
-      const analyser = output.analyser
       if (playing && motion) frame = requestAnimationFrame(draw)
-      if (now - last < 32) return
+      if (document.hidden || now - last < 32) return
       last = now
-      if (analyser && playing && motion) analyser.getByteFrequencyData(values)
+      if (playing && motion) sampleSpectrum(values, handheld)
       ctx.clearRect(0, 0, w, h)
       ctx.lineCap = 'round'
       ctx.lineWidth = mini ? 6 : 5
@@ -90,13 +111,13 @@ function Spectrum({ mini = false }: { mini?: boolean }) {
     }
     draw(0)
     return () => cancelAnimationFrame(frame)
-  }, [playing, motion, mini, light])
+  }, [playing, motion, mini, light, handheld])
   return <canvas ref={ref} aria-hidden width={mini ? 60 : 680} height={mini ? 52 : 166} />
 }
 
-// One canvas layer follows the actual audio. A slow bass envelope keeps the
-// pulse sensitive to transients without swelling throughout a loud song.
+// A slow bass envelope keeps the pulse sensitive to transients.
 function RecordPulse() {
+  const handheld = useHandheld()
   const ref = useRef<HTMLCanvasElement>(null)
   const playing = usePlayer((s) => s.playing)
   const motion = useMotion()
@@ -108,14 +129,14 @@ function RecordPulse() {
     if (!canvas || !ctx || !table || !playing || !motion) return
     const count = 168
     const levels = new Float32Array(count)
-    const bins = new Uint8Array(256)
+    const bins = new Uint8Array(97)
     const radius = 415
     const gradient = ctx.createLinearGradient(60, 100, 940, 860)
     gradient.addColorStop(0, light ? '#6f51b5' : '#d1bdff')
     gradient.addColorStop(0.48, light ? '#7177b9' : '#a4d3ff')
     gradient.addColorStop(1, light ? '#a35b97' : '#ffd2e6')
     ctx.strokeStyle = gradient
-    ctx.lineWidth = 3.7
+    ctx.lineWidth = handheld ? 5 : 3.7
     ctx.lineCap = 'round'
     const rays = Array.from({ length: count }, (_, i) => {
       const a = (i * 2 * Math.PI) / count
@@ -127,9 +148,9 @@ function RecordPulse() {
       beat = 0
     const draw = (now: number) => {
       frame = requestAnimationFrame(draw)
-      if (now - last < 32 || !output.analyser) return
+      if (document.hidden || now - last < 32) return
       last = now
-      output.analyser.getByteFrequencyData(bins)
+      sampleSpectrum(bins, handheld)
       const bass = (bins[1] + bins[2] + bins[3]) / 765
       average += 0.065 * (bass - average)
       beat = Math.max(beat * 0.85, Math.min(1, Math.max(0, bass - average) * 3.6))
@@ -140,7 +161,7 @@ function RecordPulse() {
         const amplitude = ((bins[bin - 1] + 2 * bins[bin] + bins[bin + 1]) / 1020) ** 2
         levels[i] += (amplitude - levels[i]) * (amplitude > levels[i] ? 0.52 : 0.15)
         const extent = radius + 3 + levels[i] * 56 + beat * 8
-        ctx.globalAlpha = 0.18 + 0.62 * levels[i]
+        ctx.globalAlpha = (handheld ? 0.28 : 0.18) + 0.62 * levels[i]
         ctx.beginPath()
         ctx.moveTo(500 + x * radius, 500 + y * radius)
         ctx.lineTo(500 + x * extent, 500 + y * extent)
@@ -152,7 +173,7 @@ function RecordPulse() {
       cancelAnimationFrame(frame)
       table.style.removeProperty('--pulse')
     }
-  }, [playing, motion, light])
+  }, [playing, motion, light, handheld])
   return <canvas className="beat-orbit" ref={ref} width={1000} height={1000} aria-hidden />
 }
 

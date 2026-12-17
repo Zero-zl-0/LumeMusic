@@ -1,4 +1,6 @@
 import { Download, FolderOpen, Heart, History, Import, Plus } from 'lucide-react'
+import { useState } from 'react'
+import { PlaylistRows, usePersonalPlaylists } from './PlaylistRows'
 import { Art } from './common'
 import { usePlayer } from '../store'
 import { moods } from '../core/studio'
@@ -27,7 +29,8 @@ export function MobileLibrary({
   go: (id: string) => void
   modal: (value: 'create' | 'import') => void
 }) {
-  const lists = usePlayer((s) => s.playlists).filter((list) => list.id !== 'local')
+  const lists = usePersonalPlaylists()
+  const [editing, setEditing] = useState(false)
   const favorites = usePlayer((s) => s.favorites.length)
   const history = usePlayer((s) => s.history.length)
   return (
@@ -68,17 +71,34 @@ export function MobileLibrary({
       <div className="section-heading">
         <h2>我的歌单</h2>
         <div className="library-actions">
-          <button onClick={() => modal('import')}>
-            <Import />
-            导入
-          </button>
-          <button onClick={() => modal('create')}>
-            <Plus />
-            新建
-          </button>
+          {lists.length > 0 && (
+            <button aria-pressed={editing} onClick={() => setEditing(!editing)}>
+              {editing ? '完成' : '管理'}
+            </button>
+          )}
+          {!editing && (
+            <>
+              <button onClick={() => modal('import')}>
+                <Import />
+                导入
+              </button>
+              <button onClick={() => modal('create')}>
+                <Plus />
+                新建
+              </button>
+            </>
+          )}
         </div>
       </div>
-      {lists.length > 0 ? (
+      {editing && lists.length > 0 ? (
+        <PlaylistRows
+          lists={lists}
+          go={go}
+          onDeleted={() => {
+            if (lists.length === 1) setEditing(false)
+          }}
+        />
+      ) : lists.length > 0 ? (
         <div className="playlist-grid">
           {lists.map((list) => (
             <PlaylistCard key={list.id} list={list} go={go} />
