@@ -1,4 +1,4 @@
-# LumeMusic 0.4.3
+# LumeMusic 0.4.4
 
 Windows x64、Android 与 iOS 三端发布的跨平台聚合播放器。项目使用 React 19、严格模式 TypeScript 5、Tailwind CSS 4、Vite、Tauri 2、Zustand + Immer、TanStack Query 和 SQLite。页面展示的十首器乐曲在设备上合成。歌名、艺名、专辑和插图是为这个项目创作的演示内容。
 
@@ -12,7 +12,7 @@ Windows 安装了 WebView2 Runtime 后可以直接运行发布目录中的 `Lume
 
 源码、问题反馈和下载地址见 [Zero-zl-0/LumeMusic](https://github.com/Zero-zl-0/LumeMusic)。
 
-## 未发布
+## 0.4.4 移动端图标、QQ 登录与界面修复
 
 - 修复 iOS 应用图标与 Android 不一致：iOS 图标改用 Android 图标相同的紫色背景，并在 CI 初始化 iOS 工程后复制到 AppIcon.appiconset。
 - 修复 iOS 端 QQ 音乐网页登录时 QQ 登录二维码不显示：放行 QQ 登录使用的 graph.qq.com、xui/ui/ssl.ptlogin2.qq.com 等域名，并允许登录组件 iframe 加载。
