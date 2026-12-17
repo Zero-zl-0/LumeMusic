@@ -151,10 +151,13 @@ async fn send(input: &HttpRequest) -> Result<Response, String> {
 }
 
 async fn read(mut res: Response, limit: usize) -> Result<Vec<u8>, String> {
-    let mut data = Vec::new();
-    if res.content_length().is_some_and(|size| size > limit as u64) {
+    let length = res.content_length();
+    if length.is_some_and(|size| size > limit as u64) {
         return Err("文件过大".into());
     }
+    // Audio files often include a Content-Length; reserve once instead of
+    // repeatedly growing and copying a large download buffer.
+    let mut data = Vec::with_capacity(length.unwrap_or(0).min(limit as u64) as usize);
     while let Some(part) = res.chunk().await.map_err(|_| "下载中断")? {
         if data.len() + part.len() > limit {
             return Err("响应超过大小限制".into());

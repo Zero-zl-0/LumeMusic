@@ -94,6 +94,43 @@ describe('LX 播放优先级', () => {
     expect((await sequence.next()).value?.source).toBe(official)
     expect(official.search).not.toHaveBeenCalled()
   })
+  it('VIP-only 开启时普通歌曲直接使用平台公开音源，不启动 LX', async () => {
+    const lx = source('qq', true),
+      official = source('qq')
+    const first = await resolveStreams(song('qq'), [official, lx], 'hires', undefined, false, {
+      lxVipOnly: true,
+    }).next()
+    expect(first.value?.source).toBe(official)
+    expect(official.getMusicUrl).toHaveBeenCalledTimes(1)
+    expect(lx.getMusicUrl).not.toHaveBeenCalled()
+  })
+  it('VIP-only 开启时 VIP 歌曲仍优先使用 LX', async () => {
+    const track = { ...song('qq'), vip: true }
+    const lx = source('qq', true),
+      official = source('qq')
+    const first = await resolveStreams(track, [official, lx], 'hires', undefined, false, {
+      lxVipOnly: true,
+    }).next()
+    expect(first.value?.source).toBe(lx)
+    expect(official.getMusicUrl).not.toHaveBeenCalled()
+  })
+  it('显式仅用 LX 时 VIP-only 不会阻止普通歌曲使用 LX', async () => {
+    const lx = source('qq', true),
+      official = source('qq')
+    const first = await resolveStreams(song('qq'), [official, lx], 'hires', undefined, false, {
+      lxOnly: true,
+      lxVipOnly: true,
+    }).next()
+    expect(first.value?.source).toBe(lx)
+  })
+  it('VIP-only 关闭时普通歌曲仍优先尝试 LX', async () => {
+    const lx = source('qq', true),
+      official = source('qq')
+    const first = await resolveStreams(song('qq'), [official, lx], 'hires', undefined, false, {
+      lxVipOnly: false,
+    }).next()
+    expect(first.value?.source).toBe(lx)
+  })
   it.each(platforms)('%s VIP 曲目先试曲库标注的音质，失败可尝试未列出的格式', async (p) => {
     const track = { ...song(p), vip: true, details: { sizes: { '128k': '3.6MB' } } }
     const lx = source(p, true),

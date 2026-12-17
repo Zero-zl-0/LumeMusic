@@ -118,6 +118,7 @@ export function Settings({
     record = usePlayer((s) => s.record),
     recordSearch = usePlayer((s) => s.recordSearch),
     lxOnly = usePlayer((s) => s.lxOnly),
+    lxVipOnly = usePlayer((s) => s.lxVipOnly),
     fallback = usePlayer((s) => s.fallback),
     volume = usePlayer((s) => s.volume),
     sync = usePlayer((s) => s.autoSync),
@@ -204,6 +205,11 @@ export function Settings({
           label="在线歌曲仅使用洛雪音源播放"
           on={lxOnly}
           toggle={() => prefer({ lxOnly: !lxOnly })}
+        />
+        <Toggle
+          label="仅播放 VIP 歌曲时使用洛雪音源解析"
+          on={lxVipOnly}
+          toggle={() => prefer({ lxVipOnly: !lxVipOnly })}
         />
         {!mobile && <ShortcutSettings />}
         <h3>资料库与账号</h3>

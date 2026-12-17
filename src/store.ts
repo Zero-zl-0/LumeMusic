@@ -17,6 +17,9 @@ import {
   type Quality,
   type Line,
   type Lyrics,
+  type ISourcePlugin,
+  type SongMeta,
+  type Stream,
 } from './core/source-engine/types'
 import { decodeKrc, parseLyrics } from './core/lyrics'
 import type { Playlist } from './core/playlist/importer'
@@ -36,6 +39,7 @@ type Preferences = {
   recordSearch: boolean
   searches: string[]
   lxOnly: boolean
+  lxVipOnly: boolean
   closeToTray: boolean
   autoSync: boolean
   autoUpdate: boolean
@@ -75,6 +79,7 @@ const defaults: Preferences = {
   recordSearch: true,
   searches: [],
   lxOnly: false,
+  lxVipOnly: true,
   closeToTray: false,
   autoSync: true,
   autoUpdate: true,
@@ -306,12 +311,98 @@ let autoStarted = false
 let loaded = ''
 let loadedPolicy = ''
 function policy() {
-  const { lxOnly, quality, disabled, plugins, fallback } = state()
-  return JSON.stringify([lxOnly, quality, fallback, disabled, plugins.map((p) => p.hash)])
+  const { lxOnly, lxVipOnly, quality, disabled, plugins, fallback } = state()
+  return JSON.stringify([lxOnly, lxVipOnly, quality, fallback, disabled, plugins.map((p) => p.hash)])
+}
+type PreparedAudio = {
+  blob: Blob
+  stream: Stream
+  source: ISourcePlugin
+  song: SongMeta
+  lxFailure: string
+}
+type PreloadJob = { key: string; controller: AbortController; promise: Promise<PreparedAudio> }
+let preloadTimer: ReturnType<typeof setTimeout> | undefined
+let preloadJob: PreloadJob | undefined
+const audioKey = (t: Track, activePolicy: string) => keyOf(t) + '|' + activePolicy
+function clearPreloadTimer() {
+  if (preloadTimer !== undefined) clearTimeout(preloadTimer)
+  preloadTimer = undefined
+}
+function cancelPreload() {
+  clearPreloadTimer()
+  preloadJob?.controller.abort()
+  preloadJob = undefined
+}
+async function prepareAudio(t: SongMeta, signal: AbortSignal): Promise<PreparedAudio> {
+  const enabled = sources()
+  const only = state().lxOnly || (enabled.length > 0 && enabled.every((s) => s.meta.protocol === 'lx'))
+  const lx = enabled.filter((s) => s.meta.protocol === 'lx')
+  if (only && !lx.length) throw new Error('已设置仅用 LX 播放，请先在音源管理中导入并启用洛雪音源')
+  if (!enabled.length) throw new Error('没有启用可用的在线音源')
+  const skipLX = state().lxVipOnly && !t.vip && !only
+  let lxFailure = lx.length && !skipLX ? 'LX 不支持当前平台或音质' : ''
+  for await (const result of resolveStreams(t, enabled, state().quality, signal, state().fallback, {
+    lxOnly: only,
+    lxVipOnly: state().lxVipOnly,
+    indexes: native ? official.plugins : [],
+    onLXFailure: (reason) => {
+      lxFailure = reason
+    },
+  })) {
+    signal.throwIfAborted()
+    const { stream, source, song } = result
+    try {
+      const blob =
+        source.meta.protocol === 'lx'
+          ? await media(stream.url, false, 16000)
+          : await retry(() => media(stream.url), 2, signal)
+      signal.throwIfAborted()
+      return { blob, stream, source, song, lxFailure }
+    } catch {
+      signal.throwIfAborted()
+    }
+  }
+  throw new Error('预加载失败')
+}
+function schedulePrefetch() {
+  clearPreloadTimer()
+  const { queue, current, mode } = state()
+  if (!queue.length || mode === 'shuffle') return
+  const index = queue.findIndex((item) => keyOf(item) === keyOf(current))
+  if (index < 0) return
+  const nextIndex = advance(index, queue.length, mode, 1, false)
+  if (nextIndex < 0 || nextIndex === index) return
+  const next = queue[nextIndex]
+  if (!remote(next) || next.vip) return
+  const lxPath = state().lxOnly || !state().lxVipOnly
+  if (lxPath && state().quality === 'hires') return
+  const activePolicy = policy()
+  const key = audioKey(next, activePolicy)
+  if (preloadJob?.key === key) return
+  preloadTimer = setTimeout(() => {
+    preloadTimer = undefined
+    if (keyOf(state().current) !== keyOf(current) || policy() !== activePolicy) return
+    const now = state()
+    if (now.mode === 'shuffle') return
+    const at = now.queue.findIndex((item) => keyOf(item) === keyOf(current))
+    if (at < 0) return
+    const candidate = now.queue[advance(at, now.queue.length, now.mode, 1, false)]
+    if (!candidate || keyOf(candidate) !== keyOf(next) || candidate.vip) return
+    if (preloadJob?.key === key) return
+    preloadJob?.controller.abort()
+    const controller = new AbortController()
+    const job: PreloadJob = { key, controller, promise: prepareAudio(next, controller.signal) }
+    preloadJob = job
+    job.promise.catch(() => {
+      if (preloadJob === job) preloadJob = undefined
+    })
+  }, 1000)
 }
 export function stop() {
   operation?.abort()
   output.pause()
+  cancelPreload()
   update({ playing: false, loading: false, resolving: undefined })
 }
 export function toggle() {
@@ -327,7 +418,10 @@ export function toggle() {
     autoStarted = false
     void output
       .resume()
-      .then(() => update({ playing: true }))
+      .then(() => {
+        update({ playing: true })
+        schedulePrefetch()
+      })
       .catch(notify)
   } else void play(state().current)
 }
@@ -358,6 +452,21 @@ export async function play(t: Track, queue?: Track[], keep = false, auto = false
   operation = new AbortController()
   const signal = operation.signal
   const activePolicy = policy()
+  clearPreloadTimer()
+  let readyJob: PreloadJob | undefined
+  if (remote(t)) {
+    const key = audioKey(t, activePolicy)
+    if (preloadJob?.key === key) {
+      readyJob = preloadJob
+      preloadJob = undefined
+    } else if (preloadJob) {
+      preloadJob.controller.abort()
+      preloadJob = undefined
+    }
+  } else if (preloadJob) {
+    preloadJob.controller.abort()
+    preloadJob = undefined
+  }
   update({ loading: true, resolving: remote(t) ? { id: keyOf(t), label: '解析中' } : undefined })
   const prev = output.element
   const start = () =>
@@ -381,33 +490,57 @@ export async function play(t: Track, queue?: Track[], keep = false, auto = false
       if (only && !lx.length) throw new Error('已设置仅用 LX 播放，请先在音源管理中导入并启用洛雪音源')
       if (!enabled.length) throw new Error('没有启用可用的在线音源')
       let failure = '未找到可用的公开音频，请检查音源或选择其他曲目'
-      let lxFailure = lx.length ? 'LX 不支持当前平台或音质' : ''
-      for await (const result of resolveStreams(t, enabled, state().quality, signal, state().fallback, {
-        lxOnly: only,
-        indexes: native ? official.plugins : [],
-        onAttempt: (s, candidate) => {
-          if (!signal.aborted)
-            update({
-              resolving: {
-                id: keyOf(t),
-                label: (s.meta.protocol === 'lx' ? 'LX' : names[candidate.platform]) + ' 解析中',
-              },
-            })
-        },
-        onLXFailure: (reason) => {
-          lxFailure = reason
-        },
-      })) {
+      const skipLX = state().lxVipOnly && !t.vip && !only
+      let lxFailure = lx.length && !skipLX ? 'LX 不支持当前平台或音质' : ''
+      let preloaded: PreparedAudio | undefined
+      if (readyJob) {
+        const abortReady = () => readyJob?.controller.abort()
+        signal.addEventListener('abort', abortReady, { once: true })
+        try {
+          preloaded = await readyJob.promise
+        } catch {
+          // A failed prefetch simply falls through to the normal resolver.
+        } finally {
+          signal.removeEventListener('abort', abortReady)
+        }
+        signal.throwIfAborted()
+      }
+      const results = (async function* () {
+        if (preloaded) yield preloaded
+        yield* resolveStreams(t, enabled, state().quality, signal, state().fallback, {
+          lxOnly: only,
+          lxVipOnly: state().lxVipOnly,
+          indexes: native ? official.plugins : [],
+          onAttempt: (s, candidate) => {
+            if (!signal.aborted)
+              update({
+                resolving: {
+                  id: keyOf(t),
+                  label: (s.meta.protocol === 'lx' ? 'LX' : names[candidate.platform]) + ' 解析中',
+                },
+              })
+          },
+          onLXFailure: (reason) => {
+            lxFailure = reason
+          },
+        })
+      })()
+      for await (const result of results) {
         signal.throwIfAborted()
         const { stream, source, song } = result
         if (tried.has(stream.url)) continue
         tried.add(stream.url)
         const isLX = source.meta.protocol === 'lx'
+        const prepared = 'blob' in result ? (result as PreparedAudio) : undefined
+        if (prepared?.lxFailure) lxFailure = prepared.lxFailure
         let decoding = false
         try {
-          const blob = isLX
-            ? await media(stream.url, false, 16000)
-            : await retry(() => media(stream.url), 2, signal)
+          const blob =
+            prepared
+              ? prepared.blob
+              : isLX
+                ? await media(stream.url, false, 16000)
+                : await retry(() => media(stream.url), 2, signal)
           signal.throwIfAborted()
           decoding = true
           el = await output.load(blob, signal, start, fade, t.duration, !!stream.preview)
@@ -488,6 +621,7 @@ export async function play(t: Track, queue?: Track[], keep = false, auto = false
     })
     if (notice) notify(notice)
     metadata(current)
+    schedulePrefetch()
     if (state().record) void library.put('history', loaded, current).catch(notify)
     const generation = ++revision
     void library

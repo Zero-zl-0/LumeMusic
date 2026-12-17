@@ -41,6 +41,7 @@ export function scoreMatch(a: SongMeta, b: SongMeta) {
 export type Resolution = { song: SongMeta; source: ISourcePlugin; stream: Stream }
 export type ResolutionOptions = {
   lxOnly?: boolean
+  lxVipOnly?: boolean
   indexes?: SearchProvider[]
   onAttempt?: (source: ISourcePlugin, candidate: SongMeta) => void
   onLXFailure?: (reason: string) => void
@@ -57,6 +58,9 @@ export async function* resolveStreams(
   const home = regular.find((s) => s.meta.id === (song.sourceId ?? song.platform))
   const platform = regular.find((s) => s.meta.id === song.platform)
   const lx = sources.filter((s) => s.meta.protocol === 'lx')
+  // When enabled, ordinary tracks go straight to the platform's public stream.
+  // Explicitly choosing "LX only" still takes precedence over VIP-only mode.
+  const skipLX = options.lxVipOnly === true && !song.vip && !options.lxOnly
   // A slow, broken media URL should not consume the entire resolution deadline.
   // Credit at most one download timeout across all candidates, never one per URL.
   let lxDeadline: number | undefined
@@ -136,7 +140,7 @@ export async function* resolveStreams(
   const lxFor = (t: SongMeta) =>
     lx.filter((s) => s.meta.supportedPlatforms.includes(t.platform)).map((source) => ({ source, t }))
   // Source priority is stronger than bitrate. Do not request the official stream until LX is exhausted.
-  yield* tryGroup(lxFor(song))
+  if (!skipLX) yield* tryGroup(lxFor(song))
   const primary = [...new Set([home, platform])].flatMap((source) =>
     source ? [{ source, t: song }] : [],
   )
@@ -173,6 +177,7 @@ export async function* resolveStreams(
   }
   // Resolve matched platform IDs using the corresponding LX handler before handing off to official streams.
   const canMatchLX =
+    !skipLX &&
     fallback &&
     lx.some((s) => s.meta.supportedPlatforms.some((p) => p !== song.platform)) &&
     (!lxDeadline || Date.now() < lxDeadline)

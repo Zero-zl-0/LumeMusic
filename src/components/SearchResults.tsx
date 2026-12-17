@@ -234,6 +234,7 @@ export function SearchResults({ term, manage }: { term: string; manage: () => vo
     disabled = usePlayer((s) => s.disabled),
     ready = usePlayer((s) => s.ready)
   const only = usePlayer((s) => s.lxOnly)
+  const vipOnly = usePlayer((s) => s.lxVipOnly)
   const providers = useMemo(
     () => searchProviders(sources(), native ? official.plugins : []),
     [disabled, plugins],
@@ -254,7 +255,9 @@ export function SearchResults({ term, manage }: { term: string; manage: () => vo
         ? 'LX 不支持此平台'
         : only
           ? '仅用 LX'
-          : 'LX 优先'
+          : vipOnly
+            ? 'LX · VIP 优先'
+            : 'LX 优先'
   function turn(n: number) {
     setPage(n)
     top.current?.closest('main')?.scrollTo({ top: 0 })

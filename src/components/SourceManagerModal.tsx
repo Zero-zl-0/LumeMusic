@@ -6,6 +6,7 @@ import { Modal, Icon } from './common'
 import { native } from '../adapters/platform'
 export function SourceManagerContent() {
   const only = usePlayer((s) => s.lxOnly)
+  const vipOnly = usePlayer((s) => s.lxVipOnly)
   const file = useRef<HTMLInputElement>(null)
   const [url, setUrl] = useState(''),
     [busy, setBusy] = useState(false),
@@ -72,7 +73,12 @@ export function SourceManagerContent() {
     <>
       <p className="hint">
         {native
-          ? '支持该平台的洛雪音源已启用时，点歌名或 VIP 标记可优先用 LX 播放。旁边的外链按钮可打开官方歌曲页。'
+          ? (only
+              ? '已开启仅用 LX 播放：在线歌曲只会通过已启用的洛雪音源解析。'
+              : vipOnly
+                ? '仅 VIP 歌曲会在已启用洛雪音源时优先通过 LX 解析；普通歌曲直接使用平台公开音源。'
+                : '在线歌曲会在已启用洛雪音源时优先通过 LX 解析。') +
+            '旁边的外链按钮可打开官方歌曲页。'
           : '当前为浏览器预览，平台联网和订阅下载需要原生客户端。'}
       </p>
       <div className="option source-policy">
@@ -182,7 +188,13 @@ export function SourceManagerContent() {
                 {entry?.builtin && <span className="tag">内置</span>}
                 {s.meta.protocol === 'lx' && (
                   <span className="tag lx">
-                    {on ? (only ? 'LX · 已启用' : 'LX · 优先') : 'LX · 已停用'}
+                    {on
+                      ? only
+                        ? 'LX · 已启用'
+                        : vipOnly
+                          ? 'LX · VIP 优先'
+                          : 'LX · 优先'
+                      : 'LX · 已停用'}
                   </span>
                 )}
               </strong>
