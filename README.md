@@ -1,4 +1,4 @@
-# LumeMusic 0.4.4
+# LumeMusic 0.4.5
 
 Windows x64、Android 与 iOS 三端发布的跨平台聚合播放器。项目使用 React 19、严格模式 TypeScript 5、Tailwind CSS 4、Vite、Tauri 2、Zustand + Immer、TanStack Query 和 SQLite。页面展示的十首器乐曲在设备上合成。歌名、艺名、专辑和插图是为这个项目创作的演示内容。
 
@@ -12,7 +12,7 @@ Windows 安装了 WebView2 Runtime 后可以直接运行发布目录中的 `Lume
 
 源码、问题反馈和下载地址见 [Zero-zl-0/LumeMusic](https://github.com/Zero-zl-0/LumeMusic)。
 
-## 未发布
+## 0.4.5 移动端滑动切换、透明标题栏与 iOS 后台播放修复
 
 - 移动端音乐库的「我的歌单」和「精选歌单」卡片与发现音乐页面采用相同的紧凑尺寸和列数。
 - 移动端各页面的顶部标题栏改为透明悬浮标题栏：标题和右侧按钮浮在内容上方，下滑时可以看到下层的歌单卡片。
