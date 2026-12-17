@@ -12,6 +12,13 @@ Windows 安装了 WebView2 Runtime 后可以直接运行发布目录中的 `Lume
 
 源码、问题反馈和下载地址见 [Zero-zl-0/LumeMusic](https://github.com/Zero-zl-0/LumeMusic)。
 
+## 未发布
+
+- 移动端音乐库的「我的歌单」和「精选歌单」卡片与发现音乐页面采用相同的紧凑尺寸和列数。
+- 移动端各页面的顶部标题栏改为透明悬浮标题栏：标题和右侧按钮浮在内容上方，下滑时可以看到下层的歌单卡片。
+- 发现音乐和排行榜支持左右滑动，在网易云音乐、QQ 音乐、酷狗音乐、酷我音乐四个平台之间循环切换。
+- 修复 iOS 进入后台后歌曲暂停：iOS 播放改用原生 HTMLAudioElement 音频路径，不再经过会被 WebKit 后台挂起的 Web Audio 图；同时提前配置 AVAudioSession playback 类别。
+
 ## 0.4.4 移动端图标、QQ 登录与界面修复
 
 - 修复 iOS 应用图标与 Android 不一致：iOS 图标改用 Android 图标相同的紫色背景，并在 CI 初始化 iOS 工程后复制到 AppIcon.appiconset。
@@ -368,7 +375,7 @@ npm run desktop
 
 Android 客户端使用 `src-tauri/gen/android` 中的 Gradle 工程，已在仓库中提交。安装 JDK 17、Android SDK（platform android-37.0、build-tools 37.0.0）、NDK 27.3 和 Rust 的四个 Android 目标（aarch64-linux-android、armv7-linux-androideabi、i686-linux-android、x86_64-linux-android），设置 `ANDROID_HOME`、`NDK_HOME`、`JAVA_HOME` 后执行 `npm run tauri -- android build --apk`。发布版签名读取 `src-tauri/gen/android/keystore.properties`（keyAlias、password、storeFile），文件不入库；CI 从 Secret `ANDROID_KEY_BASE64`、`ANDROID_KEY_ALIAS`、`ANDROID_KEY_PASSWORD` 还原后写入。没有签名配置时只能构建 debug APK。Android 后台播放使用前台服务通知，桌面歌词对应为通知栏歌词，应用内更新通过系统安装器安装 APK；这些能力仍需在真机上逐项验证。
 
-iOS 客户端使用 `src-tauri/gen/apple` 工程，在 macOS 上执行 `npm run tauri -- ios init --ci` 初始化；`src-tauri/ios` 是本地 Swift 插件包，由 `src-tauri/build.rs` 通过 `tauri-utils` 的 Swift 链接器编译并链接，插件源码位于 `src-tauri/ios/Sources/MobileExtrasPlugin.swift`，对应的 Tauri Swift API 已随仓库放在 `src-tauri/ios/tauri-api`。构建命令为 `npm run tauri -- ios build --ci --no-sign`（未签名）或 `npm run tauri -- ios build --ci --export-method debugging`（已配置 Apple 证书与描述文件）；CI 使用 `xcode-27` runner，并在初始化后把 `src-tauri/icons/ios` 复制到 `gen/apple/Assets.xcassets/AppIcon.appiconset`。iOS 的 `Info.ios.plist` 声明后台音频和「文件」App 文档访问。未签名的 IPA 无法直接安装到真机：需要配置 `IOS_CERTIFICATE`、`IOS_CERTIFICATE_PASSWORD`、`IOS_MOBILE_PROVISION` 后由 CI 签名（开发/调试描述文件需要包含设备 UDID），或使用 AltStore、Sideloadly、轻松签等工具自签后安装。
+iOS 客户端使用 `src-tauri/gen/apple` 工程，在 macOS 上执行 `npm run tauri -- ios init --ci` 初始化；`src-tauri/ios` 是本地 Swift 插件包，由 `src-tauri/build.rs` 通过 `tauri-utils` 的 Swift 链接器编译并链接，插件源码位于 `src-tauri/ios/Sources/MobileExtrasPlugin.swift`，对应的 Tauri Swift API 已随仓库放在 `src-tauri/ios/tauri-api`。构建命令为 `npm run tauri -- ios build --ci --no-sign`（未签名）或 `npm run tauri -- ios build --ci --export-method debugging`（已配置 Apple 证书与描述文件）；CI 使用 `xcode-27` runner，并在初始化后把 `src-tauri/icons/ios` 复制到 `gen/apple/Assets.xcassets/AppIcon.appiconset`。iOS 的 `Info.ios.plist` 声明后台音频和「文件」App 文档访问。由于 WebKit 会在后台挂起 AudioContext，iOS 的音频输出使用 HTMLAudioElement 原生路径，并在 iOS 插件加载时提前设置 AVAudioSession 的 playback 类别，避免进入后台时暂停。未签名的 IPA 无法直接安装到真机：需要配置 `IOS_CERTIFICATE`、`IOS_CERTIFICATE_PASSWORD`、`IOS_MOBILE_PROVISION` 后由 CI 签名（开发/调试描述文件需要包含设备 UDID），或使用 AltStore、Sideloadly、轻松签等工具自签后安装。
 
 发布由 `.github/workflows/release.yml` 完成：推送 `v*` 标签（或在 Actions 页面手动填写标签）后，校验标签与 `package.json` 版本一致；Windows 任务在 windows-latest 上构建 NSIS 安装包，Android 任务在 ubuntu-24.04 上构建通用 APK，iOS 任务在 xcode-27 上初始化并构建 IPA，再由发布任务统一生成 `SHA256SUMS.txt` 并创建 Release。自动更新读取最新 Release 中名为 `LumeMusic_<版本>_x64-setup.exe`、`LumeMusic_<版本>_android.apk` 和 `LumeMusic_<版本>_ios.ipa` 的安装包，请保持这些命名。更新源默认使用 GitHub 官方 API / 下载地址；选择「GitHub 镜像」后，版本查询与安装包下载都会并发尝试内置的 GitHub 加速镜像（镜像前缀为 `https://<镜像域名>/https://github.com/...`），失败后回退到官方源，并通过 Release 资产摘要校验下载内容。iOS 的下载结果保存到「文件」App，需要用户自行签名安装，应用内不会静默安装。
 
