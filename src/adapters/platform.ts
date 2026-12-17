@@ -1,4 +1,5 @@
 import { invoke, isTauri } from '@tauri-apps/api/core'
+import { invokeRequest } from './request'
 import { getCurrentWindow } from '@tauri-apps/api/window'
 import { register, unregister } from '@tauri-apps/plugin-global-shortcut'
 import Database from '@tauri-apps/plugin-sql'
@@ -13,13 +14,16 @@ export const ios = native && appleTouch
 export const mobile = native && (appleTouch || /Android/i.test(navigator.userAgent))
 export const desktop = native && !mobile
 export const mac = !appleTouch && /Macintosh|Mac OS X/i.test(navigator.userAgent)
-export const http: Http = async (request) => {
+export const http: Http = async (request, signal) => {
   if (!native) throw new Error('在线音源需要在 LumeMusic 桌面端或移动端使用')
-  return invoke<HttpReply>('http_proxy', { request })
+  return invokeRequest<HttpReply>('http_proxy', { request }, signal)
 }
-export async function media(url: string, cover = false, timeoutMs?: number) {
+export async function media(url: string, cover = false, timeoutMs?: number, signal?: AbortSignal) {
   if (!native) throw new Error('在线媒体需要原生客户端')
-  const bytes = await invoke<ArrayBuffer>('media_bytes', { url, cover, timeoutMs })
+  const bytes = await invokeRequest<ArrayBuffer>('media_bytes', { url, cover, timeoutMs }, signal)
+  return mediaBlob(bytes, cover)
+}
+export function mediaBlob(bytes: ArrayBuffer, cover = false) {
   const start = new Uint8Array(bytes, 0, Math.min(16, bytes.byteLength))
   const head = String.fromCharCode(...start)
   const mime = cover

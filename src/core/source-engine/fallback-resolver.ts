@@ -49,7 +49,7 @@ export type ResolutionOptions = {
 export async function* resolveStreams(
   song: SongMeta,
   sources: ISourcePlugin[],
-  preferred: Quality = 'hires',
+  preferred: Quality = '320k',
   signal?: AbortSignal,
   fallback = true,
   options: ResolutionOptions = {},
@@ -67,21 +67,30 @@ export async function* resolveStreams(
   let mediaCredit = 16000
   const levels = qualities.slice(qualities.indexOf(preferred))
   let preview: Resolution | undefined
-  const attempt = async (source: ISourcePlugin, candidate: SongMeta, q: Quality, remaining: number) => {
+  const attempt = async (
+    source: ISourcePlugin,
+    candidate: SongMeta,
+    q: Quality,
+    remaining: number,
+    group?: AbortSignal,
+    cap = 7000,
+  ) => {
     signal?.throwIfAborted()
     const isLX = source.meta.protocol === 'lx'
     if (isLX) lxDeadline ??= Date.now() + 12000
     // Keep lower qualities reachable even when a VIP track has no high-res stream.
     const choices = isLX && (options.lxOnly || candidate.vip) ? remaining : 1
-    const timeout = isLX ? Math.min(7000, Math.floor(((lxDeadline ?? 0) - Date.now()) / choices)) : 15500
+    const timeout = isLX ? Math.min(cap, Math.floor(((lxDeadline ?? 0) - Date.now()) / choices)) : 15500
     if (timeout <= 0) return
     const controller = new AbortController()
     const cancel = () => controller.abort()
     signal?.addEventListener('abort', cancel, { once: true })
+    group?.addEventListener('abort', cancel, { once: true })
     try {
       options.onAttempt?.(source, candidate)
       const stream = await timed(() => source.getMusicUrl(candidate, q, controller.signal), timeout)
       signal?.throwIfAborted()
+      if (group?.aborted) return
       const item = { song: candidate, source, stream }
       if (
         stream.preview ||
@@ -93,12 +102,14 @@ export async function* resolveStreams(
       } else return item
     } catch (error) {
       signal?.throwIfAborted()
+      if (group?.aborted) return
       if (isLX)
         options.onLXFailure?.(
           error instanceof Error && error.message.includes('超时') ? 'LX 解析超时' : 'LX 未返回可用地址',
         )
       return
     } finally {
+      group?.removeEventListener('abort', cancel)
       signal?.removeEventListener('abort', cancel)
       controller.abort()
     }
@@ -113,7 +124,9 @@ export async function* resolveStreams(
           (!isLX || source.meta.abilities?.[t.platform]?.includes(q)),
       )
       const known = isLX
-        ? supported.filter((q) => t.details?.sizes?.[q] || t.details?.hashes?.[lxQuality(q)])
+        ? supported.filter(
+            (q) => q === preferred || t.details?.sizes?.[q] || t.details?.hashes?.[lxQuality(q)],
+          )
         : []
       const order = known.length ? [...known, ...supported.filter((q) => !known.includes(q))] : supported
       return order.map((q, index) => ({
@@ -125,16 +138,69 @@ export async function* resolveStreams(
       }))
     })
     attempts.sort((a, b) => a.priority - b.priority)
-    for (const { t, source, q, remaining } of attempts) {
-      const result = await attempt(source, t, q, remaining)
-      if (!result) continue
-      const handedOff = Date.now()
-      yield result
-      if (source.meta.protocol === 'lx' && lxDeadline !== undefined) {
-        const elapsed = Math.min(mediaCredit, Math.max(0, Date.now() - handedOff))
-        mediaCredit -= elapsed
-        lxDeadline += elapsed
+    type Candidate = (typeof attempts)[number]
+    // Give the first source a head start. Slow workers may finish while the
+    // player validates another URL. Keep those results until it accepts one.
+    async function* sameQuality(batch: Candidate[]) {
+      if (batch.length === 1 || batch[0].source.meta.protocol !== 'lx') {
+        for (const { source, t, q, remaining } of batch) {
+          const item = await attempt(source, t, q, remaining)
+          if (item) yield item
+        }
+        return
       }
+      const group = new AbortController()
+      const pending = new Map<number, Promise<{ index: number; item?: Resolution }>>()
+      const cap = Math.max(1500, Math.min(3500, Math.floor(6000 / Math.ceil(batch.length / 3))))
+      let cursor = 0
+      let timer: ReturnType<typeof setTimeout> | undefined
+      try {
+        while (cursor < batch.length || pending.size) {
+          signal?.throwIfAborted()
+          if (cursor < batch.length && pending.size < 3) {
+            const index = cursor++
+            const { source, t, q, remaining } = batch[index]
+            pending.set(
+              index,
+              attempt(source, t, q, remaining, group.signal, cap).then(
+                (item) => ({ index, item }),
+                () => ({ index }),
+              ),
+            )
+          }
+          const stagger = cursor < batch.length && pending.size < 3
+          const result = stagger
+            ? await Promise.race([
+                ...pending.values(),
+                new Promise<undefined>((resolve) => {
+                  timer = setTimeout(() => resolve(undefined), 160)
+                }),
+              ])
+            : await Promise.race(pending.values())
+          clearTimeout(timer)
+          signal?.throwIfAborted()
+          if (!result) continue
+          pending.delete(result.index)
+          if (result.item) yield result.item
+        }
+      } finally {
+        clearTimeout(timer)
+        group.abort()
+      }
+    }
+    for (let start = 0; start < attempts.length;) {
+      let end = start + 1
+      while (end < attempts.length && attempts[end].priority === attempts[start].priority) end++
+      for await (const result of sameQuality(attempts.slice(start, end))) {
+        const handedOff = Date.now()
+        yield result
+        if (result.source.meta.protocol === 'lx' && lxDeadline !== undefined) {
+          const elapsed = Math.min(mediaCredit, Math.max(0, Date.now() - handedOff))
+          mediaCredit -= elapsed
+          lxDeadline += elapsed
+        }
+      }
+      start = end
     }
   }
   const lxFor = (t: SongMeta) =>

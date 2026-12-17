@@ -1,10 +1,11 @@
 import {
+  useEffect,
   useRef,
   useSyncExternalStore,
   type PointerEvent,
   type MouseEvent,
   type RefObject,
-  type TouchEvent,
+  type TouchEvent as ReactTouchEvent,
 } from 'react'
 import { desktop, mobile } from '../adapters/platform'
 
@@ -54,9 +55,35 @@ export function useSwipe(swipe: (direction: -1 | 1) => void) {
 // WebView cancels pointer events as soon as a pan begins. Mouse/pen input stays
 // on pointer events for desktop previews. Neither path captures the pointer,
 // so cards, buttons and links keep their normal click targets.
-export function useHorizontalSwipe(swipe: (direction: -1 | 1) => void) {
+export function useHorizontalSwipe(
+  swipe: (direction: -1 | 1) => void,
+  ignore?: string,
+  surface?: RefObject<HTMLElement | null>,
+) {
+  const excluded = (target: EventTarget) => ignore && target instanceof Element && target.closest(ignore)
   const gesture = useRef<{ id: number; x: number; y: number; touch: boolean } | undefined>(undefined)
   const swiped = useRef(false)
+  // React's touch listeners are passive. On a paged surface, cancel native
+  // horizontal flings so the first tap on the next page isn't consumed.
+  useEffect(() => {
+    const el = surface?.current
+    if (!el) return
+    const pan = (event: TouchEvent) => {
+      const start = gesture.current
+      if (!start?.touch || event.touches.length !== 1) return
+      if (event.target instanceof Element && event.target.closest('.sorting')) {
+        gesture.current = undefined
+        return
+      }
+      const point = event.touches[0]
+      const dx = Math.abs(point.clientX - start.x)
+      const dy = Math.abs(point.clientY - start.y)
+      if (dy > Math.max(10, dx)) gesture.current = undefined
+      else if (event.cancelable && dx > Math.max(10, dy * 1.6)) event.preventDefault()
+    }
+    el.addEventListener('touchmove', pan, { passive: false })
+    return () => el.removeEventListener('touchmove', pan)
+  }, [surface])
   const finish = (x: number, y: number) => {
     const start = gesture.current
     gesture.current = undefined
@@ -69,16 +96,16 @@ export function useHorizontalSwipe(swipe: (direction: -1 | 1) => void) {
     }
   }
   return {
-    onTouchStart(e: TouchEvent<HTMLElement>) {
-      if (e.touches.length !== 1) {
+    onTouchStart(e: ReactTouchEvent<HTMLElement>) {
+      swiped.current = false
+      if (e.touches.length !== 1 || excluded(e.target)) {
         gesture.current = undefined
         return
       }
-      swiped.current = false
       const t = e.touches[0]
       gesture.current = { id: t.identifier, x: t.clientX, y: t.clientY, touch: true }
     },
-    onTouchEnd(e: TouchEvent<HTMLElement>) {
+    onTouchEnd(e: ReactTouchEvent<HTMLElement>) {
       const start = gesture.current
       if (!start?.touch) return
       const t = Array.from(e.changedTouches).find((touch) => touch.identifier === start.id)
@@ -90,6 +117,10 @@ export function useHorizontalSwipe(swipe: (direction: -1 | 1) => void) {
     onPointerDown(e: PointerEvent<HTMLElement>) {
       if (e.pointerType === 'touch' || !e.isPrimary || e.button !== 0) return
       swiped.current = false
+      if (excluded(e.target)) {
+        gesture.current = undefined
+        return
+      }
       gesture.current = { id: e.pointerId, x: e.clientX, y: e.clientY, touch: false }
     },
     onPointerCancel(e: PointerEvent<HTMLElement>) {

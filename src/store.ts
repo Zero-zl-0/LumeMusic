@@ -3,6 +3,7 @@ import { immer } from 'zustand/middleware/immer'
 import { tracks, renderTrack } from './core/studio'
 import { createOfficial } from './adapters/official'
 import { library, localBlob, media, http, metadata, native } from './adapters/platform'
+import { openAudio, releaseInput, type AudioInput } from './adapters/streaming'
 import { AudioOutput } from './adapters/audio'
 import { Sandbox } from './core/source-engine/sandbox'
 import { resolveStreams } from './core/source-engine/fallback-resolver'
@@ -11,7 +12,6 @@ import {
   names,
   remote,
   message,
-  retry,
   type PluginRecord,
   type Track,
   type Quality,
@@ -26,7 +26,7 @@ import type { Playlist } from './core/playlist/importer'
 import { advance, type PlayMode } from './core/playback'
 import { removeQueueTracks, reorderQueueTracks } from './core/queue'
 import { emptyShortcuts, type Shortcuts } from './core/shortcuts'
-import { builtinSourceIds, builtinSources, defaultBuiltinDisabledIds } from './builtin-sources'
+import { builtinSourceIds, builtinSources, upgradeDisabled } from './builtin-sources'
 import type { UpdateSource } from './adapters/update'
 export const official = createOfficial(http)
 export const sandbox = new Sandbox(http)
@@ -60,6 +60,7 @@ interface State extends Preferences {
   duration: number
   status: string
   via: string
+  actualQuality?: Quality
   resolving?: { id: string; label: string }
   mode: PlayMode
   lyrics: Line[]
@@ -86,10 +87,10 @@ const defaults: Preferences = {
   updateSource: 'github',
   crossfade: 1.5,
   volume: 0.68,
-  disabled: [...defaultBuiltinDisabledIds],
-  sourceDefaults: 1,
+  disabled: [],
+  sourceDefaults: 2,
   shortcuts: { ...emptyShortcuts },
-  quality: 'hires',
+  quality: '320k',
 }
 export const usePlayer = create<State>()(
   immer(() => ({
@@ -140,13 +141,16 @@ export async function init() {
       library.read<PluginRecord>('plugins'),
     ])
     const stored = settings[0]
-    const migrating = stored?.sourceDefaults !== 1
+    const migrating = (stored?.sourceDefaults ?? 0) < defaults.sourceDefaults
+    const disabled = stored?.disabled ?? []
     update({
       ...stored,
-      disabled: migrating
-        ? Array.from(new Set([...(stored?.disabled ?? []), ...defaultBuiltinDisabledIds]))
-        : (stored?.disabled ?? [...defaultBuiltinDisabledIds]),
-      sourceDefaults: 1,
+      disabled: migrating ? upgradeDisabled(disabled) : disabled,
+      quality:
+        migrating && stored?.quality === 'hires'
+          ? defaults.quality
+          : (stored?.quality ?? defaults.quality),
+      sourceDefaults: defaults.sourceDefaults,
       shortcuts: { ...emptyShortcuts, ...stored?.shortcuts },
       history,
       favorites,
@@ -315,7 +319,7 @@ function policy() {
   return JSON.stringify([lxOnly, lxVipOnly, quality, fallback, disabled, plugins.map((p) => p.hash)])
 }
 type PreparedAudio = {
-  blob: Blob
+  input: AudioInput
   stream: Stream
   source: ISourcePlugin
   song: SongMeta
@@ -331,8 +335,15 @@ function clearPreloadTimer() {
 }
 function cancelPreload() {
   clearPreloadTimer()
-  preloadJob?.controller.abort()
+  const stale = preloadJob
   preloadJob = undefined
+  if (stale) {
+    stale.controller.abort()
+    void stale.promise.then(
+      ({ input }) => releaseInput(input),
+      () => undefined,
+    )
+  }
 }
 async function prepareAudio(t: SongMeta, signal: AbortSignal): Promise<PreparedAudio> {
   const enabled = sources()
@@ -353,44 +364,36 @@ async function prepareAudio(t: SongMeta, signal: AbortSignal): Promise<PreparedA
     signal.throwIfAborted()
     const { stream, source, song } = result
     try {
-      const blob =
-        source.meta.protocol === 'lx'
-          ? await media(stream.url, false, 16000)
-          : await retry(() => media(stream.url), 2, signal)
+      const input = await openAudio(stream.url, signal)
+      if (signal.aborted) releaseInput(input)
       signal.throwIfAborted()
-      return { blob, stream, source, song, lxFailure }
+      return { input, stream, source, song, lxFailure }
     } catch {
       signal.throwIfAborted()
     }
   }
   throw new Error('预加载失败')
 }
-function schedulePrefetch() {
-  clearPreloadTimer()
-  const { queue, current, mode } = state()
-  if (!queue.length || mode === 'shuffle') return
+function nextOnline() {
+  const { queue, current, mode, playing, loading } = state()
+  if (!playing || loading || queue.length < 2 || mode !== 'loop') return
   const index = queue.findIndex((item) => keyOf(item) === keyOf(current))
   if (index < 0) return
-  const nextIndex = advance(index, queue.length, mode, 1, false)
-  if (nextIndex < 0 || nextIndex === index) return
-  const next = queue[nextIndex]
-  if (!remote(next) || next.vip) return
-  const lxPath = state().lxOnly || !state().lxVipOnly
-  if (lxPath && state().quality === 'hires') return
-  const activePolicy = policy()
-  const key = audioKey(next, activePolicy)
+  const next = queue[advance(index, queue.length, mode, 1, true)]
+  return next && remote(next) ? next : undefined
+}
+
+function schedulePrefetch() {
+  clearPreloadTimer()
+  const next = nextOnline()
+  if (!next) return cancelPreload()
+  const key = audioKey(next, policy())
   if (preloadJob?.key === key) return
+  cancelPreload()
   preloadTimer = setTimeout(() => {
     preloadTimer = undefined
-    if (keyOf(state().current) !== keyOf(current) || policy() !== activePolicy) return
-    const now = state()
-    if (now.mode === 'shuffle') return
-    const at = now.queue.findIndex((item) => keyOf(item) === keyOf(current))
-    if (at < 0) return
-    const candidate = now.queue[advance(at, now.queue.length, now.mode, 1, false)]
-    if (!candidate || keyOf(candidate) !== keyOf(next) || candidate.vip) return
-    if (preloadJob?.key === key) return
-    preloadJob?.controller.abort()
+    const candidate = nextOnline()
+    if (!candidate || audioKey(candidate, policy()) !== key) return
     const controller = new AbortController()
     const job: PreloadJob = { key, controller, promise: prepareAudio(next, controller.signal) }
     preloadJob = job
@@ -399,6 +402,21 @@ function schedulePrefetch() {
     })
   }, 1000)
 }
+usePlayer.subscribe((next, prev) => {
+  if (next.loading || !next.playing) return
+  if (
+    next.queue !== prev.queue ||
+    next.mode !== prev.mode ||
+    next.plugins !== prev.plugins ||
+    next.disabled !== prev.disabled ||
+    next.lxOnly !== prev.lxOnly ||
+    next.lxVipOnly !== prev.lxVipOnly ||
+    next.quality !== prev.quality ||
+    next.fallback !== prev.fallback
+  )
+    schedulePrefetch()
+})
+
 export function stop() {
   operation?.abort()
   output.pause()
@@ -443,10 +461,11 @@ export function move(dir: number, auto = false) {
   void play(queue[next], undefined, false, auto)
 }
 export function quality(level: Quality) {
+  if (state().quality === level || state().loading) return
   prefer({ quality: level })
   if (remote(state().current) && state().playing) void play(state().current, undefined, true)
 }
-export async function play(t: Track, queue?: Track[], keep = false, auto = false) {
+export async function play(t: Track, queue?: Track[], keep = false, auto = false, wholeFile = false) {
   output.wake()
   operation?.abort()
   operation = new AbortController()
@@ -454,19 +473,10 @@ export async function play(t: Track, queue?: Track[], keep = false, auto = false
   const activePolicy = policy()
   clearPreloadTimer()
   let readyJob: PreloadJob | undefined
-  if (remote(t)) {
-    const key = audioKey(t, activePolicy)
-    if (preloadJob?.key === key) {
-      readyJob = preloadJob
-      preloadJob = undefined
-    } else if (preloadJob) {
-      preloadJob.controller.abort()
-      preloadJob = undefined
-    }
-  } else if (preloadJob) {
-    preloadJob.controller.abort()
+  if (!wholeFile && remote(t) && preloadJob?.key === audioKey(t, activePolicy)) {
+    readyJob = preloadJob
     preloadJob = undefined
-  }
+  } else cancelPreload()
   update({ loading: true, resolving: remote(t) ? { id: keyOf(t), label: '解析中' } : undefined })
   const prev = output.element
   const start = () =>
@@ -476,6 +486,7 @@ export async function play(t: Track, queue?: Track[], keep = false, auto = false
     let el: HTMLAudioElement | undefined,
       status = '',
       via = '',
+      actualQuality: Quality | undefined,
       notice = '',
       cover = t.cover
     const tried = new Set<string>()
@@ -503,6 +514,7 @@ export async function play(t: Track, queue?: Track[], keep = false, auto = false
         } finally {
           signal.removeEventListener('abort', abortReady)
         }
+        if (signal.aborted && preloaded) releaseInput(preloaded.input)
         signal.throwIfAborted()
       }
       const results = (async function* () {
@@ -512,13 +524,9 @@ export async function play(t: Track, queue?: Track[], keep = false, auto = false
           lxVipOnly: state().lxVipOnly,
           indexes: native ? official.plugins : [],
           onAttempt: (s, candidate) => {
-            if (!signal.aborted)
-              update({
-                resolving: {
-                  id: keyOf(t),
-                  label: (s.meta.protocol === 'lx' ? 'LX' : names[candidate.platform]) + ' 解析中',
-                },
-              })
+            const label = (s.meta.protocol === 'lx' ? 'LX' : names[candidate.platform]) + ' 解析中'
+            if (!signal.aborted && state().resolving?.label !== label)
+              update({ resolving: { id: keyOf(t), label } })
           },
           onLXFailure: (reason) => {
             lxFailure = reason
@@ -526,24 +534,24 @@ export async function play(t: Track, queue?: Track[], keep = false, auto = false
         })
       })()
       for await (const result of results) {
+        if (signal.aborted && 'input' in result) releaseInput((result as PreparedAudio).input)
         signal.throwIfAborted()
         const { stream, source, song } = result
         if (tried.has(stream.url)) continue
         tried.add(stream.url)
         const isLX = source.meta.protocol === 'lx'
-        const prepared = 'blob' in result ? (result as PreparedAudio) : undefined
+        const prepared = 'input' in result ? (result as PreparedAudio) : undefined
         if (prepared?.lxFailure) lxFailure = prepared.lxFailure
         let decoding = false
         try {
-          const blob =
-            prepared
-              ? prepared.blob
-              : isLX
-                ? await media(stream.url, false, 16000)
-                : await retry(() => media(stream.url), 2, signal)
-          signal.throwIfAborted()
+          const input =
+            prepared?.input ??
+            (wholeFile
+              ? await media(stream.url, false, 30000, signal)
+              : await openAudio(stream.url, signal))
           decoding = true
-          el = await output.load(blob, signal, start, fade, t.duration, !!stream.preview)
+          el = await output.load(input, signal, start, fade, t.duration, !!stream.preview)
+          actualQuality = stream.preview ? undefined : stream.quality
           via = isLX ? 'LX' : source.meta.name
           if (lxFailure && !isLX) notice = lxFailure + '，已切换到' + source.meta.name
           if (isLX && song.platform !== t.platform)
@@ -601,6 +609,11 @@ export async function play(t: Track, queue?: Track[], keep = false, auto = false
       if (!state().loading) move(1, true)
     }
     el.onerror = () => {
+      if (state().loading || output.element !== el) return
+      if (!wholeFile && remote(t) && state().playing && !el.src.startsWith('blob:')) {
+        void play(t, undefined, true, false, true)
+        return
+      }
       stop()
       notify('解码中断，请重新播放')
     }
@@ -614,6 +627,7 @@ export async function play(t: Track, queue?: Track[], keep = false, auto = false
       s.loading = false
       s.status = status
       s.via = via
+      s.actualQuality = actualQuality
       s.resolving = undefined
       if (!keep) s.lyrics = []
       if (queue) s.queue = queue
@@ -633,7 +647,7 @@ export async function play(t: Track, queue?: Track[], keep = false, auto = false
       .catch(notify)
   } catch (error) {
     if (signal.aborted) return
-    update({ loading: false, resolving: undefined, playing: !!prev && !prev.paused })
+    update({ loading: false, resolving: undefined, playing: !!prev && !prev.paused && !prev.error })
     if (auto && prev?.ended) update({ playing: false })
     notify(error)
   }

@@ -275,17 +275,17 @@ export function mapDailySongs(platform: Platform, rows: unknown[]) {
   return [...unique.values()]
 }
 export function createOfficial(http: Http) {
-  const text = async (url: string) => {
+  const text = async (url: string, signal?: AbortSignal) => {
     const res = await retry(async () => {
-      const data = await http({ url, maxBytes: 8388608, timeoutMs: 7500 })
+      const data = await http({ url, maxBytes: 8388608, timeoutMs: signal ? 4000 : 7500 }, signal)
       if (data.status >= 500) throw new Error('平台服务不可用')
       return data
-    }, 2)
+    }, 2, signal)
     if (res.status !== 200) throw new Error('平台返回 HTTP ' + res.status)
     return res.body.trim()
   }
-  const get = async (url: string) => {
-    const body = await text(url)
+  const get = async (url: string, signal?: AbortSignal) => {
+    const body = await text(url, signal)
     try {
       return obj(JSON.parse(body.replace(/^[\w.]+\s*\(([^]*)\);?$/, '$1')))
     } catch {
@@ -346,10 +346,10 @@ export function createOfficial(http: Http) {
     }
     return items
   }
-  async function kgDetail(id: string) {
-    return obj((await get(kg + 'yy/index.php?r=play/getdata&hash=' + enc(id))).data)
+  async function kgDetail(id: string, signal?: AbortSignal) {
+    return obj((await get(kg + 'yy/index.php?r=play/getdata&hash=' + enc(id), signal)).data)
   }
-  async function music(t: SongMeta, quality: Quality): Promise<Stream> {
+  async function music(t: SongMeta, quality: Quality, signal?: AbortSignal): Promise<Stream> {
     const id = enc(t.id)
     let url: unknown,
       preview = false,
@@ -364,6 +364,7 @@ export function createOfficial(http: Http) {
                 id +
                 '%5D&br=' +
                 (quality === '320k' ? 320000 : 128000),
+              signal,
             )
           ).data,
         )[0]
@@ -394,6 +395,7 @@ export function createOfficial(http: Http) {
             (
               await get(
                 'https://u.y.qq.com/cgi-bin/musicu.fcg?format=json&data=' + enc(JSON.stringify(data)),
+                signal,
               )
             ).req,
           ).data,
@@ -406,7 +408,7 @@ export function createOfficial(http: Http) {
         break
       }
       case 'kugou': {
-        const data = await kgDetail(t.id)
+        const data = await kgDetail(t.id, signal)
         url = data.play_url || data.play_backup_url
         duration = Number(data.timelength) / 1000 || undefined
         preview = Number(data.is_free_part) === 1
@@ -415,6 +417,7 @@ export function createOfficial(http: Http) {
       case 'kuwo': {
         const data = await get(
           'https://www.kuwo.cn/api/v1/www/music/playUrl?mid=' + id + '&type=music&httpsStatus=1',
+          signal,
         )
         url = obj(data.data).url
         break

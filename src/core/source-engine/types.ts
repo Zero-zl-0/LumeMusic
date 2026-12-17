@@ -113,7 +113,7 @@ export interface HttpReply {
   headers: Record<string, string>
   binary: boolean
 }
-export type Http = (req: HttpRequest) => Promise<HttpReply>
+export type Http = (req: HttpRequest, signal?: AbortSignal) => Promise<HttpReply>
 export type PluginRecord = {
   meta: SourceMeta
   code: string

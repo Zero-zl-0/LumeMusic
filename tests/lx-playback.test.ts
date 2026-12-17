@@ -94,6 +94,33 @@ describe('LX 播放优先级', () => {
     expect((await sequence.next()).value?.source).toBe(official)
     expect(official.search).not.toHaveBeenCalled()
   })
+  it('首选音源响应慢时启用同档备选，播放成功后终止慢请求', async () => {
+    vi.useFakeTimers()
+    const slow = source('qq', true)
+    const fast = source('qq', true)
+    let stopped = false
+    slow.getMusicUrl = (_, __, signal) => new Promise((_,reject) =>
+      signal?.addEventListener('abort',() => {stopped=true;reject(signal.reason)}))
+    const seq = resolveStreams(song('qq'), [slow,fast])
+    const first = seq.next()
+    await vi.advanceTimersByTimeAsync(159)
+    expect(fast.getMusicUrl).not.toHaveBeenCalled()
+    await vi.advanceTimersByTimeAsync(1)
+    const result = await first
+    expect(result.value?.source).toBe(fast)
+    expect(result.value?.stream.quality).toBe('320k')
+    await seq.return(undefined)
+    expect(stopped).toBe(true)
+  })
+  it('首选音源快速成功时不启动其他音源，主动换档优先于缺失的曲库信息', async () => {
+    const first = source('qq', true, ['flac','320k','128k'])
+    const second = source('qq', true)
+    const track = { ...song('qq'), details:{sizes:{ '128k':'2MB' }} }
+    const seq = resolveStreams(track,[first,second],'320k')
+    expect((await seq.next()).value?.stream.quality).toBe('320k')
+    expect(second.getMusicUrl).not.toHaveBeenCalled()
+    await seq.return(undefined)
+  })
   it('VIP-only 开启时普通歌曲直接使用平台公开音源，不启动 LX', async () => {
     const lx = source('qq', true),
       official = source('qq')

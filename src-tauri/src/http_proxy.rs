@@ -65,6 +65,55 @@ fn origin(host: &str) -> Option<&'static str> {
     .map(|(_, site)| site)
 }
 
+// Reuse connections only for the domain whose public addresses were pinned.
+// Do not hold the pool lock across DNS or network I/O.
+type Pool = HashMap<String, (std::time::Instant, Client)>;
+static CLIENTS: std::sync::OnceLock<std::sync::Mutex<Pool>> = std::sync::OnceLock::new();
+
+async fn client_for(host: &str) -> Result<Client, String> {
+    let pool = CLIENTS.get_or_init(Default::default);
+    if let Ok(mut entries) = pool.lock() {
+        entries.retain(|_, (at, _)| at.elapsed() < Duration::from_secs(90));
+        if let Some((_, client)) = entries.get(host) {
+            return Ok(client.clone());
+        }
+    }
+    let addresses: Vec<_> = tokio::net::lookup_host((host, 443))
+        .await
+        .map_err(|_| "DNS 解析失败")?
+        .take(16)
+        .collect();
+    if addresses.is_empty() || addresses.iter().any(|a| !public(a.ip())) {
+        return Err("已阻止访问本地或保留地址".into());
+    }
+    // Pin the validated answers for this hop. The TLS name is still the original host.
+    let agent = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36 LumeMusic/0.2";
+    let client = Client::builder()
+        .https_only(true)
+        .no_proxy()
+        .redirect(redirect::Policy::none())
+        .pool_max_idle_per_host(4)
+        .connect_timeout(Duration::from_secs(6))
+        .resolve_to_addrs(host, &addresses)
+        .user_agent(agent)
+        .build()
+        .map_err(|_| "网络初始化失败")?;
+
+    if let Ok(mut entries) = pool.lock() {
+        if entries.len() >= 32 {
+            if let Some(key) = entries
+                .iter()
+                .min_by_key(|(_, entry)| entry.0)
+                .map(|(k, _)| k.clone())
+            {
+                entries.remove(&key);
+            }
+        }
+        entries.insert(host.to_owned(), (std::time::Instant::now(), client.clone()));
+    }
+    Ok(client)
+}
+
 async fn send(input: &HttpRequest) -> Result<Response, String> {
     if input.url.len() > 16384 || input.body.as_ref().is_some_and(|s| s.len() > 1048576) {
         return Err("请求过大".into());
@@ -86,19 +135,7 @@ async fn send(input: &HttpRequest) -> Result<Response, String> {
         {
             return Err("仅允许标准 HTTPS 网址".into());
         }
-        let addresses: Vec<_> = tokio::net::lookup_host((host, 443))
-            .await
-            .map_err(|_| "DNS 解析失败")?
-            .take(16)
-            .collect();
-        if addresses.is_empty() || addresses.iter().any(|a| !public(a.ip())) {
-            return Err("已阻止访问本地或保留地址".into());
-        }
-        // Pin the validated answers for this hop. The TLS name is still the original host.
-        let client = Client::builder().https_only(true).no_proxy().redirect(redirect::Policy::none())
-            .connect_timeout(Duration::from_secs(6)).resolve_to_addrs(host,&addresses)
-            .user_agent("Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36 LumeMusic/0.2")
-            .build().map_err(|_|"网络初始化失败")?;
+        let client = client_for(host).await?;
         let mut req = client.request(method.clone(), url.clone());
         if hop == 0 {
             if let Some(headers) = &input.headers {
@@ -123,6 +160,11 @@ async fn send(input: &HttpRequest) -> Result<Response, String> {
             }
             if let Some(body) = &input.body {
                 req = req.body(body.clone());
+            }
+        }
+        if hop > 0 && method == Method::GET {
+            if let Some(range) = input.headers.as_ref().and_then(|h| h.get("range")) {
+                req = req.header(header::RANGE, range);
             }
         }
         if let Some(site) = origin(host) {
@@ -150,7 +192,7 @@ async fn send(input: &HttpRequest) -> Result<Response, String> {
     Err("重定向次数过多".into())
 }
 
-async fn read(mut res: Response, limit: usize) -> Result<Vec<u8>, String> {
+pub(crate) async fn read(mut res: Response, limit: usize) -> Result<Vec<u8>, String> {
     let length = res.content_length();
     if length.is_some_and(|size| size > limit as u64) {
         return Err("文件过大".into());
@@ -167,14 +209,68 @@ async fn read(mut res: Response, limit: usize) -> Result<Vec<u8>, String> {
     Ok(data)
 }
 
+#[derive(Default)]
+pub struct Requests(std::sync::Mutex<HashMap<String, tokio::sync::oneshot::Sender<()>>>);
+
+impl Requests {
+    async fn run<T>(
+        &self,
+        id: Option<String>,
+        task: impl std::future::Future<Output = Result<T, String>>,
+    ) -> Result<T, String> {
+        let Some(id) = id else { return task.await };
+        if id.len() != 32 || !id.bytes().all(|b| b.is_ascii_hexdigit()) {
+            return Err("请求标识无效".into());
+        }
+        let (stop, cancelled) = tokio::sync::oneshot::channel();
+        {
+            let mut map = self.0.lock().map_err(|_| "网络请求不可用")?;
+            if map.contains_key(&id) || map.len() >= 96 {
+                return Err("网络请求已存在或数量过多".into());
+            }
+            map.insert(id.clone(), stop);
+        }
+        let result = tokio::select! {
+            _ = cancelled => Err("请求已取消".into()),
+            result = task => result,
+        };
+        if let Ok(mut map) = self.0.lock() {
+            map.remove(&id);
+        }
+        result
+    }
+}
+
+#[tauri::command]
+pub fn cancel_request(
+    window: tauri::WebviewWindow,
+    requests: tauri::State<'_, Requests>,
+    id: String,
+) {
+    if window.label() != "main" {
+        return;
+    }
+    if let Ok(mut map) = requests.0.lock() {
+        if let Some(stop) = map.remove(&id) {
+            let _ = stop.send(());
+        }
+    }
+}
+
 #[tauri::command]
 pub async fn http_proxy(
     window: tauri::WebviewWindow,
     request: HttpRequest,
+    requests: tauri::State<'_, Requests>,
+    request_id: Option<String>,
 ) -> Result<Reply, String> {
     if window.label() != "main" {
         return Err("仅限主窗口".into());
     }
+    requests.run(request_id, proxy(request)).await
+}
+
+async fn proxy(request: HttpRequest) -> Result<Reply, String> {
     let timeout = Duration::from_millis(request.timeout_ms.unwrap_or(10000).clamp(500, 30000));
     tokio::time::timeout(timeout, async {
         let res = send(&request).await?;
@@ -227,10 +323,18 @@ pub async fn http_proxy(
 }
 
 pub(crate) async fn media_response(url: String) -> Result<Response, String> {
+    media_part(url, None).await
+}
+
+pub(crate) async fn media_part(
+    url: String,
+    range: Option<(usize, usize)>,
+) -> Result<Response, String> {
     send(&HttpRequest {
         url,
         method: None,
-        headers: None,
+        headers: range
+            .map(|(start, end)| HashMap::from([("range".into(), format!("bytes={start}-{end}"))])),
         body: None,
         binary: Some(true),
         timeout_ms: None,
@@ -245,10 +349,22 @@ pub async fn media_bytes(
     url: String,
     cover: bool,
     timeout_ms: Option<u64>,
+    requests: tauri::State<'_, Requests>,
+    request_id: Option<String>,
 ) -> Result<tauri::ipc::Response, String> {
     if window.label() != "main" {
         return Err("仅限主窗口".into());
     }
+    requests
+        .run(request_id, read_media(url, cover, timeout_ms))
+        .await
+}
+
+async fn read_media(
+    url: String,
+    cover: bool,
+    timeout_ms: Option<u64>,
+) -> Result<tauri::ipc::Response, String> {
     let limit = if cover {
         12000
     } else {
@@ -271,6 +387,27 @@ pub async fn media_bytes(
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[tokio::test(flavor = "current_thread")]
+    async fn cancelled_request_drops_network_future() {
+        let requests = Requests::default();
+        let id = "a".repeat(32);
+        let waiting = requests.run::<()>(Some(id.clone()), std::future::pending());
+        let cancel = async {
+            tokio::task::yield_now().await;
+            requests
+                .0
+                .lock()
+                .unwrap()
+                .remove(&id)
+                .unwrap()
+                .send(())
+                .unwrap();
+        };
+        let (result, _) = tokio::join!(waiting, cancel);
+        assert_eq!(result, Err("请求已取消".into()));
+        assert!(requests.0.lock().unwrap().is_empty());
+    }
+
     #[test]
     fn reject_reserved() {
         for ip in [

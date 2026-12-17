@@ -15,14 +15,21 @@ import {
   VolumeX,
   Music2,
 } from 'lucide-react'
-import { move, output, seek, usePlayer, loadLyrics, notify, toggle, prefer } from '../store'
+import { quality, output, seek, usePlayer, loadLyrics, notify, toggle, prefer } from '../store'
 import { coverScale } from '../core/artwork'
 import { Modal, Icon, Range, time, useCover, useTrackCover } from './common'
 import { native } from '../adapters/platform'
-import { useHandheld, useSwipe, usePullDown } from './mobileGestures'
+import { useHandheld, useHorizontalSwipe, usePullDown } from './mobileGestures'
 import { PlayQueue } from './PlayQueue'
 import { Collect } from './CollectionDialogs'
-import { keyOf, remote, type SongMeta, type Line } from '../core/source-engine/types'
+import {
+  keyOf,
+  remote,
+  qualities,
+  type Quality,
+  type SongMeta,
+  type Line,
+} from '../core/source-engine/types'
 import { Transport } from './FloatingPlayerDock'
 import { DownloadSheet } from './Downloads'
 import { WindowControls } from './TitleBar'
@@ -438,16 +445,7 @@ function DetailPane({
     </>
   )
 }
-function RecordView({
-  src,
-  playing,
-  touch = false,
-}: {
-  src?: string
-  playing: boolean
-  touch?: boolean
-}) {
-  const swipe = useSwipe(move)
+function RecordView({ src, playing }: { src?: string; playing: boolean }) {
   return (
     <div className="turntable">
       <RecordPulse />
@@ -455,7 +453,6 @@ function RecordView({
         className="record"
         title={playing ? '暂停当前歌曲' : '播放当前歌曲'}
         onClick={toggle}
-        {...(touch ? swipe : {})}
         aria-label={playing ? '暂停当前歌曲' : '播放当前歌曲'}
       >
         <span className="record-spin">
@@ -510,6 +507,50 @@ function PlayerOptions({ close, importFile }: { close: () => void; importFile: (
   )
 }
 
+const qualityName = (value: Quality) => (value === 'hires' ? 'Hi-Res' : value.toUpperCase())
+
+function PlaybackQuality() {
+  const preferred = usePlayer((s) => s.quality)
+  const actual = usePlayer((s) => s.actualQuality)
+  const loading = usePlayer((s) => s.loading)
+  const hint = actual && actual !== preferred ? '实际 ' + qualityName(actual) : undefined
+  return (
+    <label
+      className="playback-quality"
+      title={'在线音质 · 首选 ' + qualityName(preferred) + (hint ? ' · ' + hint : '')}
+    >
+      <span>
+        {qualityName(preferred)} <ChevronDown aria-hidden />
+      </span>
+      {hint && <small>{hint}</small>}
+      <select
+        aria-label="在线音质"
+        value={preferred}
+        disabled={loading}
+        onChange={(event) => {
+          const level = qualities.find((q) => q === event.currentTarget.value)
+          if (level) quality(level)
+        }}
+      >
+        {qualities.map((level) => (
+          <option value={level} key={level}>
+            {qualityName(level)}
+            {level === actual ? ' · 当前播放' : ''}
+          </option>
+        ))}
+      </select>
+    </label>
+  )
+}
+
+const views = [
+  { id: 'cover', label: '封面', icon: Disc3 },
+  { id: 'lyrics', label: '歌词', icon: MicVocal },
+  { id: 'comments', label: '评论', icon: MessageCircle },
+  { id: 'queue', label: '队列', icon: ListMusic },
+] as const
+type View = (typeof views)[number]['id']
+
 function PhoneListening({
   src,
   close,
@@ -521,14 +562,29 @@ function PhoneListening({
 }) {
   const t = usePlayer((s) => s.current)
   const playing = usePlayer((s) => s.playing)
-  const [panel, select] = useState<'cover' | 'lyrics' | 'comments'>('cover')
-  const [sheet, setSheet] = useState<'queue' | 'options'>()
+  const [panel, setPanel] = useState<View>('cover')
+  const [direction, setDirection] = useState<1 | -1>(1)
+  const [options, setOptions] = useState(false)
+  const index = views.findIndex((view) => view.id === panel)
+  const select = (id: View) => {
+    if (id === panel) return
+    setDirection(views.findIndex((view) => view.id === id) > index ? 1 : -1)
+    setPanel(id)
+  }
   const input = useRef<HTMLInputElement>(null)
   const pull = usePullDown(root, close)
-  const swipe = useSwipe(move)
+  const stage = useRef<HTMLDivElement>(null)
+  const swipe = useHorizontalSwipe(
+    (step) => {
+      const next = views[index + step]
+      if (next) select(next.id)
+    },
+    'dialog, input, select, textarea, .playback-quality, .sort-grip, .sorting, [role="slider"]',
+    stage,
+  )
   const key = keyOf(t)
   const importFile = () => input.current?.click()
-  const dismiss = () => setSheet(undefined)
+  const dismiss = () => setOptions(false)
   const cover = panel === 'cover'
   return (
     <>
@@ -540,16 +596,18 @@ function PhoneListening({
           <i />
           <span>
             <Spectrum mini />
-            {panel === 'lyrics'
-              ? '同步歌词'
-              : panel === 'comments'
-                ? '歌曲评论'
-                : playing
-                  ? '正在播放'
-                  : '已暂停'}
+            {panel === 'queue'
+              ? '播放队列'
+              : panel === 'lyrics'
+                ? '同步歌词'
+                : panel === 'comments'
+                  ? '歌曲评论'
+                  : playing
+                    ? '正在播放'
+                    : '已暂停'}
           </span>
         </div>
-        <Icon title="播放选项" onClick={() => setSheet('options')}>
+        <Icon title="播放选项" onClick={() => setOptions(true)}>
           <Ellipsis />
         </Icon>
         <input
@@ -567,10 +625,12 @@ function PhoneListening({
           }}
         />
       </header>
-      <div className="phone-stage" data-panel={panel}>
-        <div className="phone-artwork">
+      <div className="phone-stage" ref={stage} data-panel={panel} {...swipe}>
+        <div key={panel} className="phone-artwork" data-direction={direction}>
           {cover ? (
-            <RecordView key={key} src={src} playing={playing} touch />
+            <RecordView key={key} src={src} playing={playing} />
+          ) : panel === 'queue' ? (
+            <PlayQueue inline />
           ) : (
             <DetailPane key={key} track={t} panel={panel} importFile={importFile} />
           )}
@@ -582,39 +642,27 @@ function PhoneListening({
                 <Cover src={src} key={src} />
               </button>
             )}
-            <div className="record-info" key={key} {...swipe}>
+            <div className="record-info" key={key}>
               <h2 className="truncate">{t.title}</h2>
               <p className="truncate">
                 {t.artist}
                 {t.album ? ' · ' + t.album : ''}
               </p>
             </div>
+            {remote(t) && <PlaybackQuality />}
           </div>
           <Transport track={t} />
           <div className="phone-modes" role="group" aria-label="播放视图">
-            <button
-              aria-pressed={panel === 'lyrics'}
-              onClick={() => select(panel === 'lyrics' ? 'cover' : 'lyrics')}
-            >
-              {panel === 'lyrics' ? <Disc3 /> : <MicVocal />}
-              {panel === 'lyrics' ? '封面' : '歌词'}
-            </button>
-            <button
-              aria-pressed={panel === 'comments'}
-              onClick={() => select(panel === 'comments' ? 'cover' : 'comments')}
-            >
-              {panel === 'comments' ? <Disc3 /> : <MessageCircle />}
-              {panel === 'comments' ? '封面' : '评论'}
-            </button>
-            <button onClick={() => setSheet('queue')}>
-              <ListMusic />
-              队列
-            </button>
+            {views.map(({ id, label, icon: Glyph }) => (
+              <button key={id} aria-pressed={panel === id} onClick={() => select(id)}>
+                <Glyph aria-hidden />
+                {label}
+              </button>
+            ))}
           </div>
         </section>
       </div>
-      {sheet === 'queue' && <PlayQueue close={dismiss} />}
-      {sheet === 'options' && <PlayerOptions key={key} close={dismiss} importFile={importFile} />}
+      {options && <PlayerOptions key={key} close={dismiss} importFile={importFile} />}
     </>
   )
 }
@@ -721,6 +769,7 @@ export function Immersive({ close }: { close: () => void }) {
                     {t.album && ' · ' + t.album}
                   </p>
                 </div>
+                {remote(t) && <PlaybackQuality />}
                 {native && remote(t) && (
                   <Icon title="下载当前歌曲" onClick={() => choose(t)}>
                     <Download />

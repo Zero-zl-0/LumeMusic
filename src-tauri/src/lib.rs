@@ -9,6 +9,7 @@ mod migrate;
 #[cfg(mobile)]
 mod mobile;
 mod platform;
+mod playback;
 mod update;
 #[cfg(desktop)]
 use tauri::Manager;
@@ -75,6 +76,9 @@ pub fn run() {
     #[cfg(desktop)]
     migrate::migrate_legacy_data();
     let app = tauri::Builder::default()
+        .manage(http_proxy::Requests::default())
+        .manage(playback::Streams::default())
+        .register_asynchronous_uri_scheme_protocol("lumeaudio", playback::serve)
         .plugin(tauri_plugin_http::init())
         .plugin(tauri_plugin_opener::init())
         .plugin(tauri_plugin_sql::Builder::default().build());
@@ -85,7 +89,11 @@ pub fn run() {
         .manage(update::UpdateState::default())
         .invoke_handler(tauri::generate_handler![
             http_proxy::http_proxy,
+            http_proxy::cancel_request,
             http_proxy::media_bytes,
+            playback::open_audio,
+            playback::close_audio,
+            playback::whole_audio,
             mobile::open_platform,
             mobile::open_link,
             mobile::platform_lists,
@@ -108,7 +116,11 @@ pub fn run() {
         .plugin(tauri_plugin_global_shortcut::Builder::new().build())
         .invoke_handler(tauri::generate_handler![
             http_proxy::http_proxy,
+            http_proxy::cancel_request,
             http_proxy::media_bytes,
+            playback::open_audio,
+            playback::close_audio,
+            playback::whole_audio,
             desktop::open_platform,
             desktop::platform_lists,
             desktop::platform_daily,

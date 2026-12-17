@@ -102,10 +102,10 @@ vi.mock('../src/core/studio', () => ({
 vi.mock('../src/builtin-sources', () => ({
   builtinSources: [],
   builtinSourceIds: new Set(),
-  defaultBuiltinDisabledIds: [],
+  upgradeDisabled: (ids: string[]) => ids,
 }))
 
-import { play, stop, usePlayer } from '../src/store'
+import { play, stop, usePlayer, quality, reorderQueue } from '../src/store'
 
 describe('播放预加载', () => {
   beforeEach(() => {
@@ -132,6 +132,32 @@ describe('播放预加载', () => {
     vi.useRealTimers()
   })
 
+  it('默认开启所有内置音源并首选 320k', () => {
+    expect(usePlayer.getInitialState().disabled).toEqual([])
+    expect(usePlayer.getInitialState().quality).toBe('320k')
+  })
+
+  it('低档回退不会覆盖音质偏好，暂停中切档不自动播放', async () => {
+    usePlayer.setState({ quality: '320k' })
+    await play(mocks.tracks[0])
+    expect(usePlayer.getState().actualQuality).toBe('128k')
+    expect(usePlayer.getState().quality).toBe('320k')
+    stop()
+    quality('flac')
+    expect(usePlayer.getState().quality).toBe('flac')
+    expect(usePlayer.getState().playing).toBe(false)
+    expect(mocks.media).toHaveBeenCalledOnce()
+  })
+  it('队列改序后预载新的下一首', async () => {
+    const third = { ...mocks.tracks[1], id: 'c' }
+    await play(mocks.tracks[0], [...mocks.tracks, third])
+    await vi.advanceTimersByTimeAsync(1000)
+    reorderQueue(2, 1)
+    await vi.advanceTimersByTimeAsync(1000)
+    expect(mocks.plugin.getMusicUrl.mock.calls.map(([song]) => song.id)).toEqual(['a', 'b', 'c'])
+    await play(third)
+    expect(mocks.media).toHaveBeenCalledTimes(3)
+  })
   it('默认开启仅 VIP 歌曲使用 LX 解析', () => {
     expect(usePlayer.getInitialState().lxVipOnly).toBe(true)
   })

@@ -157,10 +157,18 @@ export const builtinSources: PluginRecord[] = [
 ]
 
 export const builtinSourceIds = new Set(builtinSources.map((source) => source.meta.id))
-export const defaultBuiltinDisabledIds = builtinSources
+// Only the exact v1 preset can be identified as an untouched selection.
+const previousDisabled = builtinSources
   .filter(
     (source) =>
       source.meta.id !== 'lx.b519d7aff47d20fbeed7f18d' &&
       source.meta.id !== 'lx.f4cdc140c1d3f97656a493e5',
   )
   .map((source) => source.meta.id)
+export function upgradeDisabled(disabled: string[]) {
+  const builtin = disabled.filter((id) => builtinSourceIds.has(id))
+  return builtin.length === previousDisabled.length &&
+    previousDisabled.every((id) => builtin.includes(id))
+    ? disabled.filter((id) => !builtinSourceIds.has(id))
+    : disabled
+}

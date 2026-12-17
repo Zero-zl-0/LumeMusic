@@ -32,6 +32,7 @@ export class Sandbox {
     signal?.throwIfAborted()
     return new Promise((resolve, reject) => {
       const worker = new Worker(new URL('./sandbox.worker.ts', import.meta.url), { type: 'module' })
+      const network = new AbortController()
       let requests = 0,
         closed = false
       const timeout = setTimeout(
@@ -50,6 +51,7 @@ export class Sandbox {
         closed = true
         signal?.removeEventListener('abort', onAbort)
         clearTimeout(timeout)
+        network.abort()
         worker.terminate()
         if (error !== undefined) reject(new Error(error || '音源执行失败'))
         else resolve(value)
@@ -76,11 +78,14 @@ export class Sandbox {
         try {
           const request = requestSchema.safeParse(data.value)
           if (!request.success) throw new Error('此接口请求不受支持，请使用标准 HTTPS 地址')
-          const result = await this.http({
-            ...request.data,
-            maxBytes: 1048576,
-            timeoutMs: Math.min(10000, request.data.timeoutMs ?? 8000),
-          })
+          const result = await this.http(
+            {
+              ...request.data,
+              maxBytes: 1048576,
+              timeoutMs: Math.min(10000, request.data.timeoutMs ?? 8000),
+            },
+            network.signal,
+          )
           if (!closed) worker.postMessage({ id: data.id, value: result })
         } catch (e) {
           if (!closed) worker.postMessage({ id: data.id, error: message(e) })

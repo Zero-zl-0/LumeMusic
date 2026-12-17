@@ -1,9 +1,12 @@
 import { timed } from '../core/source-engine/types'
 import { ios } from './platform'
+import { type AudioInput, releaseInput } from './streaming'
+class PreviewError extends Error {}
+
 interface Deck {
   el: HTMLAudioElement
   gain?: GainNode
-  url: string
+  release: () => void
   frame?: number
 }
 export class AudioOutput {
@@ -47,13 +50,14 @@ export class AudioOutput {
   private discard(deck?: Deck) {
     if (!deck) return
     if (deck.frame) cancelAnimationFrame(deck.frame)
+    deck.el.oncanplay = null
     deck.el.onended = null
     deck.el.onerror = null
     deck.el.pause()
     deck.el.removeAttribute('src')
     deck.el.load()
     deck.gain?.disconnect()
-    URL.revokeObjectURL(deck.url)
+    deck.release()
   }
   pause() {
     this.active?.el.pause()
@@ -82,7 +86,37 @@ export class AudioOutput {
     }
   }
   async load(
-    blob: Blob,
+    input: AudioInput,
+    signal: AbortSignal,
+    position: () => number,
+    crossfade: number,
+    expected: number,
+    allowPreview: boolean,
+  ) {
+    const load = (source: AudioInput) =>
+      this.loadInput(source, signal, position, crossfade, expected, allowPreview)
+    if (input instanceof Blob) return load(input)
+    signal.addEventListener('abort', input.release, { once: true })
+    try {
+      try {
+        const deck = await load(input)
+        return deck
+      } catch (error) {
+        if (signal.aborted || error instanceof PreviewError) throw error
+        // WebKit and some Android WebViews cannot play a range-backed custom URI.
+        const full = await input.whole()
+        input.release()
+        return await load(full)
+      }
+    } catch (error) {
+      releaseInput(input)
+      throw error
+    } finally {
+      signal.removeEventListener('abort', input.release)
+    }
+  }
+  private async loadInput(
+    input: AudioInput,
     signal: AbortSignal,
     position: () => number,
     crossfade: number,
@@ -90,27 +124,37 @@ export class AudioOutput {
     allowPreview: boolean,
   ) {
     signal.throwIfAborted()
-    const url = URL.createObjectURL(blob)
+    const file = input instanceof Blob
+    const url = file ? URL.createObjectURL(input) : input.url
     const el = new Audio()
-    const deck: Deck = { el, url }
+    // The wrapper retains a failed session so it can request the full file.
+    const deck: Deck = {
+      el,
+      release: () => {
+        if (file) URL.revokeObjectURL(url)
+      },
+    }
+    let cancel: (() => void) | undefined
     try {
+      if (!file && !ios) el.crossOrigin = 'anonymous'
       await timed(
         () =>
           new Promise<void>((resolve, reject) => {
             el.preload = 'auto'
             el.oncanplay = () => resolve()
             el.onerror = () => reject(new Error('音频解码失败或格式不受支持'))
-            signal.addEventListener('abort', () => reject(signal.reason), { once: true })
+            cancel = () => reject(signal.reason)
+            signal.addEventListener('abort', cancel, { once: true })
             el.src = url
           }),
-        12000,
+        file ? 12000 : 5000,
       )
       signal.throwIfAborted()
       el.oncanplay = null
       el.onerror = null
       if (!Number.isFinite(el.duration) || !el.duration) throw new Error('无法读取音频时长')
       if (!allowPreview && expected > 35 && el.duration < expected - 3)
-        throw new Error('音频仅含试听片段')
+        throw new PreviewError('音频仅含试听片段')
       if (this.context && this.master) {
         const gain = this.context.createGain()
         gain.gain.value = 0
@@ -118,11 +162,13 @@ export class AudioOutput {
         gain.connect(this.master)
         deck.gain = gain
       } else el.volume = 0
-      el.currentTime = Math.min(position(), Math.max(0, el.duration - 0.1))
+      const start = Math.min(position(), Math.max(0, el.duration - 0.1))
+      if (start > 0) el.currentTime = start
       await timed(() => el.play(), 6000)
       signal.throwIfAborted()
       this.discard(this.fading)
       const old = this.active
+      if (!file) deck.release = input.release
       this.active = deck
       this.fading = old
       const seconds = old && !old.el.paused ? Math.max(0.025, crossfade) : 0.08
@@ -145,6 +191,8 @@ export class AudioOutput {
     } catch (error) {
       this.discard(deck)
       throw error
+    } finally {
+      if (cancel) signal.removeEventListener('abort', cancel)
     }
   }
 }

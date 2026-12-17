@@ -113,6 +113,7 @@ export function Settings({
   const light = usePlayer((s) => s.light),
     fade = usePlayer((s) => s.crossfade),
     level = usePlayer((s) => s.quality),
+    loadingAudio = usePlayer((s) => s.loading),
     motion = usePlayer((s) => s.motion),
     tray = usePlayer((s) => s.closeToTray),
     record = usePlayer((s) => s.record),
@@ -170,7 +171,12 @@ export function Settings({
           在线音质
           <div className="tabs">
             {qualities.map((q) => (
-              <button key={q} className={q === level ? 'chosen' : ''} onClick={() => quality(q)}>
+              <button
+                key={q}
+                disabled={loadingAudio}
+                className={q === level ? 'chosen' : ''}
+                onClick={() => quality(q)}
+              >
                 {q === 'hires' ? 'Hi-Res' : q.toUpperCase()}
               </button>
             ))}

@@ -21,7 +21,8 @@ import { clearQueue, play, removeFromQueue, reorderQueue, state, toggle, usePlay
 import { keyOf, remote, type SongMeta, type Track } from '../core/source-engine/types'
 import { displayPlatform } from '../core/playlist/mixed'
 
-export function PlayQueue({ close }: { close: () => void }) {
+type QueueProps = { inline: true } | { inline?: false; close: () => void }
+export function PlayQueue(props: QueueProps) {
   const queue = usePlayer((s) => s.queue)
   const current = usePlayer((s) => s.current)
   const playing = usePlayer((s) => s.playing)
@@ -165,8 +166,8 @@ export function PlayQueue({ close }: { close: () => void }) {
       </>
     ) : undefined
 
-  return (
-    <Modal wide title={'播放队列 · ' + queue.length} close={close} toolbar={toolbar}>
+  const content = (
+    <>
       {queue.length ? (
         <div className="queue-list" {...sorting}>
           {queue.map((item, index) => {
@@ -318,6 +319,23 @@ export function PlayQueue({ close }: { close: () => void }) {
           close={() => setMore(undefined)}
         />
       )}
+    </>
+  )
+  if (props.inline)
+    return (
+      <section className="inline-queue" aria-label="播放队列">
+        {toolbar && (
+          <div className="modal-toolbar">
+            {!selecting && !confirmClear && <strong>{queue.length} 首</strong>}
+            {toolbar}
+          </div>
+        )}
+        <div className="modal-body">{content}</div>
+      </section>
+    )
+  return (
+    <Modal wide title={'播放队列 · ' + queue.length} close={props.close} toolbar={toolbar}>
+      {content}
     </Modal>
   )
 }

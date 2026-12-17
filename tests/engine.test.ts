@@ -86,7 +86,7 @@ describe('匹配和换源', () => {
   })
   it('先换完整音频，解码失败后继续降级，最后才试播', async () => {
     const results = []
-    for await (const data of resolveStreams(song, [plugin('netease', true), plugin('qq')]))
+    for await (const data of resolveStreams(song, [plugin('netease', true), plugin('qq')], 'flac'))
       results.push([data.source.meta.id, data.stream.quality])
     expect(results).toEqual([
       ['qq', 'flac'],

@@ -354,6 +354,54 @@
   color: var(--sub);
   margin-top: 4px;
 }
+.playback-quality {
+  position: relative;
+  display: inline-grid;
+  place-items: center;
+  flex: none;
+  gap: 1px;
+  min-height: 38px;
+  border-radius: 16px;
+  color: var(--accent);
+  font-size: 12px;
+  font-weight: 650;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.playback-quality > span {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  padding: 6px 9px 6px 11px;
+  background: var(--chosen);
+  border-radius: 99px;
+  transition: background-color 180ms ease;
+}
+.playback-quality svg {
+  width: 13px;
+  height: 13px;
+}
+.playback-quality small {
+  color: var(--sub);
+  font-size: 10px;
+  font-weight: 500;
+}
+.playback-quality:focus-within {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+.playback-quality select {
+  position: absolute;
+  inset: 0;
+  opacity: 0;
+  width: 100%;
+  height: 100%;
+  font-size: 16px;
+  cursor: pointer;
+}
+.playback-quality:has(:disabled) {
+  opacity: 0.55;
+}
 .big-title .icon:hover,
 .listening-bar .icon:hover {
   background: var(--field);
@@ -917,7 +965,6 @@
     display: none;
   }
 }
-
 
 .listening-pane[hidden] {
   display: none;
