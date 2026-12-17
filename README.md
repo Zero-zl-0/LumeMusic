@@ -12,6 +12,14 @@ Windows 安装了 WebView2 Runtime 后可以直接运行发布目录中的 `Lume
 
 源码、问题反馈和下载地址见 [Zero-zl-0/LumeMusic](https://github.com/Zero-zl-0/LumeMusic)。
 
+## 未发布
+
+- 修复 iOS 应用图标与 Android 不一致：iOS 图标改用 Android 图标相同的紫色背景，并在 CI 初始化 iOS 工程后复制到 AppIcon.appiconset。
+- 修复 iOS 端 QQ 音乐网页登录时 QQ 登录二维码不显示：放行 QQ 登录使用的 graph.qq.com、xui/ui/ssl.ptlogin2.qq.com 等域名，并允许登录组件 iframe 加载。
+- Android 与 iOS 登录平台账号成功后显示原生登录成功提示，不再只依赖网页内提示。
+- 移动端底部导航「资料库」更名为「音乐库」。
+- 三端发现音乐页的歌单卡片缩小，桌面端和移动端每行显示更多歌单；卡片补充显示作者、播放量和歌曲数量。
+
 ## 0.4.3 GitHub 镜像更新源与 iOS IPA 下载
 
 - 新增「GitHub 镜像」更新源，Windows、Android 与 iOS 通用：在「设置 → 版本与关于」或更新弹窗中可以在「GitHub 官方」与「GitHub 镜像」之间切换。镜像模式通过 gh-proxy.com、gh-proxy.org、ghfast.top 等第三方 GitHub 加速服务并发获取最新 Release 信息和安装包，全部不可用时自动回退到 GitHub 官方源；下载完成后按 Release API 的 `digest`（SHA-256）字段校验安装包完整性。
