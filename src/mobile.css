@@ -712,3 +712,10 @@
     grid-template-columns: repeat(6, minmax(0, 1fr));
   }
 }
+
+.handheld .discovery,
+.handheld .discovery *,
+.handheld .charts-page,
+.handheld .charts-page * {
+  touch-action: pan-y;
+}

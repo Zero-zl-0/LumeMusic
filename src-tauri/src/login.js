@@ -113,9 +113,13 @@
     if (avatar) {
       try {
         const url = new URL(avatar, location.origin)
-        if (url.protocol === 'http:' || url.protocol === 'https:')
+        if (url.protocol === 'http:' || url.protocol === 'https:') {
+          // QQ's API often returns thirdqq.qlogo.cn, which is a CNAME of
+          // q.qlogo.cn but some Windows WebView/network paths reset TLS
+          // connections to the CNAME host. Use the canonical host directly.
+          if (url.hostname === 'thirdqq.qlogo.cn') url.hostname = 'q.qlogo.cn'
           avatar = url.protocol === 'http:' ? url.href.replace(/^http:/i, 'https:') : url.href
-        else avatar = ''
+        } else avatar = ''
       } catch {
         avatar = ''
       }

@@ -642,3 +642,45 @@
     mask-image: none;
   }
 }
+
+/* On iOS the title floats directly over the page and extends behind the
+   system status bar. Keep the Android frosted edge above, but remove it on
+   iOS so cards stay clearly visible through the whole top area. */
+html.ios .shell.handheld {
+  padding-top: 0;
+}
+html.ios .handheld .phone-bar::before {
+  background: transparent;
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+  -webkit-mask-image: none;
+  mask-image: none;
+}
+html.ios .handheld .phone-main > .phone-bar {
+  height: calc(70px + var(--safe-top));
+  padding-top: var(--safe-top);
+}
+html.ios .handheld .phone-main > .phone-bar.nested {
+  height: calc(58px + var(--safe-top));
+}
+html.ios .handheld .phone-main > main {
+  padding-top: calc(74px + var(--safe-top));
+}
+html.ios .handheld .phone-main > main.nested {
+  padding-top: calc(62px + var(--safe-top));
+}
+@media (orientation: landscape) and (max-height: 540px) {
+  html.ios .handheld .phone-main > .phone-bar,
+  html.ios .handheld .phone-main > .phone-bar.nested {
+    height: calc(48px + var(--safe-top));
+  }
+  html.ios .handheld .phone-main > main,
+  html.ios .handheld .phone-main > main.nested {
+    padding-top: calc(52px + var(--safe-top));
+  }
+}
+@media (prefers-reduced-transparency: reduce) {
+  html.ios .handheld .phone-bar::before {
+    background: var(--base);
+  }
+}

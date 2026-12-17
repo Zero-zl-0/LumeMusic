@@ -1,4 +1,11 @@
-import { useRef, useSyncExternalStore, type PointerEvent, type MouseEvent, type RefObject } from 'react'
+import {
+  useRef,
+  useSyncExternalStore,
+  type PointerEvent,
+  type MouseEvent,
+  type RefObject,
+  type TouchEvent,
+} from 'react'
 import { desktop, mobile } from '../adapters/platform'
 
 const small = window.matchMedia('(max-width:760px), (hover:none) and (pointer:coarse)')
@@ -43,31 +50,55 @@ export function useSwipe(swipe: (direction: -1 | 1) => void) {
   }
 }
 
-// Page-level platform swipes must not capture the pointer: buttons, cards and
-// links inside the page still need their normal click targets. Touch pointers
-// are implicitly captured by their target, so the events still bubble here.
+// Page-level platform swipes use touch events on mobile because Android's
+// WebView cancels pointer events as soon as a pan begins. Mouse/pen input stays
+// on pointer events for desktop previews. Neither path captures the pointer,
+// so cards, buttons and links keep their normal click targets.
 export function useHorizontalSwipe(swipe: (direction: -1 | 1) => void) {
-  const gesture = useRef<{ id: number; x: number; y: number } | undefined>(undefined)
+  const gesture = useRef<{ id: number; x: number; y: number; touch: boolean } | undefined>(undefined)
   const swiped = useRef(false)
+  const finish = (x: number, y: number) => {
+    const start = gesture.current
+    gesture.current = undefined
+    if (!start) return
+    const dx = x - start.x
+    const dy = y - start.y
+    if (Math.abs(dx) > Math.max(48, Math.abs(dy) * 1.6)) {
+      swiped.current = true
+      swipe(dx < 0 ? 1 : -1)
+    }
+  }
   return {
-    onPointerDown(e: PointerEvent<HTMLElement>) {
-      if (!e.isPrimary || e.button !== 0) return
+    onTouchStart(e: TouchEvent<HTMLElement>) {
+      if (e.touches.length !== 1) {
+        gesture.current = undefined
+        return
+      }
       swiped.current = false
-      gesture.current = { id: e.pointerId, x: e.clientX, y: e.clientY }
+      const t = e.touches[0]
+      gesture.current = { id: t.identifier, x: t.clientX, y: t.clientY, touch: true }
     },
-    onPointerCancel() {
-      gesture.current = undefined
+    onTouchEnd(e: TouchEvent<HTMLElement>) {
+      const start = gesture.current
+      if (!start?.touch) return
+      const t = Array.from(e.changedTouches).find((touch) => touch.identifier === start.id)
+      if (t) finish(t.clientX, t.clientY)
+    },
+    onTouchCancel() {
+      if (gesture.current?.touch) gesture.current = undefined
+    },
+    onPointerDown(e: PointerEvent<HTMLElement>) {
+      if (e.pointerType === 'touch' || !e.isPrimary || e.button !== 0) return
+      swiped.current = false
+      gesture.current = { id: e.pointerId, x: e.clientX, y: e.clientY, touch: false }
+    },
+    onPointerCancel(e: PointerEvent<HTMLElement>) {
+      if (!gesture.current?.touch && gesture.current?.id === e.pointerId) gesture.current = undefined
     },
     onPointerUp(e: PointerEvent<HTMLElement>) {
       const start = gesture.current
-      if (!start || start.id !== e.pointerId) return
-      gesture.current = undefined
-      const dx = e.clientX - start.x
-      const dy = e.clientY - start.y
-      if (Math.abs(dx) > Math.max(48, Math.abs(dy) * 1.6)) {
-        swiped.current = true
-        swipe(dx < 0 ? 1 : -1)
-      }
+      if (!start || start.touch || start.id !== e.pointerId) return
+      finish(e.clientX, e.clientY)
     },
     onClickCapture(e: MouseEvent<HTMLElement>) {
       if (swiped.current && e.detail) {

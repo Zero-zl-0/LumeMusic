@@ -55,6 +55,7 @@ fn origin(host: &str) -> Option<&'static str> {
         ("126.net", "https://music.163.com"),
         ("qq.com", "https://y.qq.com"),
         ("gtimg.cn", "https://y.qq.com"),
+        ("qlogo.cn", "https://y.qq.com"),
         ("kugou.com", "https://www.kugou.com"),
         ("kgimg.com", "https://www.kugou.com"),
         ("kuwo.cn", "https://www.kuwo.cn"),
@@ -283,5 +284,7 @@ mod tests {
         assert!(public("1.1.1.1".parse().unwrap()));
         assert_eq!(origin("notqq.com"), None);
         assert_eq!(origin("c.y.qq.com"), Some("https://y.qq.com"));
+        assert_eq!(origin("q.qlogo.cn"), Some("https://y.qq.com"));
+        assert_eq!(origin("thirdqq.qlogo.cn"), Some("https://y.qq.com"));
     }
 }

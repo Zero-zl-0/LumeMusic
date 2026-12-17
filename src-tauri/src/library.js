@@ -7,6 +7,36 @@
     if (frame?.contentDocument) docs.push(frame.contentDocument)
   } catch {}
   const ids = new Set()
+  // NetEase's My Music page is an iframe app and its DOM classes change often.
+  // Read the same account API that the page uses instead; this also works
+  // when the user is on the profile page rather than the playlist tab.
+  if (location.hostname === 'music.163.com') {
+    try {
+      const get = (url) => {
+        const xhr = new XMLHttpRequest()
+        xhr.open('GET', url, false)
+        xhr.withCredentials = true
+        xhr.send()
+        if (xhr.status < 200 || xhr.status >= 300) return null
+        return JSON.parse(xhr.responseText)
+      }
+      const account = get('/api/nuser/account/get')
+      const uid = account?.account?.id ?? account?.profile?.userId
+      if (uid) {
+        const data = get(
+          '/api/user/playlist/?uid=' +
+            encodeURIComponent(uid) +
+            '&offset=0&limit=1000&includeVideo=true',
+        )
+        if (data?.code === 200) {
+          for (const list of data.playlist ?? []) {
+            if (/^\d{1,20}$/.test(String(list?.id))) ids.add(String(list.id))
+            if (ids.size >= 500) break
+          }
+        }
+      }
+    } catch {}
+  }
   for (const doc of docs) {
     const route = doc.location.pathname + doc.location.hash
     const personal =

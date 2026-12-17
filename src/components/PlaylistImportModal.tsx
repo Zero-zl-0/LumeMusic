@@ -65,6 +65,9 @@ export function PlaylistImportModal({ close, go }: { close: () => void; go: (p: 
   return (
     <Modal title="导入歌单" close={cancel}>
       <p className="hint">粘贴分享口令或歌单链接。使用纯数字 ID 时，请先选择平台。</p>
+      <p className="hint import-account-hint">
+        登录网易云音乐、QQ 音乐、酷狗音乐或酷我音乐账号后，打开「我的音乐」即可自动导入自己的歌单。
+      </p>
       <textarea
         autoFocus
         placeholder="粘贴分享文本、链接或歌单 ID"
