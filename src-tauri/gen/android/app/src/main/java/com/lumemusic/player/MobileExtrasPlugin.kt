@@ -25,6 +25,7 @@ import android.webkit.WebViewClient
 import android.widget.FrameLayout
 import android.widget.LinearLayout
 import android.widget.TextView
+import android.widget.Toast
 import androidx.activity.OnBackPressedCallback
 import androidx.appcompat.app.AppCompatActivity
 import androidx.core.content.ContextCompat
@@ -36,6 +37,7 @@ import app.tauri.annotation.InvokeArg
 import app.tauri.annotation.TauriPlugin
 import app.tauri.plugin.Invoke
 import app.tauri.plugin.Plugin
+import org.json.JSONObject
 import org.json.JSONTokener
 import java.io.File
 import java.io.FileInputStream
@@ -125,6 +127,7 @@ class MobileExtrasPlugin(private val activity: Activity) : Plugin(activity) {
     var domains: List<String>,
   ) {
     var readyHost: String? = null
+    var loginPrompted = false
   }
 
   private var player: WebView? = null
@@ -356,7 +359,13 @@ class MobileExtrasPlugin(private val activity: Activity) : Plugin(activity) {
     }
   }
 
-  private fun poll(viewport: PlatformView, expression: String, timeoutMs: Long, invoke: Invoke) {
+  private fun poll(
+    viewport: PlatformView,
+    expression: String,
+    timeoutMs: Long,
+    invoke: Invoke,
+    login: Boolean = false,
+  ) {
     val deadline = SystemClock.uptimeMillis() + timeoutMs.coerceIn(1000L, 60000L)
     var finished = false
     fun tick() {
@@ -366,6 +375,7 @@ class MobileExtrasPlugin(private val activity: Activity) : Plugin(activity) {
         val text = unwrap(raw)
         if (!text.isNullOrEmpty()) {
           finished = true
+          if (login) notifyLogin(viewport, text)
           invoke.resolveObject(text)
         } else if (SystemClock.uptimeMillis() >= deadline) {
           finished = true
@@ -376,6 +386,22 @@ class MobileExtrasPlugin(private val activity: Activity) : Plugin(activity) {
       }
     }
     handler.postDelayed({ tick() }, 250)
+  }
+
+  private fun notifyLogin(viewport: PlatformView, text: String) {
+    val logged = try {
+      (JSONTokener(text).nextValue() as? JSONObject)?.optBoolean("logged")
+    } catch (_: Exception) {
+      null
+    } ?: return
+    if (!logged) {
+      viewport.loginPrompted = false
+      return
+    }
+    if (viewport.loginPrompted) return
+    viewport.loginPrompted = true
+    if (shown != viewport.platform || viewport.container.visibility != View.VISIBLE) return
+    Toast.makeText(activity, "登录成功，可返回 LumeMusic", Toast.LENGTH_LONG).show()
   }
 
   private fun maybeLoggedIn(platform: String, host: String): Boolean {
@@ -419,8 +445,8 @@ class MobileExtrasPlugin(private val activity: Activity) : Plugin(activity) {
           val viewport = ensure(args.platform, args.title, args.home, args.host, args.domains)
           viewport.web.loadUrl(args.home)
           waitReady(viewport, args.host, args.timeoutMs.toLong(), {
-            viewport.web.evaluateJavascript(args.script) {}
-            poll(viewport, args.poll, args.timeoutMs.toLong(), invoke)
+            viewport.web.evaluateJavascript("window.__lumeNativeToast = true; " + args.script) {}
+            poll(viewport, args.poll, args.timeoutMs.toLong(), invoke, login = true)
           }, { invoke.reject(it) })
           return@runOnUiThread
         }
@@ -433,8 +459,8 @@ class MobileExtrasPlugin(private val activity: Activity) : Plugin(activity) {
         existing.domains = args.domains
         existing.title.text = args.title
         waitReady(existing, args.host, args.timeoutMs.toLong(), {
-          existing.web.evaluateJavascript(args.script) {}
-          poll(existing, args.poll, args.timeoutMs.toLong(), invoke)
+          existing.web.evaluateJavascript("window.__lumeNativeToast = true; " + args.script) {}
+          poll(existing, args.poll, args.timeoutMs.toLong(), invoke, login = true)
         }, { invoke.reject(it) })
       } catch (error: Exception) {
         invoke.reject(error.message ?: "暂时无法确认平台登录状态")

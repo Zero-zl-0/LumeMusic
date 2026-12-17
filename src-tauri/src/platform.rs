@@ -31,6 +31,10 @@ impl Platform {
                 &[
                     "y.qq.com",
                     "ptlogin2.qq.com",
+                    "xui.ptlogin2.qq.com",
+                    "ui.ptlogin2.qq.com",
+                    "ssl.ptlogin2.qq.com",
+                    "graph.qq.com",
                     "connect.qq.com",
                     "open.weixin.qq.com",
                 ],
@@ -42,6 +46,10 @@ impl Platform {
                 &[
                     "kugou.com",
                     "ptlogin2.qq.com",
+                    "xui.ptlogin2.qq.com",
+                    "ui.ptlogin2.qq.com",
+                    "ssl.ptlogin2.qq.com",
+                    "graph.qq.com",
                     "connect.qq.com",
                     "open.weixin.qq.com",
                 ],
@@ -53,6 +61,10 @@ impl Platform {
                 &[
                     "kuwo.cn",
                     "ptlogin2.qq.com",
+                    "xui.ptlogin2.qq.com",
+                    "ui.ptlogin2.qq.com",
+                    "ssl.ptlogin2.qq.com",
+                    "graph.qq.com",
                     "connect.qq.com",
                     "open.weixin.qq.com",
                 ],

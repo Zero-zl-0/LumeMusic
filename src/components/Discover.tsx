@@ -328,11 +328,7 @@ export function Discover({ go, accounts }: { go: (id: string) => void; accounts:
                       )}
                     </span>
                     <strong title={item.title}>{item.title}</strong>
-                    <small>
-                      {[item.author, item.trackCount ? item.trackCount + ' 首' : '']
-                        .filter(Boolean)
-                        .join(' · ') || names[platform]}
-                    </small>
+                    <small>{metaText(item)}</small>
                   </button>
                   <button
                     className="quick-play"

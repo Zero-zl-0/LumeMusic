@@ -284,11 +284,30 @@
 }
 .discovery .cards {
   display: grid;
-  grid-template-columns: repeat(6, minmax(0, 1fr));
-  gap: 22px clamp(14px, 1.8cqw, 24px);
+  grid-template-columns: repeat(8, minmax(0, 1fr));
+  gap: 18px clamp(12px, 1.5cqw, 18px);
 }
 .discovery .card {
   display: block;
+}
+.discovery .card strong {
+  margin: 8px 0 2px;
+  font-size: 13px;
+  line-height: 1.35;
+  white-space: normal;
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  overflow: hidden;
+}
+.discovery .card small {
+  font-size: 11px;
+  line-height: 1.35;
+  white-space: normal;
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  overflow: hidden;
 }
 .discovery-art {
   position: relative;
@@ -326,7 +345,7 @@
 }
 @container (max-width:920px) {
   .discovery .cards {
-    grid-template-columns: repeat(4, minmax(0, 1fr));
+    grid-template-columns: repeat(5, minmax(0, 1fr));
   }
 }
 @container (max-width:710px) {
@@ -355,8 +374,8 @@
     padding: 9px 12px;
   }
   .discovery .cards {
-    grid-template-columns: repeat(3, minmax(0, 1fr));
-    gap: 16px 12px;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 14px 10px;
   }
 }
 @container (max-width:490px) {
@@ -418,6 +437,6 @@
     gap: 6px;
   }
   .discovery .cards {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
+    grid-template-columns: repeat(3, minmax(0, 1fr));
   }
 }

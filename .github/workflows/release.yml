@@ -213,6 +213,11 @@ jobs:
       - name: 初始化 iOS 工程
         run: npm run tauri -- ios init --ci
 
+      - name: 使用 LumeMusic 应用图标
+        run: |
+          cp src-tauri/icons/ios/*.png src-tauri/gen/apple/Assets.xcassets/AppIcon.appiconset/
+          cmp src-tauri/icons/ios/AppIcon-512@2x.png src-tauri/gen/apple/Assets.xcassets/AppIcon.appiconset/AppIcon-512@2x.png
+
       - name: 配置 iOS 签名
         id: ios-signing
         env:

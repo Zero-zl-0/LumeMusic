@@ -27,7 +27,7 @@ import type { Navigation, Overlay } from './Sidebar'
 const sections = [
   { id: 'home', title: '发现', icon: Compass },
   { id: 'charts', title: '排行榜', icon: ChartNoAxesColumn },
-  { id: 'library', title: '资料库', icon: LibraryBig },
+  { id: 'library', title: '音乐库', icon: LibraryBig },
 ] as const
 type Tab = (typeof sections)[number]['id'] | 'search'
 type Routes = Record<Tab, string[]>

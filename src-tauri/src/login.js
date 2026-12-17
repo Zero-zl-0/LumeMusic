@@ -124,7 +124,12 @@
       const bytes = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(host + ':' + account))
       account = Array.from(new Uint8Array(bytes), (n) => n.toString(16).padStart(2, '0')).join('')
     }
-    if (logged && document.visibilityState === 'visible' && !window.__lumeLoginToastShown) {
+    if (
+      logged &&
+      !window.__lumeNativeToast &&
+      document.visibilityState === 'visible' &&
+      !window.__lumeLoginToastShown
+    ) {
       window.__lumeLoginToastShown = true
       const toast = document.createElement('div')
       toast.textContent = '✓ 已登录，可返回 LumeMusic 查看专属推荐'

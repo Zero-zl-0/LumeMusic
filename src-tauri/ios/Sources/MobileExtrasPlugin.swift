@@ -66,6 +66,7 @@ final class PlatformOverlayController: UIViewController {
   private let webView: WKWebView
   private var titleText: String
   private let platformItem = UINavigationItem()
+  private var toastView: UIView?
 
   init(webView: WKWebView, title: String) {
     self.webView = webView
@@ -113,6 +114,52 @@ final class PlatformOverlayController: UIViewController {
   @objc private func closeTapped() {
     dismiss(animated: true)
   }
+
+  func showToast(_ message: String) {
+    toastView?.removeFromSuperview()
+    let container = UIView()
+    container.backgroundColor = UIColor(red: 23 / 255, green: 25 / 255, blue: 44 / 255, alpha: 0.94)
+    container.layer.cornerRadius = 20
+    container.translatesAutoresizingMaskIntoConstraints = false
+    let label = UILabel()
+    label.text = message
+    label.textColor = .white
+    label.font = .systemFont(ofSize: 14, weight: .medium)
+    label.textAlignment = .center
+    label.numberOfLines = 0
+    label.translatesAutoresizingMaskIntoConstraints = false
+    container.addSubview(label)
+    view.addSubview(container)
+    NSLayoutConstraint.activate([
+      label.leadingAnchor.constraint(equalTo: container.leadingAnchor, constant: 16),
+      label.trailingAnchor.constraint(equalTo: container.trailingAnchor, constant: -16),
+      label.topAnchor.constraint(equalTo: container.topAnchor, constant: 10),
+      label.bottomAnchor.constraint(equalTo: container.bottomAnchor, constant: -10),
+      container.centerXAnchor.constraint(equalTo: view.centerXAnchor),
+      container.leadingAnchor.constraint(greaterThanOrEqualTo: view.leadingAnchor, constant: 24),
+      container.trailingAnchor.constraint(lessThanOrEqualTo: view.trailingAnchor, constant: -24),
+      container.bottomAnchor.constraint(equalTo: view.safeAreaLayoutGuide.bottomAnchor, constant: -24),
+    ])
+    toastView = container
+    container.alpha = 0
+    view.layoutIfNeeded()
+    UINotificationFeedbackGenerator().notificationOccurred(.success)
+    UIView.animate(withDuration: 0.2) {
+      container.alpha = 1
+    }
+    DispatchQueue.main.asyncAfter(deadline: .now() + 3.8) { [weak self, weak container] in
+      guard let self = self, let container = container, self.toastView === container else { return }
+      UIView.animate(
+        withDuration: 0.25,
+        animations: { container.alpha = 0 },
+        completion: { _ in
+          container.removeFromSuperview()
+          if self.toastView === container {
+            self.toastView = nil
+          }
+        })
+    }
+  }
 }
 
 final class PlatformSession: NSObject, WKNavigationDelegate, WKUIDelegate {
@@ -125,6 +172,7 @@ final class PlatformSession: NSObject, WKNavigationDelegate, WKUIDelegate {
   private var ready = false
   private var waiters: [(id: UUID, completion: (Bool) -> Void)] = []
   private var overlay: PlatformOverlayController?
+  private var loginPrompted = false
 
   init(platform: String, title: String, home: String, host: String, domains: [String]) {
     self.platform = platform
@@ -155,6 +203,19 @@ final class PlatformSession: NSObject, WKNavigationDelegate, WKUIDelegate {
 
   func currentHost() -> String {
     return webView.url?.host ?? ""
+  }
+
+  func handleLoginState(_ logged: Bool) {
+    if !logged {
+      loginPrompted = false
+      return
+    }
+    if loginPrompted {
+      return
+    }
+    loginPrompted = true
+    guard let overlay = overlay, overlay.presentingViewController != nil else { return }
+    overlay.showToast("登录成功，可返回 LumeMusic")
   }
 
   func navigate(to value: String) {
@@ -249,6 +310,13 @@ final class PlatformSession: NSObject, WKNavigationDelegate, WKUIDelegate {
       return
     }
     if let scheme = url.scheme?.lowercased(), ["about", "blob", "data"].contains(scheme) {
+      decisionHandler(.allow)
+      return
+    }
+    // Login widgets such as QQ's xlogin QR are embedded iframes. Android's
+    // WebView only intercepts top-level navigations, so keep iframe loads open
+    // here as well instead of rejecting their third-party CDN/login hosts.
+    if let target = navigationAction.targetFrame, !target.isMainFrame {
       decisionHandler(.allow)
       return
     }
@@ -352,20 +420,28 @@ class MobileExtrasPlugin: Plugin {
   }
 
   private func evaluateLogin(
-    session: PlatformSession, script: String, poll: String, timeoutMs: Int, invoke: Invoke
+    session: PlatformSession, script: String, poll: String, timeoutMs: Int, invoke: Invoke,
+    login: Bool = false
   ) {
-    session.webView.evaluateJavaScript(script) { _, _ in
+    let code = login ? "window.__lumeNativeToast = true; " + script : script
+    session.webView.evaluateJavaScript(code) { _, _ in
       self.poll(
-        session: session, expression: poll, timeoutMs: timeoutMs, invoke: invoke)
+        session: session, expression: poll, timeoutMs: timeoutMs, invoke: invoke, login: login)
     }
   }
 
-  private func poll(session: PlatformSession, expression: String, timeoutMs: Int, invoke: Invoke) {
+  private func poll(
+    session: PlatformSession, expression: String, timeoutMs: Int, invoke: Invoke,
+    login: Bool = false
+  ) {
     let deadline = Date().addingTimeInterval(
       Double(max(1000, min(timeoutMs, 60000))) / 1000.0)
     func tick() {
       session.webView.evaluateJavaScript(expression) { value, _ in
         if let text = self.normalizeJS(value), !text.isEmpty {
+          if login {
+            self.notifyLogin(session: session, text: text)
+          }
           invoke.resolve(text)
           return
         }
@@ -377,6 +453,17 @@ class MobileExtrasPlugin: Plugin {
       }
     }
     DispatchQueue.main.asyncAfter(deadline: .now() + 0.25) { tick() }
+  }
+
+  private func notifyLogin(session: PlatformSession, text: String) {
+    guard let data = text.data(using: .utf8),
+      let raw = try? JSONSerialization.jsonObject(with: data),
+      let object = raw as? [String: Any],
+      let logged = object["logged"] as? Bool
+    else { return }
+    DispatchQueue.main.async {
+      session.handleLoginState(logged)
+    }
   }
 
   @objc func openPlatform(_ invoke: Invoke) throws {
@@ -426,7 +513,7 @@ class MobileExtrasPlugin: Plugin {
           }
           self.evaluateLogin(
             session: session, script: args.script, poll: args.poll, timeoutMs: timeoutMs,
-            invoke: invoke)
+            invoke: invoke, login: true)
         }
         return
       }
@@ -454,7 +541,7 @@ class MobileExtrasPlugin: Plugin {
           }
           self.evaluateLogin(
             session: session, script: args.script, poll: args.poll, timeoutMs: timeoutMs,
-            invoke: invoke)
+            invoke: invoke, login: true)
         }
       }
     }
