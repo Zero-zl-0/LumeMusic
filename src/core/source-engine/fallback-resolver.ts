@@ -61,7 +61,12 @@ export async function* resolveStreams(
   const lx = sources.filter((s) => s.meta.protocol === 'lx')
   // When enabled, ordinary tracks go straight to the platform's public stream.
   // Explicitly choosing "LX only" still takes precedence over VIP-only mode.
-  const skipLX = options.lxVipOnly === true && !song.vip && !options.lxOnly
+  const vipOnly = options.lxVipOnly === true
+  const skipLX = vipOnly && song.vip === false && !options.lxOnly
+  // Playlists saved by older versions may omit the VIP flag. Those tracks still
+  // get the fast public stream first, then fall back to LX (which can serve VIP
+  // songs) when the platform returns no playable address.
+  const lxLast = vipOnly && song.vip === undefined && !options.lxOnly
   // A slow, broken media URL should not consume the entire resolution deadline.
   // Credit at most one download timeout across all candidates, never one per URL.
   let lxDeadline: number | undefined
@@ -209,7 +214,7 @@ export async function* resolveStreams(
   const lxFor = (t: SongMeta) =>
     lx.filter((s) => s.meta.supportedPlatforms.includes(t.platform)).map((source) => ({ source, t }))
   // Source priority is stronger than bitrate. Do not request the official stream until LX is exhausted.
-  if (!skipLX) yield* tryGroup(lxFor(song))
+  if (!skipLX && !lxLast) yield* tryGroup(lxFor(song))
   const primary = [...new Set([home, platform])].flatMap((source) =>
     source ? [{ source, t: song }] : [],
   )
@@ -245,21 +250,28 @@ export async function* resolveStreams(
     return matches.sort((a, b) => b.score - a.score)
   }
   // Resolve matched platform IDs using the corresponding LX handler before handing off to official streams.
-  const canMatchLX =
-    !skipLX &&
-    fallback &&
-    lx.some((s) => s.meta.supportedPlatforms.some((p) => p !== song.platform)) &&
-    (!lxDeadline || Date.now() < lxDeadline)
-  const matched = canMatchLX
-    ? await findCandidates(
-        searchProviders(sources, options.indexes ?? []).filter((s) => s.meta.protocol !== 'lx'),
-        true,
-      )
-    : []
-  if (matched.length) yield* tryGroup(matched.flatMap(({ t }) => lxFor(t)))
+  async function* matchedLX() {
+    if (
+      skipLX ||
+      !fallback ||
+      !lx.some((s) => s.meta.supportedPlatforms.some((p) => p !== song.platform)) ||
+      (lxDeadline && Date.now() >= lxDeadline)
+    )
+      return
+    const matched = await findCandidates(
+      searchProviders(sources, options.indexes ?? []).filter((s) => s.meta.protocol !== 'lx'),
+      true,
+    )
+    if (matched.length) yield* tryGroup(matched.flatMap(({ t }) => lxFor(t)))
+  }
+  if (!skipLX && !lxLast) yield* matchedLX()
   signal?.throwIfAborted()
   if (!options.lxOnly) {
     yield* tryGroup(primary)
+    if (lxLast) {
+      yield* tryGroup(lxFor(song))
+      yield* matchedLX()
+    }
     if (fallback) {
       const extra = await findCandidates(regular, false)
       yield* tryGroup(extra)

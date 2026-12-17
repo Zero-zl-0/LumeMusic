@@ -45,7 +45,9 @@ vi.mock('../src/adapters/platform', () => ({
     put: async () => {},
   },
   localBlob: async () => new Blob(),
+  ios: false,
   media: mocks.media,
+  mediaBlob: (bytes: ArrayBuffer) => new Blob([bytes]),
   http: vi.fn(),
   metadata: vi.fn(),
 }))

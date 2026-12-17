@@ -1,6 +1,6 @@
 import { convertFileSrc, invoke, isTauri } from '@tauri-apps/api/core'
 import { requestId } from './request'
-import { media, mediaBlob } from './platform'
+import { ios, media, mediaBlob } from './platform'
 
 interface StreamSession {
   url: string
@@ -17,6 +17,10 @@ export function releaseInput(input: AudioInput) {
 // An open session belongs to the caller until it is handed to an audio deck.
 export async function openAudio(url: string, signal: AbortSignal): Promise<AudioInput> {
   signal.throwIfAborted()
+  // WKWebView's media element cannot read a range-backed custom-scheme response:
+  // it reports a duration and resolves play() but stalls at 0 seconds. Keep iOS
+  // on the whole-file media_bytes route used before streaming playback existed.
+  if (ios) return media(url, false, 30000, signal)
   if (typeof window === 'undefined' || !isTauri()) return media(url, false, 16000)
   const id = requestId()
   let closed = false

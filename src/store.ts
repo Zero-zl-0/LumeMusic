@@ -428,8 +428,9 @@ async function prepareAudio(t: SongMeta, signal: AbortSignal): Promise<PreparedA
   const lx = enabled.filter((s) => s.meta.protocol === 'lx')
   if (only && !lx.length) throw new Error('已设置仅用 LX 播放，请先在音源管理中导入并启用洛雪音源')
   if (!enabled.length) throw new Error('没有启用可用的在线音源')
-  const skipLX = state().lxVipOnly && !t.vip && !only
-  let lxFailure = lx.length && !skipLX ? 'LX 不支持当前平台或音质' : ''
+  const skipLX = state().lxVipOnly && t.vip === false && !only
+  const lxLast = state().lxVipOnly && t.vip === undefined && !only
+  let lxFailure = lx.length && !skipLX && !lxLast ? 'LX 不支持当前平台或音质' : ''
   for await (const result of resolveStreams(t, enabled, state().quality, signal, state().fallback, {
     lxOnly: only,
     lxVipOnly: state().lxVipOnly,
@@ -619,8 +620,9 @@ export async function play(t: Track, queue?: Track[], keep = false, auto = false
       if (only && !lx.length) throw new Error('已设置仅用 LX 播放，请先在音源管理中导入并启用洛雪音源')
       if (!enabled.length) throw new Error('没有启用可用的在线音源')
       let failure = '未找到可用的公开音频，请检查音源或选择其他曲目'
-      const skipLX = state().lxVipOnly && !t.vip && !only
-      let lxFailure = lx.length && !skipLX ? 'LX 不支持当前平台或音质' : ''
+      const skipLX = state().lxVipOnly && t.vip === false && !only
+      const lxLast = state().lxVipOnly && t.vip === undefined && !only
+      let lxFailure = lx.length && !skipLX && !lxLast ? 'LX 不支持当前平台或音质' : ''
       let preloaded: PreparedAudio | undefined
       if (readyJob) {
         const abortReady = () => readyJob?.controller.abort()

@@ -141,6 +141,43 @@ describe('LX 播放优先级', () => {
     expect(first.value?.source).toBe(lx)
     expect(official.getMusicUrl).not.toHaveBeenCalled()
   })
+  it('VIP-only 开启时缺少 VIP 标记的旧曲目先走官方，失败后回退 LX', async () => {
+    const order: string[] = []
+    const lx = source('qq', true),
+      official = source('qq')
+    official.getMusicUrl = vi.fn(async () => {
+      order.push('official')
+      throw Error('平台未提供可用的公开播放地址')
+    })
+    lx.getMusicUrl = vi.fn(async (_song, quality) => {
+      order.push('lx')
+      return { url: 'https://example.org/lx', quality }
+    })
+    const first = await resolveStreams(song('qq'), [official, lx], '320k', undefined, false, {
+      lxVipOnly: true,
+    }).next()
+    expect(order[0]).toBe('official')
+    expect(order).toContain('lx')
+    expect(first.value?.source).toBe(lx)
+  })
+  it('VIP-only 开启时显式非 VIP 曲目官方失败也不回退 LX', async () => {
+    const lx = source('qq', true),
+      official = source('qq')
+    official.getMusicUrl = vi.fn(async () => {
+      throw Error('平台未提供可用的公开播放地址')
+    })
+    const seq = resolveStreams(
+      { ...song('qq'), vip: false },
+      [official, lx],
+      '320k',
+      undefined,
+      false,
+      { lxVipOnly: true },
+    )
+    expect((await seq.next()).done).toBe(true)
+    expect(official.getMusicUrl).toHaveBeenCalled()
+    expect(lx.getMusicUrl).not.toHaveBeenCalled()
+  })
   it('显式仅用 LX 时 VIP-only 不会阻止普通歌曲使用 LX', async () => {
     const lx = source('qq', true),
       official = source('qq')
