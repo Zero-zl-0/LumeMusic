@@ -58,6 +58,10 @@ export function errorKind(error: unknown) {
   if (code) return 'HTTP ' + code[1]
   if (reason.includes('音频响应头超时')) return '音频服务器响应超时'
   if (reason.includes('音频数据等待超时')) return '音频传输停滞'
+  if (reason.includes('原生音频响应超时')) return '原生播放器响应超时'
+  if (reason.includes('音频服务已重置')) return '系统音频服务已重置'
+  if (reason.includes('预载音频已释放')) return '预载音频已释放'
+  if (/原生音频(启动|恢复)失败/.test(reason)) return '原生播放器启动失败'
   if (reason.includes('音频播放进度未推进')) return '音频播放进度未推进'
   if (reason.includes('播放被中断')) return '播放被中断'
   if (reason.includes('仅允许标准 HTTPS')) return '媒体或请求地址不符合 HTTPS 策略'

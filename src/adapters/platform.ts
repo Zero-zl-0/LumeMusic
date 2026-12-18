@@ -145,7 +145,7 @@ export async function bindMedia(controls: {
   }
   if (ios) window.addEventListener('lume-media-command', remote)
   const boundActions: MediaSessionAction[] = []
-  if ('mediaSession' in navigator) {
+  if (!ios && 'mediaSession' in navigator) {
     const handlers: [MediaSessionAction, MediaSessionActionHandler][] = [
       ['play', () => dispatch('play', false)],
       ['pause', () => dispatch('pause', false)],

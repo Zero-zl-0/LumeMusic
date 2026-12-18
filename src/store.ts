@@ -5,7 +5,8 @@ import { tracks, renderTrack } from './core/studio'
 import { createOfficial } from './adapters/official'
 import { ios, library, localBlob, media, http, metadata, native } from './adapters/platform'
 import { openAudio, releaseInput, type AudioInput } from './adapters/streaming'
-import { AudioOutput, PlaybackStallError } from './adapters/audio'
+import { AudioOutput } from './adapters/audio'
+import { IOSPlayback, prepareIOS } from './adapters/ios-audio'
 import { Sandbox } from './core/source-engine/sandbox'
 import { resolveStreams } from './core/source-engine/fallback-resolver'
 import {
@@ -219,7 +220,9 @@ export async function uninstall(id: string) {
   })
 }
 function playlistIds() {
-  return state().playlists.filter((p) => p.id !== 'local').map((p) => p.id)
+  return state()
+    .playlists.filter((p) => p.id !== 'local')
+    .map((p) => p.id)
 }
 
 // A pending song edit or automatic sync must never write back over a deletion.
@@ -407,7 +410,8 @@ type PreparedAudio = {
   song: SongMeta
   lxFailure: string
 }
-type PreloadJob = { key: string; controller: AbortController; promise: Promise<PreparedAudio> }
+type Preloaded = PreparedAudio | { input: AudioInput }
+type PreloadJob = { key: string; controller: AbortController; promise: Promise<Preloaded> }
 let preloadTimer: ReturnType<typeof setTimeout> | undefined
 let preloadJob: PreloadJob | undefined
 const audioKey = (t: Track, activePolicy: string) => keyOf(t) + '|' + activePolicy
@@ -427,7 +431,17 @@ function cancelPreload() {
     )
   }
 }
-async function prepareAudio(t: SongMeta, signal: AbortSignal): Promise<PreparedAudio> {
+async function prepareAudio(t: Track, signal: AbortSignal): Promise<Preloaded> {
+  const parent = output.element
+  const spec = {
+    track: t,
+    after: parent instanceof IOSPlayback ? parent.id : undefined,
+    fade: state().crossfade,
+  }
+  if (!remote(t)) {
+    const blob = t.platform === 'local' ? await localBlob(t.id) : await renderTrack(t)
+    return { input: await prepareIOS(blob, signal, { ...spec, preview: true }) }
+  }
   const enabled = sources()
   const only = state().lxOnly || (enabled.length > 0 && enabled.every((s) => s.meta.protocol === 'lx'))
   const lx = enabled.filter((s) => s.meta.protocol === 'lx')
@@ -448,47 +462,71 @@ async function prepareAudio(t: SongMeta, signal: AbortSignal): Promise<PreparedA
     signal.throwIfAborted()
     const { stream, source, song } = result
     try {
-      const input = await openAudio(stream.url, signal)
+      const input = await openAudio(stream.url, signal, { ...spec, preview: !!stream.preview })
       if (signal.aborted) releaseInput(input)
       signal.throwIfAborted()
       return { input, stream, source, song, lxFailure }
-    } catch {
+    } catch (error) {
       signal.throwIfAborted()
+      if (ios)
+        log(
+          'debug',
+          'playback',
+          '预载候选不可用',
+          {
+            platform: song.platform,
+            source: sourceLabel(source.meta.id),
+            quality: stream.quality,
+          },
+          error,
+        )
     }
   }
   throw new Error('预加载失败')
 }
-function nextOnline() {
+function nextForPreload() {
   const { queue, current, mode, playing, loading } = state()
-  if (!playing || loading || queue.length < 2 || mode !== 'loop') return
+  if (!playing || loading || queue.length < 2 || (mode !== 'loop' && !(ios && mode === 'shuffle')))
+    return
   const index = queue.findIndex((item) => keyOf(item) === keyOf(current))
   if (index < 0) return
+  if (ios && mode === 'shuffle' && preloadJob) {
+    const currentPolicy = policy()
+    const existing = queue.find((item) => audioKey(item, currentPolicy) === preloadJob?.key)
+    if (existing) return existing
+  }
   const next = queue[advance(index, queue.length, mode, 1, true)]
-  return next && remote(next) ? next : undefined
+  return next && (ios || remote(next)) ? next : undefined
 }
 
 function schedulePrefetch() {
   clearPreloadTimer()
-  const next = nextOnline()
+  const next = nextForPreload()
+  if (ios) {
+    const { queue, mode, current } = state()
+    output.setLoop((mode === 'repeat' || queue.length === 1) && liked(current, queue))
+  }
   if (!next) return cancelPreload()
   const key = audioKey(next, policy())
   if (preloadJob?.key === key) return
   cancelPreload()
-  preloadTimer = setTimeout(() => {
+  const begin = () => {
     preloadTimer = undefined
-    const candidate = nextOnline()
-    if (!candidate || audioKey(candidate, policy()) !== key) return
+    if (!ios) {
+      const candidate = nextForPreload()
+      if (!candidate || audioKey(candidate, policy()) !== key) return
+    }
     const controller = new AbortController()
     const job: PreloadJob = { key, controller, promise: prepareAudio(next, controller.signal) }
     preloadJob = job
     const started = performance.now()
     void job.promise.then(
-      ({ source, stream }) => {
+      (prepared) => {
         if (!controller.signal.aborted)
           log('debug', 'playback', '下一首预载就绪', {
             platform: next.platform,
-            source: sourceLabel(source.meta.id),
-            quality: stream.quality,
+            source: 'source' in prepared ? sourceLabel(prepared.source.meta.id) : undefined,
+            quality: 'stream' in prepared ? prepared.stream.quality : undefined,
             elapsed: performance.now() - started,
           })
       },
@@ -504,10 +542,12 @@ function schedulePrefetch() {
         if (preloadJob === job) preloadJob = undefined
       },
     )
-  }, 1000)
+  }
+  if (ios) begin()
+  else preloadTimer = setTimeout(begin, 1000)
 }
 usePlayer.subscribe((next, prev) => {
-  if (next.loading || !next.playing) return
+  if (next.loading || (!next.playing && !ios)) return
   if (
     next.queue !== prev.queue ||
     next.mode !== prev.mode ||
@@ -521,18 +561,21 @@ usePlayer.subscribe((next, prev) => {
     schedulePrefetch()
 })
 
-// WebKit handles interruptions independently of native remote commands.
-// Reflect actual playback changes without issuing another play/pause command.
-export function syncMediaElement(el: HTMLAudioElement) {
+// Native remote controls and interruptions can change playback while JS is suspended.
+function syncMediaElement(el: IOSPlayback) {
   if (el !== output.element || el.ended || state().loading || resuming) return
   const active = !el.paused
-  if (state().playing === active) return
+  if (state().playing === active) {
+    if (!active) update({ position: el.currentTime })
+    return
+  }
   log('debug', 'playback', active ? '系统恢复音频播放' : '系统暂停音频播放', {
     elapsed: el.currentTime * 1000,
   })
   update({ playing: active, position: el.currentTime })
+  // Keep a prepared track through a phone call or a lock-screen pause. The
+  // subscription still invalidates it if the queue or source policy changes.
   if (active) schedulePrefetch()
-  else cancelPreload()
 }
 
 export function stop() {
@@ -571,11 +614,9 @@ export function toggle() {
         if (controller.signal.aborted || element !== output.element) return
         output.pause()
         update({ playing: false })
-        if (ios && error instanceof PlaybackStallError) {
-          // A suspended WebKit element can lose its decoder. Reload it once
-          // through the regular resolver, retaining the user's position.
-          log('warn', 'playback', '恢复后进度停滞，保留进度重新加载', {}, error)
-          void play(state().current, undefined, true)
+        if (element instanceof IOSPlayback) {
+          log('warn', 'playback', 'iOS 恢复失败，保留进度重新加载', {}, error)
+          void play(state().current, undefined, true, false, true)
           return
         }
         log('error', 'playback', '恢复播放失败', {}, error)
@@ -599,6 +640,14 @@ export function move(dir: number, auto = false) {
     return
   }
   const index = queue.findIndex((t) => keyOf(t) === keyOf(current))
+  if (ios && mode === 'shuffle' && dir > 0 && preloadJob) {
+    const currentPolicy = policy()
+    const chosen = queue.find((item) => audioKey(item, currentPolicy) === preloadJob?.key)
+    if (chosen) {
+      void play(chosen, undefined, false, auto)
+      return
+    }
+  }
   const next = advance(index, queue.length, mode, dir, auto)
   if (next < 0) return
   void play(queue[next], undefined, false, auto)
@@ -632,7 +681,7 @@ export async function play(t: Track, queue?: Track[], keep = false, auto = false
   const activePolicy = policy()
   clearPreloadTimer()
   let readyJob: PreloadJob | undefined
-  if (!wholeFile && remote(t) && preloadJob?.key === audioKey(t, activePolicy)) {
+  if (!wholeFile && preloadJob?.key === audioKey(t, activePolicy)) {
     readyJob = preloadJob
     preloadJob = undefined
   } else cancelPreload()
@@ -642,7 +691,7 @@ export async function play(t: Track, queue?: Track[], keep = false, auto = false
     keep ? (prev?.currentTime ?? 0) : !prev && keyOf(t) === keyOf(state().current) ? state().position : 0
   const fade = keep ? 0.12 : state().crossfade
   try {
-    let el: HTMLAudioElement | undefined,
+    let el: HTMLAudioElement | IOSPlayback | undefined,
       status = '',
       via = '',
       actualQuality: Quality | undefined,
@@ -650,9 +699,34 @@ export async function play(t: Track, queue?: Track[], keep = false, auto = false
       cover = t.cover
     const tried = new Set<string>()
     let lyrics: Promise<Line[]> | undefined
+    let preparedItem: Preloaded | undefined
+    if (readyJob) {
+      const abortReady = () => readyJob?.controller.abort()
+      signal.addEventListener('abort', abortReady, { once: true })
+      try {
+        preparedItem = await readyJob.promise
+      } catch {
+        // A failed prefetch falls through to a fresh load.
+      } finally {
+        signal.removeEventListener('abort', abortReady)
+      }
+      if (signal.aborted && preparedItem) releaseInput(preparedItem.input)
+      signal.throwIfAborted()
+    }
     if (!remote(t)) {
-      const blob = t.platform === 'local' ? await localBlob(t.id) : await renderTrack(t)
-      el = await output.load(blob, signal, start, fade, 0, true)
+      if (preparedItem) {
+        try {
+          el = await output.load(preparedItem.input, signal, start, fade, 0, true)
+        } catch (error) {
+          signal.throwIfAborted()
+          log('warn', 'playback', '本地预载不可用，重新读取', fields, error)
+        }
+      }
+      if (!el) {
+        const blob = t.platform === 'local' ? await localBlob(t.id) : await renderTrack(t)
+        const input = ios ? await prepareIOS(blob, signal, { track: t, preview: true }) : blob
+        el = await output.load(input, signal, start, fade, 0, true)
+      }
     } else {
       const enabled = sources(),
         only = state().lxOnly || (enabled.length > 0 && enabled.every((s) => s.meta.protocol === 'lx'))
@@ -663,20 +737,7 @@ export async function play(t: Track, queue?: Track[], keep = false, auto = false
       const skipLX = state().lxVipOnly && t.vip === false && !only
       const lxLast = state().lxVipOnly && t.vip === undefined && !only
       let lxFailure = lx.length && !skipLX && !lxLast ? 'LX 不支持当前平台或音质' : ''
-      let preloaded: PreparedAudio | undefined
-      if (readyJob) {
-        const abortReady = () => readyJob?.controller.abort()
-        signal.addEventListener('abort', abortReady, { once: true })
-        try {
-          preloaded = await readyJob.promise
-        } catch {
-          // A failed prefetch simply falls through to the normal resolver.
-        } finally {
-          signal.removeEventListener('abort', abortReady)
-        }
-        if (signal.aborted && preloaded) releaseInput(preloaded.input)
-        signal.throwIfAborted()
-      }
+      const preloaded = preparedItem && 'stream' in preparedItem ? preparedItem : undefined
       const results = (async function* () {
         if (preloaded) yield preloaded
         yield* resolveStreams(t, enabled, state().quality, signal, state().fallback, {
@@ -708,9 +769,11 @@ export async function play(t: Track, queue?: Track[], keep = false, auto = false
         signal.throwIfAborted()
         const { stream, source, song } = result
         if (tried.has(stream.url)) continue
-        tried.add(stream.url)
         const isLX = source.meta.protocol === 'lx'
         const prepared = 'input' in result ? (result as PreparedAudio) : undefined
+        // A media-services reset can invalidate a prepared native decoder
+        // while the original URL is still playable. Allow one fresh load.
+        if (!ios || !prepared) tried.add(stream.url)
         if (prepared?.lxFailure) lxFailure = prepared.lxFailure
         const candidate = {
           attempt,
@@ -726,9 +789,9 @@ export async function play(t: Track, queue?: Track[], keep = false, auto = false
         try {
           const input =
             prepared?.input ??
-            (wholeFile
+            (wholeFile && !ios
               ? await media(stream.url, false, 30000, signal)
-              : await openAudio(stream.url, signal))
+              : await openAudio(stream.url, signal, { track: t, preview: !!stream.preview }))
           decoding = true
           el = await output.load(input, signal, start, fade, t.duration, !!stream.preview)
           fields.source = candidate.source
@@ -769,6 +832,8 @@ export async function play(t: Track, queue?: Track[], keep = false, auto = false
               .catch(() => undefined)
           break
         } catch (e) {
+          failure = message(e)
+          if (ios && /原生音频|音频时长|预载音频|试听片段/.test(failure)) decoding = true
           if (!signal.aborted)
             log(
               'warn',
@@ -777,14 +842,6 @@ export async function play(t: Track, queue?: Track[], keep = false, auto = false
               { ...candidate, elapsed: performance.now() - started },
               e,
             )
-          if (
-            ios &&
-            decoding &&
-            e instanceof DOMException &&
-            (e.name === 'AbortError' || e.name === 'NotAllowedError')
-          )
-            throw e
-          failure = message(e)
           if (isLX)
             lxFailure = failure.includes('试听')
               ? 'LX 仅返回试听片段'
@@ -812,26 +869,39 @@ export async function play(t: Track, queue?: Track[], keep = false, auto = false
       quality: actualQuality,
       elapsed: performance.now() - started,
     })
-    el.onended = () => {
-      if (!state().loading) move(1, true)
+    const active = el
+    const advanceTrack = () => {
+      if (state().loading || output.element !== active) return
+      move(1, true)
     }
-    el.onerror = () => {
-      if (state().loading || output.element !== el) return
-      log('error', 'playback', '媒体播放中断', { attempt, platform: t.platform }, el.error?.message)
-      if (!wholeFile && remote(t) && state().playing && !el.src.startsWith('blob:')) {
+    if (active instanceof IOSPlayback) {
+      active.onstate = () => syncMediaElement(active)
+      active.onended = () => {
+        // A late native transition must not start another song after stop().
+        if (state().playing || resuming) advanceTrack()
+      }
+    } else active.onended = advanceTrack
+    active.onerror = () => {
+      if (state().loading || output.element !== active) return
+      log('error', 'playback', '媒体播放中断', { attempt, platform: t.platform }, active.error?.message)
+      if (
+        !wholeFile &&
+        state().playing &&
+        (active instanceof IOSPlayback || (remote(t) && !active.src.startsWith('blob:')))
+      ) {
         void play(t, undefined, true, false, true)
         return
       }
       stop()
       notify('解码中断，请重新播放')
     }
-    const current = { ...t, duration: t.duration || el.duration }
+    const current = { ...t, duration: t.duration || active.duration }
     update((s) => {
       s.current = current
       s.cover = cover
-      s.duration = el.duration
-      s.position = el.currentTime
-      s.playing = true
+      s.duration = active.duration
+      s.position = active.currentTime
+      s.playing = !active.paused
       s.loading = false
       s.status = status
       s.via = via
@@ -842,8 +912,9 @@ export async function play(t: Track, queue?: Track[], keep = false, auto = false
       if (s.record) s.history = [current, ...s.history.filter((x) => keyOf(x) !== loaded)].slice(0, 200)
     })
     if (notice) notify(notice)
-    metadata(current)
-    schedulePrefetch()
+    if (!ios) metadata(current)
+    if (active.ended) queueMicrotask(advanceTrack)
+    else schedulePrefetch()
     if (state().record) void library.put('history', loaded, current).catch(libraryFailure)
     const generation = ++revision
     void library
@@ -870,6 +941,7 @@ export function tick() {
   update({ position: el.currentTime })
   const { crossfade, loading } = state()
   if (
+    !ios &&
     !autoStarted &&
     !loading &&
     crossfade > 0 &&

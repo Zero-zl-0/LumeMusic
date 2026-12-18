@@ -1,6 +1,7 @@
 import { convertFileSrc, invoke, isTauri } from '@tauri-apps/api/core'
 import { requestId } from './request'
 import { ios, media, mediaBlob } from './platform'
+import { prepareIOS, type NativeInput, type NativeSpec } from './ios-audio'
 
 interface StreamSession {
   url: string
@@ -8,18 +9,23 @@ interface StreamSession {
   release: () => void
 }
 
-export type AudioInput = Blob | StreamSession
+export type WebInput = Blob | StreamSession
+export type AudioInput = WebInput | NativeInput
 
 export function releaseInput(input: AudioInput) {
   if (!(input instanceof Blob)) input.release()
 }
 
 // An open session belongs to the caller until it is handed to an audio deck.
-export async function openAudio(url: string, signal: AbortSignal): Promise<AudioInput> {
+export async function openAudio(
+  url: string,
+  signal: AbortSignal,
+  spec?: NativeSpec,
+): Promise<AudioInput> {
   signal.throwIfAborted()
-  // WKWebView's media element cannot read a range-backed custom-scheme response:
-  // it reports a duration and resolves play() but stalls at 0 seconds. Keep iOS
-  // on the whole-file media_bytes route used before streaming playback existed.
+  // Track playback stages a native decoder. Raw byte consumers can still
+  // request the entire file without creating a playback session.
+  if (ios && spec) return prepareIOS(url, signal, spec)
   if (ios) return media(url, false, 30000, signal)
   if (typeof window === 'undefined' || !isTauri()) return media(url, false, 16000)
   const id = requestId()

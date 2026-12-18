@@ -50,7 +50,7 @@ function useMotion() {
   return enabled && !reduce
 }
 
-// iOS keeps background playback on HTMLAudioElement. When a WebView has no
+// iOS keeps background playback in AVFoundation. When a WebView has no
 // live FFT, use the media clock so buffering and pausing also stop the waves.
 function sampleSpectrum(bins: Uint8Array<ArrayBuffer>, handheld: boolean) {
   const analyser = output.analyser

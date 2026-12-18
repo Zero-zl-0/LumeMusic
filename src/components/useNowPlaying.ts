@@ -1,8 +1,8 @@
-import { useEffect, useRef, useState } from 'react'
-import { ios, metadata, mobile, syncBackgroundPlayback } from '../adapters/platform'
+import { useEffect, useState } from 'react'
+import { ios, mobile, syncBackgroundPlayback } from '../adapters/platform'
 import { log } from '../core/diagnostics'
-import { keyOf } from '../core/source-engine/types'
-import { output, state, syncMediaElement, usePlayer } from '../store'
+import { IOSPlayback } from '../adapters/ios-audio'
+import { output, state, usePlayer } from '../store'
 import { useCover, useTrackCover } from './common'
 
 // Only send a thumbnail across the bridge. The original URL can be a private
@@ -51,12 +51,6 @@ export function useNowPlaying() {
   const resolved = useTrackCover(ios && !cover ? track : undefined, ios && playing)
   const src = useCover(ios ? cover || resolved : undefined, ios && playing)
   const artwork = useArtwork(ios && output.element ? src || '/mark.svg' : undefined)
-  const writes = useRef(Promise.resolve())
-  const sent = useRef<{ trackId: string; artwork?: string }>(undefined)
-
-  useEffect(() => {
-    if (ios && artwork && state().current === track) metadata(track, artwork)
-  }, [track, artwork])
 
   useEffect(() => {
     if (!mobile) return
@@ -64,65 +58,17 @@ export function useNowPlaying() {
       void syncBackgroundPlayback(playing, track.title, track.artist).catch(report)
       return
     }
-    const audio = output.element
-    if (!audio) return
-    const trackId = keyOf(track)
-    let disposed = false
-    const sync = (event?: Event) => {
-      if (disposed || output.element !== audio || state().current !== track) return
-      const { duration, currentTime, playbackRate } = audio
-      if (!Number.isFinite(duration) || duration <= 0 || !Number.isFinite(currentTime)) return
-      // iOS can pause/resume the element itself during a phone call or a
-      // route change. Do not cancel a pending track change on an ended event.
-      const active = !audio.paused && !audio.ended
-      if (!event || ['pause', 'playing', 'visibilitychange'].includes(event.type)) syncMediaElement(audio)
-      // A pending resume must first pass the media clock check. A stale event
-      // from the outgoing track must not pause the incoming media session.
-      if ((active && !state().playing) || (!active && state().loading && !audio.ended)) return
-      const running = active && !audio.seeking && audio.readyState >= audio.HAVE_FUTURE_DATA
-      const rate = playbackRate > 0 ? playbackRate : 1
-      if ('mediaSession' in navigator) {
-        try {
-          // Buffering and seeking are not pause commands.
-          const playbackState = active ? 'playing' : 'paused'
-          if (navigator.mediaSession.playbackState !== playbackState)
-            navigator.mediaSession.playbackState = playbackState
-          navigator.mediaSession.setPositionState?.({
-            duration,
-            playbackRate: rate,
-            position: Math.min(duration, Math.max(0, currentTime)),
-          })
-        } catch (error) {
-          log('warn', 'playback', '系统播放进度更新失败', {}, error)
-        }
-      }
-      // Serialize native writes so a delayed thumbnail or a seek from the
-      // previous track cannot win a race against the next track.
-      writes.current = writes.current
-        .then(async () => {
-          if (disposed || output.element !== audio || state().current !== track) return
-          if (active !== (!audio.paused && !audio.ended)) return
-          const changed = sent.current?.trackId !== trackId || sent.current?.artwork !== artwork
-          await syncBackgroundPlayback(running, track.title, track.artist, {
-            trackId,
-            album: track.album ?? '',
-            duration,
-            elapsed: audio.currentTime,
-            rate,
-            artwork: changed ? artwork?.split(',')[1] : undefined,
-          })
-          sent.current = { trackId, artwork }
-        })
-        .catch(report)
-    }
-    const events = ['playing', 'pause', 'waiting', 'seeked', 'durationchange', 'ratechange', 'ended']
-    for (const name of events) audio.addEventListener(name, sync)
-    document.addEventListener('visibilitychange', sync)
-    sync()
-    return () => {
-      disposed = true
-      for (const name of events) audio.removeEventListener(name, sync)
-      document.removeEventListener('visibilitychange', sync)
-    }
+    // The native player owns the clock and controls. Only append cover art to
+    // its current item; a late image must never revert a background handoff.
+    const active = output.element
+    if (!(active instanceof IOSPlayback) || !artwork || state().current !== track) return
+    void syncBackgroundPlayback(!active.paused, track.title, track.artist, {
+      trackId: active.id,
+      album: track.album ?? '',
+      duration: active.duration,
+      elapsed: active.currentTime,
+      rate: 1,
+      artwork: artwork.split(',')[1],
+    }).catch(report)
   }, [track, playing, artwork])
 }

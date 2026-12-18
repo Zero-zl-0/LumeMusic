@@ -46,14 +46,19 @@ pub fn extras_plugin() -> TauriPlugin<tauri::Wry, ()> {
 }
 
 async fn call(extras: &MobileExtras, command: &str, payload: Value) -> Result<String, String> {
+    let (limit, timeout) = if command == "audioCommand" {
+        (8, "原生音频响应超时")
+    } else {
+        (40, "平台网页响应超时")
+    };
     tokio::time::timeout(
-        Duration::from_secs(40),
+        Duration::from_secs(limit),
         extras
             .handle
             .run_mobile_plugin_async::<String>(command, payload),
     )
     .await
-    .map_err(|_| "平台网页响应超时".to_string())?
+    .map_err(|_| timeout.to_string())?
     .map_err(|error| error.to_string())
 }
 
@@ -436,6 +441,94 @@ pub async fn update_install(
         .await?;
         Ok(String::new())
     }
+}
+
+#[derive(serde::Deserialize, serde::Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct AudioCommand {
+    action: String,
+    id: String,
+    after: Option<String>,
+    title: Option<String>,
+    artist: Option<String>,
+    album: Option<String>,
+    expected: Option<f64>,
+    preview: Option<bool>,
+    position: Option<f64>,
+    volume: Option<f64>,
+    fade: Option<f64>,
+    looping: Option<bool>,
+    #[serde(skip_serializing)]
+    url: Option<String>,
+    #[serde(skip_serializing)]
+    chunk: Option<String>,
+    #[serde(skip_serializing)]
+    offset: Option<u64>,
+}
+
+// Only Rust creates file paths. Swift maps the completed file into its
+// decoder before the temporary directory entry is removed.
+#[tauri::command]
+pub async fn ios_audio(
+    window: tauri::WebviewWindow,
+    extras: State<'_, MobileExtras>,
+    requests: State<'_, crate::http_proxy::Requests>,
+    mut command: AudioCommand,
+) -> Result<Value, String> {
+    use base64::{engine::general_purpose::STANDARD, Engine};
+    use tokio::io::AsyncWriteExt;
+
+    if !cfg!(target_os = "ios") || window.label() != "main" {
+        return Err("仅限 iOS 主窗口".into());
+    }
+    if command.id.len() != 32 || !command.id.bytes().all(|c| c.is_ascii_hexdigit()) {
+        return Err("音频标识无效".into());
+    }
+    let path = std::env::temp_dir().join(format!("lume-audio-{}", command.id));
+    if command.action == "append" {
+        let offset = command.offset.ok_or("缺少音频位置")?;
+        let chunk = command
+            .chunk
+            .take()
+            .filter(|s| s.len() <= 524288)
+            .ok_or("音频片段过大")?;
+        let bytes = STANDARD.decode(chunk).map_err(|_| "音频片段无效")?;
+        if bytes.is_empty() || offset.saturating_add(bytes.len() as u64) > 512 * 1024 * 1024 {
+            return Err("本地音频超出大小限制".into());
+        }
+        let mut file = tokio::fs::OpenOptions::new()
+            .create_new(offset == 0)
+            .append(true)
+            .open(&path)
+            .await
+            .map_err(|_| "无法暂存本地音频")?;
+        if file.metadata().await.map_err(|_| "读取音频长度失败")?.len() != offset {
+            return Err("音频片段顺序错误".into());
+        }
+        file.write_all(&bytes).await.map_err(|_| "写入音频失败")?;
+        file.flush().await.map_err(|_| "写入音频失败")?;
+        return Ok(Value::Null);
+    }
+    let mut payload = json!(&command);
+    if command.action == "prepare" {
+        if let Some(url) = command.url.take() {
+            let bytes = requests
+                .run(
+                    Some(command.id.clone()),
+                    crate::http_proxy::read_media(url, false, Some(30000)),
+                )
+                .await?;
+            tokio::fs::write(&path, bytes)
+                .await
+                .map_err(|_| "无法暂存在线音频")?;
+        }
+        payload["path"] = json!(path.to_string_lossy());
+    }
+    let result = call(&extras, "audioCommand", payload).await;
+    if matches!(command.action.as_str(), "prepare" | "release") {
+        let _ = tokio::fs::remove_file(path).await;
+    }
+    serde_json::from_str(&result?).map_err(|_| "原生音频状态格式异常".to_string())
 }
 
 #[derive(serde::Deserialize, serde::Serialize)]

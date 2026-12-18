@@ -98,7 +98,7 @@ export function useDesktopLyrics() {
         lastFrame = undefined
         return
       }
-      listen(output.element)
+      listen(output.browserElement)
       const { current, lyrics, position: clock, motion } = state()
       const position = document.hidden && audio ? audio.currentTime : clock
       const i = lyricIndex(lyrics, position * 1000)

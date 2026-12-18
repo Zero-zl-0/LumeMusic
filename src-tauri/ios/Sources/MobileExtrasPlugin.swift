@@ -335,13 +335,14 @@ final class PlatformSession: NSObject, WKNavigationDelegate, WKUIDelegate {
 
 class MobileExtrasPlugin: Plugin {
   private let nowPlaying = NowPlayingController()
+  private lazy var player = NativeAudioPlayer(nowPlaying: nowPlaying)
 
   override func load(webview: WKWebView) {
     // The page scrolls inside <main>. Keep the root view and player aligned
     // when the software keyboard opens or the device rotates.
     DispatchQueue.main.async {
-      // Configure the playback category before the first WKWebView media
-      // element starts, so background audio is not suspended by iOS.
+      // Configure the category before preparing any native audio. The player
+      // activates the session only when it is ready to start.
       let audio = AVAudioSession.sharedInstance()
       try? audio.setCategory(.playback, mode: .default, options: [])
       self.nowPlaying.webView = webview
@@ -649,8 +650,19 @@ class MobileExtrasPlugin: Plugin {
   @objc func playbackState(_ invoke: Invoke) throws {
     let args = try invoke.parseArgs(PlaybackStateArgs.self)
     DispatchQueue.main.async {
-      self.nowPlaying.update(args)
+      self.player.updateArtwork(args)
       invoke.resolve()
+    }
+  }
+
+  @objc func audioCommand(_ invoke: Invoke) throws {
+    let args = try invoke.parseArgs(AudioCommandArgs.self)
+    DispatchQueue.main.async {
+      do {
+        invoke.resolve(try self.player.execute(args))
+      } catch {
+        invoke.reject(error.localizedDescription)
+      }
     }
   }
 

@@ -123,7 +123,7 @@ async fn client_for(host: &str) -> Result<Client, String> {
     Ok(client)
 }
 
-async fn send(input: &HttpRequest) -> Result<Response, String> {
+async fn send(input: &HttpRequest, media: bool) -> Result<Response, String> {
     if input.url.len() > 16384 || input.body.as_ref().is_some_and(|s| s.len() > 1048576) {
         return Err("请求过大".into());
     }
@@ -205,6 +205,11 @@ async fn send(input: &HttpRequest) -> Result<Response, String> {
             .and_then(|v| v.to_str().ok())
             .ok_or("重定向缺少地址")?;
         url = url.join(loc).map_err(|_| "重定向地址无效")?;
+        // Some media endpoints advertise an HTTP CDN in Location. Try its
+        // TLS endpoint only. The next hop still gets every normal URL check.
+        if cfg!(target_os = "ios") && media && url.scheme() == "http" && url.port().is_none() {
+            url.set_scheme("https").map_err(|_| "媒体 HTTPS 重定向无效")?;
+        }
         if method != Method::HEAD {
             method = Method::GET;
         }
@@ -250,7 +255,7 @@ async fn read_body(
 pub struct Requests(std::sync::Mutex<HashMap<String, tokio::sync::oneshot::Sender<()>>>);
 
 impl Requests {
-    async fn run<T>(
+    pub(crate) async fn run<T>(
         &self,
         id: Option<String>,
         task: impl std::future::Future<Output = Result<T, String>>,
@@ -310,7 +315,7 @@ pub async fn http_proxy(
 async fn proxy(request: HttpRequest) -> Result<Reply, String> {
     let timeout = Duration::from_millis(request.timeout_ms.unwrap_or(10000).clamp(500, 30000));
     tokio::time::timeout(timeout, async {
-        let res = send(&request).await?;
+        let res = send(&request, false).await?;
         let headers: HashMap<String, String> = res
             .headers()
             .iter()
@@ -367,7 +372,7 @@ pub(crate) async fn media_part(
     url: String,
     range: Option<(usize, usize)>,
 ) -> Result<Response, String> {
-    send(&HttpRequest {
+    let request = HttpRequest {
         url,
         method: None,
         headers: range
@@ -376,8 +381,8 @@ pub(crate) async fn media_part(
         binary: Some(true),
         timeout_ms: None,
         max_bytes: None,
-    })
-    .await
+    };
+    send(&request, true).await
 }
 
 #[tauri::command]
@@ -395,20 +400,21 @@ pub async fn media_bytes(
     requests
         .run(request_id, read_media(url, cover, timeout_ms))
         .await
+        .map(tauri::ipc::Response::new)
 }
 
-async fn read_media(
+pub(crate) async fn read_media(
     url: String,
     cover: bool,
     timeout_ms: Option<u64>,
-) -> Result<tauri::ipc::Response, String> {
+) -> Result<Vec<u8>, String> {
     let limit = if cover {
         12000
     } else {
         timeout_ms.unwrap_or(60000).clamp(1000, 60000)
     };
     tokio::time::timeout(Duration::from_millis(limit), async {
-        // iOS needs a complete Blob. Keep the full budget for active transfers,
+        // iOS needs a complete file. Keep the full budget for active transfers,
         // but let the resolver move on when the CDN stops responding.
         let ios_audio = cfg!(target_os = "ios") && !cover;
         let res = if ios_audio {
@@ -427,7 +433,7 @@ async fn read_media(
         if data.is_empty() {
             return Err("媒体内容为空".into());
         }
-        Ok(tauri::ipc::Response::new(data))
+        Ok(data)
     })
     .await
     .map_err(|_| "媒体加载超时")?

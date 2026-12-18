@@ -23,6 +23,7 @@ struct PlaybackStateArgs: Decodable {
 // Keep the clock in native code while WebKit throttles background timers.
 final class NowPlayingController {
   weak var webView: WKWebView?
+  var control: ((String, Double) -> Bool)?
   private var targets: [(MPRemoteCommand, Any)] = []
   private var observers: [NSObjectProtocol] = []
   private var trackId: String?
@@ -40,8 +41,6 @@ final class NowPlayingController {
   func update(_ args: PlaybackStateArgs) {
     let details = args.details
     let changed = trackId != details.trackId
-    // WKWebView owns the playing media element. Activating a second session
-    // here can interrupt that element as soon as its metadata arrives.
     if targets.isEmpty { registerControls() }
     if changed {
       info.removeAll()
@@ -99,8 +98,6 @@ final class NowPlayingController {
         self.publish()
       })
     }
-    // Only remote control actions send commands. Interruption state flows
-    // back through the media element's pause/playing events in useNowPlaying.
   }
 
   private func bind(_ command: MPRemoteCommand, _ action: String) {
@@ -116,6 +113,7 @@ final class NowPlayingController {
   }
 
   private func send(_ action: String, seconds: Double) {
+    if control?(action, seconds) == true { return }
     webView?.callAsyncJavaScript(
       "window.dispatchEvent(new CustomEvent('lume-media-command', {detail: {action, seconds}}))",
       arguments: ["action": action, "seconds": seconds], in: nil, in: .page

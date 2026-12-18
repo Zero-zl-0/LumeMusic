@@ -1,19 +1,11 @@
 import { log } from '../core/diagnostics'
 import { timed } from '../core/source-engine/types'
 import { ios } from './platform'
-import { type AudioInput, releaseInput } from './streaming'
+import { IOSAudioOutput } from './ios-audio'
+import { type AudioInput, type WebInput, releaseInput } from './streaming'
 class PreviewError extends Error {}
-export class PlaybackStallError extends Error {
-  constructor() {
-    super('音频播放进度未推进')
-  }
-}
-
-// WebKit may resolve play() with the clock still at zero. Confirm that the
-// media clock moves before committing this deck or publishing Now Playing.
 async function startAudio(el: HTMLAudioElement, signal: AbortSignal) {
   signal.throwIfAborted()
-  const start = el.currentTime
   const interrupt = () => el.pause()
   signal.addEventListener('abort', interrupt, { once: true })
   try {
@@ -22,34 +14,6 @@ async function startAudio(el: HTMLAudioElement, signal: AbortSignal) {
   } finally {
     signal.removeEventListener('abort', interrupt)
   }
-  if (!ios) return
-  await new Promise<void>((resolve, reject) => {
-    const finish = (error?: unknown) => {
-      clearInterval(poll)
-      clearTimeout(deadline)
-      signal.removeEventListener('abort', cancel)
-      el.removeEventListener('timeupdate', check)
-      if (error) reject(error)
-      else resolve()
-    }
-    const cancel = () => {
-      el.pause()
-      finish(signal.reason)
-    }
-    const inspect = (expired: boolean) => {
-      if (el.error) finish(new Error('音频解码失败'))
-      else if (el.paused && !el.ended) finish(new DOMException('播放被中断', 'AbortError'))
-      else if (!el.seeking && (el.currentTime >= start + 0.12 || el.ended)) finish()
-      else if (expired) finish(new PlaybackStallError())
-    }
-    const check = () => inspect(false)
-    const poll = setInterval(check, 80)
-    // Background timers may be delivered late, after playback has advanced.
-    const deadline = setTimeout(() => inspect(true), 3500)
-    signal.addEventListener('abort', cancel, { once: true })
-    el.addEventListener('timeupdate', check)
-    check()
-  })
 }
 
 interface Deck {
@@ -59,6 +23,7 @@ interface Deck {
   frame?: number
 }
 export class AudioOutput {
+  private readonly nativePlayer = ios ? new IOSAudioOutput() : undefined
   private context?: AudioContext
   analyser?: AnalyserNode
   private active?: Deck
@@ -66,17 +31,7 @@ export class AudioOutput {
   private volume = 0.68
   private master?: GainNode
   wake() {
-    if (ios) {
-      // Set WebKit's session type before play(), never reactivate a native
-      // session in response to metadata changes.
-      try {
-        const session = (navigator as Navigator & { audioSession?: { type: string } }).audioSession
-        if (session?.type === 'auto') session.type = 'playback'
-      } catch (error) {
-        log('debug', 'playback', '沿用 WebKit 默认音频会话', {}, error)
-      }
-      return
-    }
+    if (this.nativePlayer) return
     try {
       if (!this.context && typeof AudioContext !== 'undefined') {
         const ctx = new AudioContext()
@@ -96,9 +51,16 @@ export class AudioOutput {
     }
   }
   get element() {
+    return this.nativePlayer?.element ?? this.active?.el
+  }
+  get browserElement() {
     return this.active?.el
   }
+  setLoop(enabled: boolean) {
+    this.nativePlayer?.setLoop(enabled)
+  }
   setVolume(value: number) {
+    if (this.nativePlayer) return this.nativePlayer.setVolume(value)
     this.volume = value
     if (this.master) this.master.gain.value = value
     else if (this.active) this.active.el.volume = value
@@ -116,19 +78,22 @@ export class AudioOutput {
     deck.release()
   }
   pause() {
+    if (this.nativePlayer) return this.nativePlayer.pause()
     this.active?.el.pause()
     this.discard(this.fading)
     this.fading = undefined
   }
   async resume(signal: AbortSignal) {
+    if (this.nativePlayer) return this.nativePlayer.resume(signal)
     this.wake()
-    const el = this.element
+    const el = this.browserElement
     if (!el) return
     if (el.ended) el.currentTime = 0
     await startAudio(el, signal)
   }
   seek(seconds: number) {
-    if (this.element) this.element.currentTime = seconds
+    if (this.nativePlayer) return this.nativePlayer.seek(seconds)
+    if (this.browserElement) this.browserElement.currentTime = seconds
   }
   private fade(deck: Deck, from: number, to: number, seconds: number) {
     if (deck.frame) cancelAnimationFrame(deck.frame)
@@ -151,7 +116,14 @@ export class AudioOutput {
     expected: number,
     allowPreview: boolean,
   ) {
-    const load = (source: AudioInput) =>
+    if ('kind' in input) {
+      if (!this.nativePlayer) {
+        input.release()
+        throw new Error('原生音频不可用')
+      }
+      return this.nativePlayer.start(input, signal, position, crossfade)
+    }
+    const load = (source: WebInput) =>
       this.loadInput(source, signal, position, crossfade, expected, allowPreview)
     if (input instanceof Blob) return load(input)
     signal.addEventListener('abort', input.release, { once: true })
@@ -175,7 +147,7 @@ export class AudioOutput {
     }
   }
   private async loadInput(
-    input: AudioInput,
+    input: WebInput,
     signal: AbortSignal,
     position: () => number,
     crossfade: number,
@@ -195,7 +167,7 @@ export class AudioOutput {
     }
     let cancel: (() => void) | undefined
     try {
-      if (!file && !ios) el.crossOrigin = 'anonymous'
+      if (!file) el.crossOrigin = 'anonymous'
       await timed(
         () =>
           new Promise<void>((resolve, reject) => {
@@ -220,7 +192,7 @@ export class AudioOutput {
         this.context.createMediaElementSource(el).connect(gain)
         gain.connect(this.master)
         deck.gain = gain
-      } else el.volume = ios ? this.volume : 0
+      } else el.volume = 0
       const start = Math.min(position(), Math.max(0, el.duration - 0.1))
       if (start > 0) el.currentTime = start
       await startAudio(el, signal)
@@ -229,13 +201,6 @@ export class AudioOutput {
       const old = this.active
       if (!file) deck.release = input.release
       this.active = deck
-      if (ios) {
-        // An iPhone may ignore per-element volume changes. Release the old
-        // element immediately instead of leaving two decks playing together.
-        this.discard(old)
-        this.fading = undefined
-        return el
-      }
       this.fading = old
       const seconds = old && !old.el.paused ? Math.max(0.025, crossfade) : 0.08
       this.fade(deck, 0, 1, seconds)
