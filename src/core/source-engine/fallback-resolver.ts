@@ -42,6 +42,7 @@ export type Resolution = { song: SongMeta; source: ISourcePlugin; stream: Stream
 export type ResolutionOptions = {
   lxOnly?: boolean
   lxVipOnly?: boolean
+  firstBatchTimeoutMs?: number
   indexes?: SearchProvider[]
   onAttempt?: (source: ISourcePlugin, candidate: SongMeta) => void
   onFailure?: (source: ISourcePlugin, candidate: SongMeta, quality: Quality, error: unknown) => void
@@ -160,6 +161,9 @@ export async function* resolveStreams(
       const group = new AbortController()
       const pending = new Map<number, Promise<{ index: number; item?: Resolution }>>()
       const cap = Math.max(1500, Math.min(3500, Math.floor(6000 / Math.ceil(batch.length / 3))))
+      // A larger source list otherwise cuts the first wave down to 1.5–2s.
+      // attempt() still reserves time for lower qualities within lxDeadline.
+      const firstCap = Math.max(cap, Math.min(3500, options.firstBatchTimeoutMs ?? cap))
       let cursor = 0
       let timer: ReturnType<typeof setTimeout> | undefined
       try {
@@ -170,7 +174,7 @@ export async function* resolveStreams(
             const { source, t, q, remaining } = batch[index]
             pending.set(
               index,
-              attempt(source, t, q, remaining, group.signal, cap).then(
+              attempt(source, t, q, remaining, group.signal, index < 3 ? firstCap : cap).then(
                 (item) => ({ index, item }),
                 () => ({ index }),
               ),

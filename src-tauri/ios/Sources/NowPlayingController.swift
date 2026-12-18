@@ -1,4 +1,3 @@
-import AVFoundation
 import Foundation
 import MediaPlayer
 import UIKit
@@ -38,16 +37,11 @@ final class NowPlayingController {
     for observer in observers { NotificationCenter.default.removeObserver(observer) }
   }
 
-  func update(_ args: PlaybackStateArgs) throws {
+  func update(_ args: PlaybackStateArgs) {
     let details = args.details
     let changed = trackId != details.trackId
-    if args.playing && (changed || rate == 0) {
-      let audio = AVAudioSession.sharedInstance()
-      if audio.category != .playback || audio.mode != .default || audio.categoryOptions.contains(.mixWithOthers) {
-        try audio.setCategory(.playback, mode: .default, options: [])
-      }
-      try audio.setActive(true)
-    }
+    // WKWebView owns the playing media element. Activating a second session
+    // here can interrupt that element as soon as its metadata arrives.
     if targets.isEmpty { registerControls() }
     if changed {
       info.removeAll()
@@ -105,18 +99,8 @@ final class NowPlayingController {
         self.publish()
       })
     }
-    observers.append(notifications.addObserver(
-      forName: AVAudioSession.interruptionNotification, object: AVAudioSession.sharedInstance(),
-      queue: .main
-    ) { [weak self] note in
-      guard let self = self, self.rate > 0,
-        let kind = note.userInfo?[AVAudioSessionInterruptionTypeKey] as? UInt,
-        kind == AVAudioSession.InterruptionType.began.rawValue else { return }
-      self.elapsed = self.position
-      self.rate = 0
-      self.publish()
-      self.send("pause", seconds: 0)
-    })
+    // Only remote control actions send commands. Interruption state flows
+    // back through the media element's pause/playing events in useNowPlaying.
   }
 
   private func bind(_ command: MPRemoteCommand, _ action: String) {

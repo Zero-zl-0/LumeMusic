@@ -184,7 +184,15 @@ async fn send(input: &HttpRequest) -> Result<Response, String> {
                 .header(header::REFERER, format!("{site}/"))
                 .header(header::ORIGIN, site);
         }
-        let res = req.send().await.map_err(|e| e.without_url().to_string())?;
+        let res = req.send().await.map_err(|e| {
+            if e.is_timeout() {
+                "网络连接超时".to_string()
+            } else if e.is_connect() {
+                "网络连接失败".to_string()
+            } else {
+                e.without_url().to_string()
+            }
+        })?;
         if !matches!(res.status().as_u16(), 301 | 302 | 303 | 307 | 308) {
             return Ok(res);
         }
@@ -204,7 +212,15 @@ async fn send(input: &HttpRequest) -> Result<Response, String> {
     Err("重定向次数过多".into())
 }
 
-pub(crate) async fn read(mut res: Response, limit: usize) -> Result<Vec<u8>, String> {
+pub(crate) async fn read(res: Response, limit: usize) -> Result<Vec<u8>, String> {
+    read_body(res, limit, None).await
+}
+
+async fn read_body(
+    mut res: Response,
+    limit: usize,
+    idle: Option<Duration>,
+) -> Result<Vec<u8>, String> {
     let length = res.content_length();
     if length.is_some_and(|size| size > limit as u64) {
         return Err("文件过大".into());
@@ -212,7 +228,16 @@ pub(crate) async fn read(mut res: Response, limit: usize) -> Result<Vec<u8>, Str
     // Audio files often include a Content-Length; reserve once instead of
     // repeatedly growing and copying a large download buffer.
     let mut data = Vec::with_capacity(length.unwrap_or(0).min(limit as u64) as usize);
-    while let Some(part) = res.chunk().await.map_err(|_| "下载中断")? {
+    loop {
+        let chunk = match idle {
+            Some(wait) => tokio::time::timeout(wait, res.chunk())
+                .await
+                .map_err(|_| "音频数据等待超时")?,
+            None => res.chunk().await,
+        };
+        let Some(part) = chunk.map_err(|_| "下载中断")? else {
+            break;
+        };
         if data.len() + part.len() > limit {
             return Err("响应超过大小限制".into());
         }
@@ -383,11 +408,22 @@ async fn read_media(
         timeout_ms.unwrap_or(60000).clamp(1000, 60000)
     };
     tokio::time::timeout(Duration::from_millis(limit), async {
-        let res = media_response(url).await?;
+        // iOS needs a complete Blob. Keep the full budget for active transfers,
+        // but let the resolver move on when the CDN stops responding.
+        let ios_audio = cfg!(target_os = "ios") && !cover;
+        let res = if ios_audio {
+            tokio::time::timeout(Duration::from_secs(8), media_response(url))
+                .await
+                .map_err(|_| "音频响应头超时")??
+        } else {
+            media_response(url).await?
+        };
         if !res.status().is_success() {
             return Err(format!("媒体 HTTP {}", res.status()));
         }
-        let data = read(res, if cover { 5242880 } else { 100663296 }).await?;
+        let max_bytes = if cover { 5242880 } else { 100663296 };
+        let idle = ios_audio.then_some(Duration::from_secs(6));
+        let data = read_body(res, max_bytes, idle).await?;
         if data.is_empty() {
             return Err("媒体内容为空".into());
         }

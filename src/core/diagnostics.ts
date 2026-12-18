@@ -56,6 +56,12 @@ export function errorKind(error: unknown) {
   reason = reason.slice(0, 2048)
   const code = /HTTP\s*([45]\d\d)\b/i.exec(reason)
   if (code) return 'HTTP ' + code[1]
+  if (reason.includes('音频响应头超时')) return '音频服务器响应超时'
+  if (reason.includes('音频数据等待超时')) return '音频传输停滞'
+  if (reason.includes('音频播放进度未推进')) return '音频播放进度未推进'
+  if (reason.includes('播放被中断')) return '播放被中断'
+  if (reason.includes('仅允许标准 HTTPS')) return '媒体或请求地址不符合 HTTPS 策略'
+  if (reason.includes('仅允许公网域名')) return '请求地址缺少有效公网域名'
   if (/超时|timeout|timed out/i.test(reason)) return '请求超时'
   if (/取消|AbortError|已停止播放/i.test(reason)) return '已取消'
   if (/试听|片段/i.test(reason)) return '仅有试听片段'

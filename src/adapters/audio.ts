@@ -3,6 +3,54 @@ import { timed } from '../core/source-engine/types'
 import { ios } from './platform'
 import { type AudioInput, releaseInput } from './streaming'
 class PreviewError extends Error {}
+export class PlaybackStallError extends Error {
+  constructor() {
+    super('音频播放进度未推进')
+  }
+}
+
+// WebKit may resolve play() with the clock still at zero. Confirm that the
+// media clock moves before committing this deck or publishing Now Playing.
+async function startAudio(el: HTMLAudioElement, signal: AbortSignal) {
+  signal.throwIfAborted()
+  const start = el.currentTime
+  const interrupt = () => el.pause()
+  signal.addEventListener('abort', interrupt, { once: true })
+  try {
+    await timed(() => el.play(), 6000)
+    signal.throwIfAborted()
+  } finally {
+    signal.removeEventListener('abort', interrupt)
+  }
+  if (!ios) return
+  await new Promise<void>((resolve, reject) => {
+    const finish = (error?: unknown) => {
+      clearInterval(poll)
+      clearTimeout(deadline)
+      signal.removeEventListener('abort', cancel)
+      el.removeEventListener('timeupdate', check)
+      if (error) reject(error)
+      else resolve()
+    }
+    const cancel = () => {
+      el.pause()
+      finish(signal.reason)
+    }
+    const inspect = (expired: boolean) => {
+      if (el.error) finish(new Error('音频解码失败'))
+      else if (el.paused && !el.ended) finish(new DOMException('播放被中断', 'AbortError'))
+      else if (!el.seeking && (el.currentTime >= start + 0.12 || el.ended)) finish()
+      else if (expired) finish(new PlaybackStallError())
+    }
+    const check = () => inspect(false)
+    const poll = setInterval(check, 80)
+    // Background timers may be delivered late, after playback has advanced.
+    const deadline = setTimeout(() => inspect(true), 3500)
+    signal.addEventListener('abort', cancel, { once: true })
+    el.addEventListener('timeupdate', check)
+    check()
+  })
+}
 
 interface Deck {
   el: HTMLAudioElement
@@ -18,12 +66,19 @@ export class AudioOutput {
   private volume = 0.68
   private master?: GainNode
   wake() {
+    if (ios) {
+      // Set WebKit's session type before play(), never reactivate a native
+      // session in response to metadata changes.
+      try {
+        const session = (navigator as Navigator & { audioSession?: { type: string } }).audioSession
+        if (session?.type === 'auto') session.type = 'playback'
+      } catch (error) {
+        log('debug', 'playback', '沿用 WebKit 默认音频会话', {}, error)
+      }
+      return
+    }
     try {
-      // WebKit suspends AudioContext when an iPhone app enters the background.
-      // Keep iOS on the native HTMLAudioElement route so the media element can
-      // keep playing under UIBackgroundModes=audio; other platforms retain the
-      // Web Audio graph for fades and the visualizer.
-      if (!ios && !this.context && typeof AudioContext !== 'undefined') {
+      if (!this.context && typeof AudioContext !== 'undefined') {
         const ctx = new AudioContext()
         const master = ctx.createGain()
         const analyser = ctx.createAnalyser()
@@ -65,9 +120,12 @@ export class AudioOutput {
     this.discard(this.fading)
     this.fading = undefined
   }
-  async resume() {
+  async resume(signal: AbortSignal) {
     this.wake()
-    await this.element?.play()
+    const el = this.element
+    if (!el) return
+    if (el.ended) el.currentTime = 0
+    await startAudio(el, signal)
   }
   seek(seconds: number) {
     if (this.element) this.element.currentTime = seconds
@@ -81,8 +139,7 @@ export class AudioOutput {
       param.setValueAtTime(from, now)
       param.linearRampToValueAtTime(to, now + seconds)
     } else {
-      // requestAnimationFrame is suspended in the background on iOS, so a
-      // JS-driven fade would leave the next background track stuck at 0.
+      // A suspended WebView may never deliver the next animation frame.
       deck.el.volume = to * this.volume
     }
   }
@@ -163,15 +220,22 @@ export class AudioOutput {
         this.context.createMediaElementSource(el).connect(gain)
         gain.connect(this.master)
         deck.gain = gain
-      } else el.volume = 0
+      } else el.volume = ios ? this.volume : 0
       const start = Math.min(position(), Math.max(0, el.duration - 0.1))
       if (start > 0) el.currentTime = start
-      await timed(() => el.play(), 6000)
+      await startAudio(el, signal)
       signal.throwIfAborted()
       this.discard(this.fading)
       const old = this.active
       if (!file) deck.release = input.release
       this.active = deck
+      if (ios) {
+        // An iPhone may ignore per-element volume changes. Release the old
+        // element immediately instead of leaving two decks playing together.
+        this.discard(old)
+        this.fading = undefined
+        return el
+      }
       this.fading = old
       const seconds = old && !old.el.paused ? Math.max(0.025, crossfade) : 0.08
       this.fade(deck, 0, 1, seconds)

@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import { ios, metadata, mobile, syncBackgroundPlayback } from '../adapters/platform'
 import { log } from '../core/diagnostics'
 import { keyOf } from '../core/source-engine/types'
-import { output, state, usePlayer } from '../store'
+import { output, state, syncMediaElement, usePlayer } from '../store'
 import { useCover, useTrackCover } from './common'
 
 // Only send a thumbnail across the bridge. The original URL can be a private
@@ -55,6 +55,10 @@ export function useNowPlaying() {
   const sent = useRef<{ trackId: string; artwork?: string }>(undefined)
 
   useEffect(() => {
+    if (ios && artwork && state().current === track) metadata(track, artwork)
+  }, [track, artwork])
+
+  useEffect(() => {
     if (!mobile) return
     if (!ios) {
       void syncBackgroundPlayback(playing, track.title, track.artist).catch(report)
@@ -63,7 +67,6 @@ export function useNowPlaying() {
     const audio = output.element
     if (!audio) return
     const trackId = keyOf(track)
-    if (artwork) metadata(track, artwork)
     let disposed = false
     const sync = (event?: Event) => {
       if (disposed || output.element !== audio || state().current !== track) return
@@ -72,14 +75,18 @@ export function useNowPlaying() {
       // iOS can pause/resume the element itself during a phone call or a
       // route change. Do not cancel a pending track change on an ended event.
       const active = !audio.paused && !audio.ended
-      if ((event?.type === 'pause' || event?.type === 'playing') && !audio.ended && !state().loading) {
-        if (state().playing !== active) usePlayer.setState({ playing: active })
-      }
+      if (!event || ['pause', 'playing', 'visibilitychange'].includes(event.type)) syncMediaElement(audio)
+      // A pending resume must first pass the media clock check. A stale event
+      // from the outgoing track must not pause the incoming media session.
+      if ((active && !state().playing) || (!active && state().loading && !audio.ended)) return
       const running = active && !audio.seeking && audio.readyState >= audio.HAVE_FUTURE_DATA
       const rate = playbackRate > 0 ? playbackRate : 1
       if ('mediaSession' in navigator) {
         try {
-          navigator.mediaSession.playbackState = running ? 'playing' : 'paused'
+          // Buffering and seeking are not pause commands.
+          const playbackState = active ? 'playing' : 'paused'
+          if (navigator.mediaSession.playbackState !== playbackState)
+            navigator.mediaSession.playbackState = playbackState
           navigator.mediaSession.setPositionState?.({
             duration,
             playbackRate: rate,
@@ -94,6 +101,7 @@ export function useNowPlaying() {
       writes.current = writes.current
         .then(async () => {
           if (disposed || output.element !== audio || state().current !== track) return
+          if (active !== (!audio.paused && !audio.ended)) return
           const changed = sent.current?.trackId !== trackId || sent.current?.artwork !== artwork
           await syncBackgroundPlayback(running, track.title, track.artist, {
             trackId,

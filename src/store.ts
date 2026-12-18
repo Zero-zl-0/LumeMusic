@@ -3,9 +3,9 @@ import { create } from 'zustand'
 import { immer } from 'zustand/middleware/immer'
 import { tracks, renderTrack } from './core/studio'
 import { createOfficial } from './adapters/official'
-import { library, localBlob, media, http, metadata, native } from './adapters/platform'
+import { ios, library, localBlob, media, http, metadata, native } from './adapters/platform'
 import { openAudio, releaseInput, type AudioInput } from './adapters/streaming'
-import { AudioOutput } from './adapters/audio'
+import { AudioOutput, PlaybackStallError } from './adapters/audio'
 import { Sandbox } from './core/source-engine/sandbox'
 import { resolveStreams } from './core/source-engine/fallback-resolver'
 import {
@@ -388,6 +388,11 @@ export function reorderQueue(from: number, to: number) {
 }
 
 let operation: AbortController | undefined
+let resuming: AbortController | undefined
+function cancelResume() {
+  resuming?.abort()
+  resuming = undefined
+}
 let autoStarted = false
 let loaded = ''
 let loadedPolicy = ''
@@ -434,6 +439,7 @@ async function prepareAudio(t: SongMeta, signal: AbortSignal): Promise<PreparedA
   for await (const result of resolveStreams(t, enabled, state().quality, signal, state().fallback, {
     lxOnly: only,
     lxVipOnly: state().lxVipOnly,
+    firstBatchTimeoutMs: ios ? 3500 : undefined,
     indexes: native ? official.plugins : [],
     onLXFailure: (reason) => {
       lxFailure = reason
@@ -515,15 +521,31 @@ usePlayer.subscribe((next, prev) => {
     schedulePrefetch()
 })
 
+// WebKit handles interruptions independently of native remote commands.
+// Reflect actual playback changes without issuing another play/pause command.
+export function syncMediaElement(el: HTMLAudioElement) {
+  if (el !== output.element || el.ended || state().loading || resuming) return
+  const active = !el.paused
+  if (state().playing === active) return
+  log('debug', 'playback', active ? '系统恢复音频播放' : '系统暂停音频播放', {
+    elapsed: el.currentTime * 1000,
+  })
+  update({ playing: active, position: el.currentTime })
+  if (active) schedulePrefetch()
+  else cancelPreload()
+}
+
 export function stop() {
   if (state().playing || state().loading)
     log('debug', 'playback', state().loading ? '取消加载' : '暂停播放')
+  cancelResume()
   operation?.abort()
   output.pause()
   cancelPreload()
   update({ playing: false, loading: false, resolving: undefined })
 }
 export function toggle() {
+  if (resuming) return
   if (state().loading || state().playing) {
     stop()
     return
@@ -534,16 +556,33 @@ export function toggle() {
       return
     }
     autoStarted = false
+    const controller = new AbortController()
+    resuming = controller
+    const element = output.element
     void output
-      .resume()
+      .resume(controller.signal)
       .then(() => {
+        if (controller.signal.aborted || element !== output.element || element.paused) return
         log('debug', 'playback', '继续播放')
         update({ playing: true })
         schedulePrefetch()
       })
       .catch((error) => {
+        if (controller.signal.aborted || element !== output.element) return
+        output.pause()
+        update({ playing: false })
+        if (ios && error instanceof PlaybackStallError) {
+          // A suspended WebKit element can lose its decoder. Reload it once
+          // through the regular resolver, retaining the user's position.
+          log('warn', 'playback', '恢复后进度停滞，保留进度重新加载', {}, error)
+          void play(state().current, undefined, true)
+          return
+        }
         log('error', 'playback', '恢复播放失败', {}, error)
         notify(error)
+      })
+      .finally(() => {
+        if (resuming === controller) resuming = undefined
       })
   } else void play(state().current)
 }
@@ -586,6 +625,7 @@ export async function play(t: Track, queue?: Track[], keep = false, auto = false
     fields,
   )
   output.wake()
+  cancelResume()
   operation?.abort()
   operation = new AbortController()
   const signal = operation.signal
@@ -642,6 +682,7 @@ export async function play(t: Track, queue?: Track[], keep = false, auto = false
         yield* resolveStreams(t, enabled, state().quality, signal, state().fallback, {
           lxOnly: only,
           lxVipOnly: state().lxVipOnly,
+          firstBatchTimeoutMs: ios ? 3500 : undefined,
           indexes: native ? official.plugins : [],
           onAttempt: (s, candidate) => {
             const label = (s.meta.protocol === 'lx' ? 'LX' : names[candidate.platform]) + ' 解析中'
@@ -736,6 +777,13 @@ export async function play(t: Track, queue?: Track[], keep = false, auto = false
               { ...candidate, elapsed: performance.now() - started },
               e,
             )
+          if (
+            ios &&
+            decoding &&
+            e instanceof DOMException &&
+            (e.name === 'AbortError' || e.name === 'NotAllowedError')
+          )
+            throw e
           failure = message(e)
           if (isLX)
             lxFailure = failure.includes('试听')

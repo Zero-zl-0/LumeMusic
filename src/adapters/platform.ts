@@ -122,6 +122,10 @@ export async function bindMedia(controls: {
         return
     }
     last = { action, native: fromNative, time: now }
+    if (ios && (action === 'play' || action === 'pause' || action === 'toggle')) {
+      const label = action === 'play' ? '播放' : action === 'pause' ? '暂停' : '切换播放状态'
+      log('debug', 'playback', (fromNative ? '系统遥控指令 · ' : 'WebKit 媒体指令 · ') + label)
+    }
     if (action !== 'seek') controls[action]()
     else if (seconds !== undefined && Number.isFinite(seconds)) controls.seek(seconds)
   }

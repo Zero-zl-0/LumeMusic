@@ -649,12 +649,8 @@ class MobileExtrasPlugin: Plugin {
   @objc func playbackState(_ invoke: Invoke) throws {
     let args = try invoke.parseArgs(PlaybackStateArgs.self)
     DispatchQueue.main.async {
-      do {
-        try self.nowPlaying.update(args)
-        invoke.resolve()
-      } catch {
-        invoke.reject("无法激活后台音频会话：" + error.localizedDescription)
-      }
+      self.nowPlaying.update(args)
+      invoke.resolve()
     }
   }
 
