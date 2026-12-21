@@ -1,0 +1,49 @@
+name: Quick Start Guide
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'guide/**'
+      - '.github/scripts/update-guide-release.mjs'
+      - '.github/workflows/pages.yml'
+  release:
+    types: [published, released, edited, deleted, unpublished]
+  schedule:
+    - cron: '17 * * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: guide-pages
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out
+        uses: actions/checkout@v7.0.1
+        with:
+          ref: main
+      - name: Refresh latest release metadata
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          RELEASE_REPO: ${{ github.repository }}
+        run: node .github/scripts/update-guide-release.mjs guide/latest-release.json
+      - name: Configure Pages
+        uses: actions/configure-pages@v6.0.0
+      - name: Upload static guide
+        uses: actions/upload-pages-artifact@v5.0.1
+        with:
+          path: guide
+      - name: Deploy to GitHub Pages
+        id: deployment
+        uses: actions/deploy-pages@v5.0.1

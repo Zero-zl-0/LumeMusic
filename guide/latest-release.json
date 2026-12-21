@@ -1,0 +1,27 @@
+{
+  "repository": "Zero-zl-0/LumeMusic",
+  "tag": "v0.5.2",
+  "version": "0.5.2",
+  "publishedAt": "2026-12-18T05:02:20Z",
+  "releaseUrl": "https://github.com/Zero-zl-0/LumeMusic/releases/tag/v0.5.2",
+  "assets": {
+    "windows": {
+      "name": "LumeMusic_0.5.2_x64-setup.exe",
+      "size": 4879849,
+      "contentType": "application/octet-stream",
+      "url": "https://github.com/Zero-zl-0/LumeMusic/releases/download/v0.5.2/LumeMusic_0.5.2_x64-setup.exe"
+    },
+    "android": {
+      "name": "LumeMusic_0.5.2_android.apk",
+      "size": 50324050,
+      "contentType": "application/vnd.android.package-archive",
+      "url": "https://github.com/Zero-zl-0/LumeMusic/releases/download/v0.5.2/LumeMusic_0.5.2_android.apk"
+    },
+    "ios": {
+      "name": "LumeMusic_0.5.2_ios.ipa",
+      "size": 6012012,
+      "contentType": "application/octet-stream",
+      "url": "https://github.com/Zero-zl-0/LumeMusic/releases/download/v0.5.2/LumeMusic_0.5.2_ios.ipa"
+    }
+  }
+}

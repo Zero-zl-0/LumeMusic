@@ -1,0 +1,1614 @@
+<!doctype html>
+<html lang="zh-CN" data-theme="dark">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="color-scheme" content="dark light">
+  <meta name="theme-color" content="#090b17">
+  <meta name="description" content="LumeMusic 快速开始：选择 Windows、Android 或 iOS 安装包，并查看 iOS 安装步骤。">
+  <meta name="robots" content="index, follow">
+  <meta property="og:type" content="website">
+  <meta property="og:locale" content="zh_CN">
+  <meta property="og:title" content="快速开始 · LumeMusic">
+  <meta property="og:description" content="从选择安装包到完成 iOS 侧载，跟着步骤，把 LumeMusic 装进你的设备。">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; font-src 'self'; connect-src 'self' https://api.github.com; base-uri 'self'; form-action 'none'; object-src 'none'">
+  <title>快速开始 · LumeMusic</title>
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Cdefs%3E%3ClinearGradient id='g' x2='1' y2='1'%3E%3Cstop stop-color='%23acdaff'/%3E%3Cstop offset='.5' stop-color='%239187ff'/%3E%3Cstop offset='1' stop-color='%23c389f3'/%3E%3C/linearGradient%3E%3C/defs%3E%3Crect width='64' height='64' rx='18' fill='url(%23g)'/%3E%3Cpath d='M13 28v9m9-17v24m10-32v40m10-30v20m9-15v10' fill='none' stroke='white' stroke-width='5' stroke-linecap='round'/%3E%3C/svg%3E">
+  <script>
+    (function () {
+      try {
+        var saved = localStorage.getItem('lume-quickstart-theme');
+        if (saved === 'light' || saved === 'dark') document.documentElement.dataset.theme = saved;
+      } catch (error) {}
+    })();
+  </script>
+  <style>
+    :root {
+      color-scheme: dark;
+      --font-sans: "Segoe UI Variable Text", "Segoe UI", "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei UI", "Microsoft YaHei", system-ui, sans-serif;
+      --font-display: "Segoe UI Variable Display", "Segoe UI", "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei UI", "Microsoft YaHei", system-ui, sans-serif;
+      --font-mono: "Cascadia Code", "SFMono-Regular", Consolas, "Liberation Mono", monospace;
+      --bg: #090b17;
+      --bg-soft: #0e1125;
+      --surface: rgba(20, 23, 45, 0.68);
+      --surface-solid: #12152a;
+      --surface-raised: #1a1e38;
+      --surface-soft: rgba(255, 255, 255, 0.035);
+      --surface-soft-hover: rgba(255, 255, 255, 0.065);
+      --border: rgba(255, 255, 255, 0.085);
+      --border-strong: rgba(255, 255, 255, 0.15);
+      --text: #f4f4fc;
+      --text-soft: #d0d2e4;
+      --muted: #a2a6c0;
+      --subtle: #858aa6;
+      --accent: #c5b8ff;
+      --accent-strong: #a997ff;
+      --accent-blue: #9bcfff;
+      --accent-soft: rgba(155, 135, 255, 0.12);
+      --accent-soft-strong: rgba(155, 135, 255, 0.2);
+      --accent-border: rgba(169, 151, 255, 0.26);
+      --focus: #b8aaff;
+      --selection-bg: #7868dd;
+      --btn-bg: linear-gradient(135deg, #ddd5ff 0%, #b6a5ff 54%, #9fd0ff 100%);
+      --btn-bg-hover: linear-gradient(135deg, #ebe6ff 0%, #c5b7ff 54%, #b1dbff 100%);
+      --btn-text: #141127;
+      --btn-shadow: 0 14px 34px rgba(113, 94, 246, 0.27);
+      --btn-shadow-hover: 0 20px 44px rgba(113, 94, 246, 0.36);
+      --title-gradient: linear-gradient(112deg, #ffffff 8%, #e3deff 46%, #b8dcff 94%);
+      --header-bg: rgba(9, 11, 23, 0.64);
+      --code-bg: #090c1d;
+      --code-border: rgba(255, 255, 255, 0.075);
+      --code-text: #d9d5ff;
+      --code-muted: #9197ba;
+      --cmd-curl: #c5b8ff;
+      --cmd-flag: #8ed2ff;
+      --cmd-url: #e6c8ff;
+      --cmd-pipe: #7c82a0;
+      --cmd-shell: #8ce2bb;
+      --inline-code-bg: rgba(155, 135, 255, 0.11);
+      --inline-code-border: rgba(169, 151, 255, 0.13);
+      --inline-code-text: #ded6ff;
+      --shadow-soft: 0 12px 38px rgba(0, 0, 0, 0.15);
+      --shadow: 0 26px 64px rgba(0, 0, 0, 0.32);
+      --row-bg: rgba(255, 255, 255, 0.032);
+      --row-bg-hover: rgba(255, 255, 255, 0.068);
+      --mirror-card-bg: linear-gradient(155deg, rgba(124, 108, 250, 0.18) 0%, rgba(28, 32, 62, 0.74) 52%, rgba(18, 21, 44, 0.72) 100%);
+      --green: #81e5bc;
+      --green-bg: rgba(88, 214, 162, 0.1);
+      --green-border: rgba(121, 225, 178, 0.22);
+      --amber: #f6cd85;
+      --amber-bg: rgba(218, 156, 55, 0.1);
+      --amber-border: rgba(246, 205, 133, 0.2);
+      --win-bg: rgba(103, 173, 255, 0.13);
+      --win-fg: #94ceff;
+      --win-border: rgba(103, 173, 255, 0.18);
+      --android-bg: rgba(104, 211, 165, 0.11);
+      --android-fg: #89e2bd;
+      --android-border: rgba(104, 211, 165, 0.16);
+      --ios-bg: rgba(191, 158, 255, 0.13);
+      --ios-fg: #ceb4ff;
+      --ios-border: rgba(191, 158, 255, 0.18);
+      --deck-bg: linear-gradient(155deg, rgba(36, 40, 76, 0.84) 0%, rgba(19, 22, 45, 0.9) 56%, rgba(14, 16, 34, 0.92) 100%);
+      --deck-border: rgba(255, 255, 255, 0.13);
+      --deck-shadow: 0 36px 80px rgba(0, 0, 0, 0.4), inset 0 1px 0 rgba(255, 255, 255, 0.08);
+      --pill-bg: rgba(23, 26, 51, 0.86);
+      --pill-border: rgba(255, 255, 255, 0.13);
+      --pill-shadow: 0 12px 30px rgba(0, 0, 0, 0.24);
+      --ring-border: rgba(255, 255, 255, 0.08);
+      --ring-border-soft: rgba(255, 255, 255, 0.055);
+      --art-glow: rgba(126, 108, 255, 0.3);
+      --orb-one: rgba(132, 112, 255, 0.35);
+      --orb-two: rgba(83, 161, 255, 0.21);
+      --orb-three: rgba(195, 137, 243, 0.14);
+      --grid-line: rgba(255, 255, 255, 0.035);
+      --toast-bg: #f1f0fc;
+      --toast-text: #17152b;
+      --end-card-bg: linear-gradient(135deg, rgba(128, 111, 255, 0.18) 0%, rgba(71, 132, 208, 0.09) 50%, rgba(19, 22, 45, 0.72) 100%);
+      --scroll-thumb: rgba(162, 155, 214, 0.28);
+      --scroll-thumb-hover: rgba(180, 173, 232, 0.46);
+    }
+
+    html[data-theme="light"] {
+      color-scheme: light;
+      --bg: #f5f4fc;
+      --bg-soft: #eeedfb;
+      --surface: rgba(255, 255, 255, 0.76);
+      --surface-solid: #ffffff;
+      --surface-raised: #ffffff;
+      --surface-soft: rgba(48, 40, 108, 0.035);
+      --surface-soft-hover: rgba(48, 40, 108, 0.065);
+      --border: rgba(35, 31, 84, 0.09);
+      --border-strong: rgba(35, 31, 84, 0.16);
+      --text: #191832;
+      --text-soft: #3d3c58;
+      --muted: #5f607d;
+      --subtle: #646580;
+      --accent: #5c49bb;
+      --accent-strong: #503aaa;
+      --accent-blue: #2d77af;
+      --accent-soft: rgba(94, 74, 191, 0.08);
+      --accent-soft-strong: rgba(94, 74, 191, 0.14);
+      --accent-border: rgba(94, 74, 191, 0.19);
+      --focus: #5640b6;
+      --selection-bg: #8474e0;
+      --btn-bg: linear-gradient(135deg, #211c47 0%, #332879 100%);
+      --btn-bg-hover: linear-gradient(135deg, #2a2456 0%, #403397 100%);
+      --btn-text: #ffffff;
+      --btn-shadow: 0 14px 30px rgba(55, 42, 135, 0.2);
+      --btn-shadow-hover: 0 20px 38px rgba(55, 42, 135, 0.27);
+      --title-gradient: linear-gradient(112deg, #17162f 8%, #4434a1 58%, #286c9f 100%);
+      --header-bg: rgba(247, 246, 253, 0.74);
+      --code-bg: #f1effb;
+      --code-border: rgba(35, 31, 84, 0.09);
+      --code-text: #33266c;
+      --code-muted: #69688c;
+      --cmd-curl: #5a43b6;
+      --cmd-flag: #236e9f;
+      --cmd-url: #8441a1;
+      --cmd-pipe: #5e5d7f;
+      --cmd-shell: #1b6e50;
+      --inline-code-bg: #edeafb;
+      --inline-code-border: rgba(80, 62, 155, 0.1);
+      --inline-code-text: #483396;
+      --shadow-soft: 0 12px 34px rgba(47, 38, 110, 0.055);
+      --shadow: 0 26px 64px rgba(47, 38, 110, 0.13);
+      --row-bg: rgba(255, 255, 255, 0.56);
+      --row-bg-hover: rgba(255, 255, 255, 0.96);
+      --mirror-card-bg: linear-gradient(155deg, rgba(108, 89, 229, 0.13) 0%, rgba(255, 255, 255, 0.91) 48%, rgba(252, 251, 255, 0.8) 100%);
+      --green: #146f50;
+      --green-bg: rgba(27, 136, 99, 0.08);
+      --green-border: rgba(27, 136, 99, 0.17);
+      --amber: #825408;
+      --amber-bg: rgba(189, 125, 27, 0.09);
+      --amber-border: rgba(189, 125, 27, 0.18);
+      --win-bg: rgba(38, 115, 200, 0.1);
+      --win-fg: #1e66ae;
+      --win-border: rgba(38, 115, 200, 0.15);
+      --android-bg: rgba(25, 137, 95, 0.09);
+      --android-fg: #187751;
+      --android-border: rgba(25, 137, 95, 0.14);
+      --ios-bg: rgba(116, 82, 198, 0.09);
+      --ios-fg: #6747b0;
+      --ios-border: rgba(116, 82, 198, 0.14);
+      --deck-bg: linear-gradient(155deg, rgba(255, 255, 255, 0.96) 0%, rgba(242, 240, 254, 0.92) 55%, rgba(235, 238, 255, 0.9) 100%);
+      --deck-border: rgba(255, 255, 255, 0.95);
+      --deck-shadow: 0 32px 70px rgba(52, 42, 134, 0.18), 0 2px 6px rgba(52, 42, 134, 0.05), inset 0 0 0 1px rgba(46, 38, 108, 0.055);
+      --pill-bg: rgba(255, 255, 255, 0.88);
+      --pill-border: rgba(255, 255, 255, 0.95);
+      --pill-shadow: 0 14px 34px rgba(52, 42, 134, 0.15), 0 0 0 1px rgba(46, 38, 108, 0.055);
+      --ring-border: rgba(49, 40, 125, 0.08);
+      --ring-border-soft: rgba(49, 40, 125, 0.055);
+      --art-glow: rgba(112, 93, 235, 0.18);
+      --orb-one: rgba(121, 102, 244, 0.22);
+      --orb-two: rgba(76, 160, 244, 0.15);
+      --orb-three: rgba(194, 133, 236, 0.12);
+      --grid-line: rgba(49, 40, 125, 0.045);
+      --toast-bg: #1c1937;
+      --toast-text: #ffffff;
+      --end-card-bg: linear-gradient(135deg, rgba(112, 92, 227, 0.13) 0%, rgba(81, 153, 216, 0.08) 50%, rgba(255, 255, 255, 0.8) 100%);
+      --scroll-thumb: rgba(77, 66, 137, 0.25);
+      --scroll-thumb-hover: rgba(77, 66, 137, 0.42);
+    }
+
+    *, *::before, *::after { box-sizing: border-box; }
+    html { scroll-behavior: smooth; scroll-padding-top: 104px; -webkit-text-size-adjust: 100%; background: var(--bg); }
+    html body {
+      margin: 0;
+      min-width: 320px;
+      overflow-x: clip;
+      background: var(--bg);
+      color: var(--text);
+      font-family: var(--font-sans);
+      font-size: 16px;
+      line-height: 1.65;
+      -webkit-font-smoothing: antialiased;
+      text-rendering: optimizeLegibility;
+      transition: background-color 0.3s ease, color 0.3s ease;
+    }
+    h1, h2, h3, h4, p { margin: 0; }
+    ul, ol { margin: 0; padding: 0; list-style: none; }
+    a { color: inherit; }
+    button { color: inherit; font: inherit; }
+    button, a { -webkit-tap-highlight-color: transparent; }
+    button { cursor: pointer; }
+    svg { display: block; }
+    ::selection { background: var(--selection-bg); color: #ffffff; }
+    :focus-visible { outline: 2px solid var(--focus); outline-offset: 3px; }
+    .sr-only {
+      position: absolute !important;
+      width: 1px !important;
+      height: 1px !important;
+      padding: 0 !important;
+      margin: -1px !important;
+      overflow: hidden !important;
+      clip: rect(0, 0, 0, 0) !important;
+      white-space: nowrap !important;
+      border: 0 !important;
+    }
+    .icon { width: 20px; height: 20px; flex: none; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+    .skip-link {
+      position: fixed;
+      top: 10px;
+      left: 16px;
+      z-index: 200;
+      padding: 10px 16px;
+      border-radius: 10px;
+      background: var(--toast-bg);
+      color: var(--toast-text);
+      font-size: 0.88rem;
+      font-weight: 650;
+      text-decoration: none;
+      transform: translateY(-160%);
+      transition: transform 0.2s ease;
+    }
+    .skip-link:focus { transform: translateY(0); }
+
+    /* Ambient background */
+    .ambient { position: fixed; inset: 0; z-index: 0; overflow: hidden; pointer-events: none; background: linear-gradient(180deg, var(--bg-soft) 0%, transparent 45rem); }
+    .orb { position: absolute; border-radius: 50%; filter: blur(96px); will-change: transform; }
+    .orb-one { width: 720px; height: 720px; top: -390px; left: -270px; background: radial-gradient(circle, var(--orb-one) 0%, transparent 68%); animation: drift-one 17s ease-in-out infinite alternate; }
+    .orb-two { width: 640px; height: 640px; top: -250px; right: -230px; background: radial-gradient(circle, var(--orb-two) 0%, transparent 68%); animation: drift-two 21s ease-in-out infinite alternate; }
+    .orb-three { width: 680px; height: 680px; top: 62%; left: 28%; background: radial-gradient(circle, var(--orb-three) 0%, transparent 68%); animation: drift-one 25s ease-in-out infinite alternate-reverse; }
+    .grid-overlay {
+      position: absolute;
+      inset: 0;
+      opacity: 0.7;
+      background-image: linear-gradient(var(--grid-line) 1px, transparent 1px), linear-gradient(90deg, var(--grid-line) 1px, transparent 1px);
+      background-size: 72px 72px;
+      -webkit-mask-image: radial-gradient(ellipse 76% 52% at 50% 4%, #000 0%, transparent 82%);
+      mask-image: radial-gradient(ellipse 76% 52% at 50% 4%, #000 0%, transparent 82%);
+    }
+    @keyframes drift-one { to { transform: translate3d(6%, 5%, 0) scale(1.06); } }
+    @keyframes drift-two { to { transform: translate3d(-5%, 7%, 0) scale(1.08); } }
+
+    /* Reading progress and header */
+    .progress-track { position: fixed; top: 0; left: 0; right: 0; z-index: 90; height: 3px; pointer-events: none; }
+    .progress-bar { display: block; width: 100%; height: 100%; border-radius: 0 2px 2px 0; background: linear-gradient(90deg, #8ecbff 0%, #a797ff 52%, #d59cf5 100%); box-shadow: 0 0 14px rgba(159, 142, 255, 0.55); transform: scaleX(0); transform-origin: 0 50%; }
+    .site-header {
+      position: sticky;
+      top: 0;
+      z-index: 60;
+      background: var(--header-bg);
+      -webkit-backdrop-filter: blur(22px) saturate(160%);
+      backdrop-filter: blur(22px) saturate(160%);
+      border-bottom: 1px solid transparent;
+      transition: border-color 0.25s ease, box-shadow 0.25s ease, background-color 0.3s ease;
+    }
+    .site-header.is-scrolled { border-bottom-color: var(--border); box-shadow: 0 10px 34px rgba(0, 0, 0, 0.07); }
+    .header-inner, .hero-inner, .docs-inner, .footer-inner { width: 100%; max-width: 1200px; margin: 0 auto; padding-left: 32px; padding-right: 32px; }
+    .header-inner { height: 72px; display: flex; align-items: center; gap: 20px; }
+    .brand { display: inline-flex; align-items: center; gap: 11px; flex-shrink: 0; border-radius: 12px; text-decoration: none; }
+    .brand-mark {
+      width: 38px;
+      height: 38px;
+      flex: none;
+      display: grid;
+      place-items: center;
+      border-radius: 12px;
+      color: #ffffff;
+      background: linear-gradient(135deg, #acdaff 0%, #9187ff 50%, #c389f3 100%);
+      box-shadow: 0 7px 20px rgba(124, 108, 255, 0.27), inset 0 1px 0 rgba(255, 255, 255, 0.32);
+    }
+    .brand-wave { width: 25px; height: 25px; }
+    .brand-name { font-size: 1.14rem; line-height: 1; font-weight: 750; letter-spacing: -0.025em; color: var(--text); white-space: nowrap; }
+    .brand-name span { color: var(--accent); }
+    .brand-divider { width: 1px; height: 19px; margin: 0 1px; background: var(--border-strong); }
+    .brand-page { font-size: 0.85rem; font-weight: 550; color: var(--muted); letter-spacing: 0.02em; white-space: nowrap; }
+    .top-nav { display: flex; align-items: center; gap: 4px; margin-left: auto; }
+    .top-nav a { padding: 8px 14px; border-radius: 10px; color: var(--muted); font-size: 0.89rem; font-weight: 550; text-decoration: none; transition: color 0.2s ease, background-color 0.2s ease; }
+    .top-nav a:hover { color: var(--text); background: var(--surface-soft); }
+    .theme-toggle {
+      width: 40px;
+      height: 40px;
+      flex: none;
+      display: grid;
+      place-items: center;
+      padding: 0;
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      background: var(--surface-soft);
+      color: var(--text-soft);
+      transition: background-color 0.2s ease, color 0.2s ease, border-color 0.2s ease, transform 0.2s ease;
+    }
+    .theme-toggle:hover { color: var(--text); border-color: var(--border-strong); background: var(--surface-soft-hover); transform: translateY(-1px); }
+    .theme-toggle .icon { width: 18px; height: 18px; }
+    .theme-toggle .icon-sun { display: none; }
+    html[data-theme="light"] .theme-toggle .icon-sun { display: block; }
+    html[data-theme="light"] .theme-toggle .icon-moon { display: none; }
+
+    /* Shared buttons */
+    .btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 9px;
+      min-height: 50px;
+      padding: 0 22px;
+      border: 1px solid transparent;
+      border-radius: 14px;
+      font-size: 0.95rem;
+      line-height: 1.2;
+      font-weight: 650;
+      letter-spacing: 0.005em;
+      text-decoration: none;
+      transition: transform 0.22s ease, box-shadow 0.22s ease, background 0.22s ease, border-color 0.22s ease, color 0.22s ease;
+    }
+    .btn .icon { width: 18px; height: 18px; stroke-width: 2; }
+    .btn-primary { color: var(--btn-text); background: var(--btn-bg); box-shadow: var(--btn-shadow); }
+    .btn-primary:hover { transform: translateY(-2px); background: var(--btn-bg-hover); box-shadow: var(--btn-shadow-hover); }
+    .btn-primary:active { transform: translateY(0); }
+    .btn-secondary { color: var(--text-soft); background: var(--surface-soft); border-color: var(--border); -webkit-backdrop-filter: blur(14px); backdrop-filter: blur(14px); }
+    .btn-secondary:hover { color: var(--text); background: var(--surface-soft-hover); border-color: var(--border-strong); transform: translateY(-2px); }
+    .btn-secondary .icon { transition: transform 0.22s ease; }
+    .btn-secondary:hover .icon { transform: translateX(3px); }
+
+    main, .site-footer { position: relative; z-index: 1; }
+
+    /* Hero */
+    .hero { position: relative; padding: 74px 0 84px; }
+    .hero-inner { display: grid; grid-template-columns: minmax(0, 1.08fr) minmax(390px, 0.92fr); align-items: center; gap: 44px; }
+    .hero-copy { max-width: 640px; }
+    .eyebrow {
+      display: inline-flex;
+      align-items: center;
+      gap: 9px;
+      padding: 7px 13px 7px 11px;
+      border: 1px solid var(--accent-border);
+      border-radius: 999px;
+      background: var(--accent-soft);
+      color: var(--accent);
+      font-size: 0.76rem;
+      font-weight: 650;
+      letter-spacing: 0.085em;
+      line-height: 1.3;
+      text-transform: uppercase;
+    }
+    .eyebrow-dot { width: 7px; height: 7px; flex: none; border-radius: 50%; background: linear-gradient(135deg, #a2d6ff, #baa6ff); box-shadow: 0 0 0 4px var(--accent-soft); }
+    .eyebrow-sep { opacity: 0.45; }
+    .hero h1 {
+      margin-top: 22px;
+      font-family: var(--font-display);
+      font-size: clamp(4.3rem, 8.4vw, 7.3rem);
+      line-height: 1.03;
+      font-weight: 800;
+      letter-spacing: -0.065em;
+      color: var(--text);
+    }
+    .title-gradient {
+      display: inline-block;
+      padding-bottom: 0.035em;
+      background: var(--title-gradient);
+      -webkit-background-clip: text;
+      background-clip: text;
+      color: transparent;
+      -webkit-text-fill-color: transparent;
+    }
+    .title-dot { display: inline-block; margin-left: 0.035em; color: var(--accent-strong); -webkit-text-fill-color: currentColor; }
+    .hero-lead { max-width: 31em; margin-top: 25px; color: var(--muted); font-size: clamp(1.02rem, 1.45vw, 1.14rem); line-height: 1.88; }
+    .hero-actions { display: flex; flex-wrap: wrap; gap: 12px; margin-top: 33px; }
+    .hero-stats { display: flex; width: fit-content; margin-top: 41px; }
+    .hero-stats li { display: flex; flex-direction: column; gap: 2px; padding: 0 25px; border-left: 1px solid var(--border); }
+    .hero-stats li:first-child { padding-left: 0; border-left: 0; }
+    .stat-num { color: var(--text); font-family: var(--font-display); font-size: 1.5rem; line-height: 1.25; font-weight: 750; letter-spacing: -0.025em; font-variant-numeric: tabular-nums; }
+    .stat-label { color: var(--subtle); font-size: 0.77rem; line-height: 1.55; letter-spacing: 0.02em; white-space: nowrap; }
+
+    .hero-art { position: relative; min-width: 0; min-height: 472px; display: flex; align-items: center; justify-content: center; }
+    .hero-art::before {
+      content: "";
+      position: absolute;
+      width: min(420px, 100vw);
+      height: min(420px, 100vw);
+      left: 50%;
+      top: 50%;
+      border-radius: 50%;
+      background: radial-gradient(circle, var(--art-glow) 0%, transparent 68%);
+      filter: blur(22px);
+      transform: translate(-50%, -50%);
+      pointer-events: none;
+    }
+    .art-ring { position: absolute; left: 50%; top: 50%; border-radius: 50%; pointer-events: none; }
+    .ring-one { width: min(444px, 100vw); height: min(444px, 100vw); border: 1px solid var(--ring-border); transform: translate(-50%, -50%); }
+    .ring-two { width: min(552px, 100vw); height: min(552px, 100vw); border: 1px dashed var(--ring-border-soft); transform: translate(-50%, -50%); }
+    .deck {
+      position: relative;
+      z-index: 2;
+      width: min(366px, 80vw);
+      aspect-ratio: 0.85;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      padding: clamp(18px, 2.1vw, 25px) clamp(18px, 2.1vw, 25px) clamp(18px, 2vw, 23px);
+      border: 1px solid var(--deck-border);
+      border-radius: clamp(25px, 3vw, 35px);
+      background: var(--deck-bg);
+      box-shadow: var(--deck-shadow);
+      -webkit-backdrop-filter: blur(28px) saturate(150%);
+      backdrop-filter: blur(28px) saturate(150%);
+      animation: deck-float 7s ease-in-out infinite;
+    }
+    @keyframes deck-float { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-8px); } }
+    .deck-top { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+    .deck-brand { display: inline-flex; align-items: center; gap: 8px; color: var(--text-soft); font-size: 0.66rem; line-height: 1; font-weight: 700; letter-spacing: 0.17em; }
+    .deck-brand-mark { width: 21px; height: 21px; display: grid; place-items: center; border-radius: 7px; color: #ffffff; background: linear-gradient(135deg, #acdaff, #9187ff 52%, #c389f3); }
+    .deck-brand-mark svg { width: 15px; height: 15px; }
+    .deck-version { padding: 4px 9px; border: 1px solid var(--accent-border); border-radius: 999px; background: var(--accent-soft); color: var(--accent); font-size: 0.65rem; line-height: 1.4; font-weight: 650; letter-spacing: 0.055em; }
+    .disc-wrap { position: relative; width: 69%; aspect-ratio: 1; margin: 10px auto 7px; display: grid; place-items: center; }
+    .disc-wrap::before { content: ""; position: absolute; inset: -18%; border-radius: 50%; background: radial-gradient(circle, rgba(136, 117, 255, 0.22) 0%, transparent 66%); filter: blur(18px); pointer-events: none; }
+    .disc {
+      position: relative;
+      z-index: 1;
+      width: 100%;
+      height: 100%;
+      display: grid;
+      place-items: center;
+      border-radius: 50%;
+      background:
+        radial-gradient(circle at 31% 23%, rgba(255, 255, 255, 0.2) 0%, transparent 29%),
+        conic-gradient(from 205deg at 50% 50%, transparent 0deg, rgba(172, 218, 255, 0.17) 44deg, transparent 88deg, rgba(195, 137, 243, 0.16) 176deg, transparent 226deg, rgba(145, 135, 255, 0.19) 300deg, transparent 360deg),
+        repeating-radial-gradient(circle at 50% 50%, #171a33 0 1.7px, #272b4d 1.7px 3px, #15172e 3px 4.6px);
+      box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.11), inset 0 0 28px rgba(0, 0, 0, 0.38), 0 22px 45px rgba(0, 0, 0, 0.36), 0 0 0 8px rgba(255, 255, 255, 0.035);
+      animation: spin 26s linear infinite;
+    }
+    @keyframes spin { to { transform: rotate(360deg); } }
+    .disc-label {
+      position: relative;
+      width: 36%;
+      aspect-ratio: 1;
+      display: grid;
+      place-items: center;
+      border-radius: 50%;
+      color: #ffffff;
+      background: linear-gradient(140deg, #b9e0ff 0%, #9389ff 51%, #d08ef5 100%);
+      box-shadow: 0 0 0 5px rgba(11, 13, 28, 0.52), 0 5px 22px rgba(145, 135, 255, 0.34);
+    }
+    .disc-label::before { content: ""; position: absolute; inset: 10%; border: 1px dashed rgba(255, 255, 255, 0.33); border-radius: 50%; }
+    .disc-label .icon { width: 48%; height: 48%; stroke-width: 5; }
+    .disc-label::after { content: ""; position: absolute; width: 9%; aspect-ratio: 1; border-radius: 50%; background: #15162c; box-shadow: 0 0 0 2px rgba(255, 255, 255, 0.22); }
+    .deck-bottom { display: flex; align-items: flex-end; justify-content: space-between; gap: 12px; }
+    .deck-title { display: block; color: var(--text); font-family: var(--font-display); font-size: clamp(0.95rem, 1.4vw, 1.07rem); line-height: 1.35; font-weight: 700; letter-spacing: 0.01em; }
+    .deck-sub { display: block; margin-top: 3px; color: var(--subtle); font-size: clamp(0.6rem, 0.9vw, 0.68rem); line-height: 1.5; letter-spacing: 0.035em; white-space: nowrap; }
+    .wave { display: flex; align-items: center; justify-content: flex-end; gap: 3px; width: 98px; height: 32px; flex: none; }
+    .wave span { display: block; width: 3px; height: var(--h); min-height: 4px; border-radius: 999px; background: linear-gradient(180deg, var(--accent-blue), var(--accent-strong)); opacity: 0.85; transform-origin: 50% 50%; animation: wave-pulse 1.15s ease-in-out infinite alternate; animation-delay: var(--d); }
+    @keyframes wave-pulse { from { transform: scaleY(0.58); opacity: 0.58; } to { transform: scaleY(1); opacity: 0.95; } }
+    .platform-pill {
+      position: absolute;
+      z-index: 3;
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      padding: 8px 13px 8px 8px;
+      border: 1px solid var(--pill-border);
+      border-radius: 999px;
+      background: var(--pill-bg);
+      color: var(--text-soft);
+      box-shadow: var(--pill-shadow);
+      -webkit-backdrop-filter: blur(18px) saturate(155%);
+      backdrop-filter: blur(18px) saturate(155%);
+      font-size: 0.8rem;
+      line-height: 1.2;
+      font-weight: 650;
+      letter-spacing: 0.01em;
+      white-space: nowrap;
+      animation: pill-float 6.6s ease-in-out infinite;
+    }
+    .pill-icon { width: 27px; height: 27px; flex: none; display: grid; place-items: center; border-radius: 9px; }
+    .pill-icon .icon { width: 15px; height: 15px; stroke: none; }
+    .pill-windows { top: 13%; left: 0; animation-delay: -2.2s; }
+    .pill-windows .pill-icon { color: #16223a; background: linear-gradient(135deg, #a9dcff, #7cb5ff); }
+    .pill-android { top: 39%; right: 0; animation-delay: -4s; }
+    .pill-android .pill-icon { color: #102921; background: linear-gradient(135deg, #b4eed9, #7fd7b6); }
+    .pill-ios { bottom: 9%; left: 3%; animation-delay: -1.1s; }
+    .pill-ios .pill-icon { color: #241840; background: linear-gradient(135deg, #edd9ff, #c5a7ff); }
+    @keyframes pill-float { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-6px); } }
+
+    /* Documentation area */
+    .docs { position: relative; padding: 34px 0 10px; }
+    .docs::before { content: ""; position: absolute; top: 0; left: 50%; width: min(1136px, calc(100% - 64px)); height: 1px; transform: translateX(-50%); background: linear-gradient(90deg, transparent, var(--border-strong) 16%, var(--border-strong) 84%, transparent); }
+    .docs-inner { display: grid; grid-template-columns: 226px minmax(0, 1fr); align-items: start; gap: 54px; }
+    .toc { position: sticky; top: 102px; padding-top: 12px; }
+    .toc-label { display: flex; align-items: center; gap: 8px; margin-bottom: 12px; padding: 0 12px; color: var(--subtle); font-size: 0.69rem; line-height: 1.5; font-weight: 700; letter-spacing: 0.17em; text-transform: uppercase; }
+    .toc-label::before { content: ""; width: 14px; height: 1px; background: var(--accent-strong); }
+    .toc-main { display: flex; flex-direction: column; gap: 2px; }
+    .toc-link { position: relative; display: flex; align-items: center; gap: 10px; padding: 9px 12px; border-radius: 10px; color: var(--muted); font-size: 0.89rem; line-height: 1.5; font-weight: 550; text-decoration: none; transition: color 0.2s ease, background-color 0.2s ease; }
+    .toc-link .toc-num { color: var(--subtle); font-size: 0.65rem; line-height: 1.4; font-weight: 700; letter-spacing: 0.045em; font-variant-numeric: tabular-nums; }
+    .toc-link:hover { color: var(--text); background: var(--surface-soft); }
+    .toc-link.is-active { color: var(--text); background: var(--accent-soft); }
+    .toc-link.is-active .toc-num { color: var(--accent-strong); }
+    .toc-link.is-active::before { content: ""; position: absolute; top: 9px; bottom: 9px; left: 0; width: 2px; border-radius: 2px; background: linear-gradient(180deg, var(--accent-blue), var(--accent-strong)); }
+    .toc-link.is-ancestor { color: var(--text); }
+    .toc-link.is-ancestor .toc-num { color: var(--accent-strong); }
+    .toc-group { display: flex; flex-direction: column; gap: 1px; margin: 1px 0 8px 11px; padding-left: 11px; border-left: 1px solid var(--border); }
+    .toc-sub { display: block; padding: 5px 9px; border-radius: 8px; color: var(--muted); font-size: 0.79rem; line-height: 1.55; text-decoration: none; transition: color 0.2s ease, background-color 0.2s ease; }
+    .toc-sub:hover { color: var(--text); background: var(--surface-soft); }
+    .toc-sub.is-active { color: var(--accent-strong); font-weight: 620; background: var(--accent-soft); }
+    .toc-tip { display: flex; align-items: flex-start; gap: 9px; margin: 22px 8px 0; padding: 12px 12px 12px 11px; border: 1px solid var(--border); border-radius: 13px; background: var(--surface-soft); color: var(--subtle); font-size: 0.75rem; line-height: 1.7; }
+    .toc-tip .icon { width: 15px; height: 15px; margin-top: 3px; color: var(--accent); }
+    .docs-content { min-width: 0; }
+    .mobile-toc { display: none; margin-bottom: 30px; border: 1px solid var(--border); border-radius: 16px; background: var(--surface); box-shadow: var(--shadow-soft); overflow: hidden; }
+    .mobile-toc summary { display: flex; align-items: center; gap: 9px; padding: 13px 16px; color: var(--text-soft); font-size: 0.88rem; font-weight: 600; cursor: pointer; list-style: none; user-select: none; }
+    .mobile-toc summary::-webkit-details-marker { display: none; }
+    .mobile-toc summary .icon { width: 17px; height: 17px; color: var(--accent); }
+    .mobile-toc summary .toc-chevron { width: 15px; height: 15px; margin-left: auto; color: var(--subtle); transition: transform 0.2s ease; }
+    .mobile-toc[open] summary .toc-chevron { transform: rotate(180deg); }
+    .mobile-toc[open] summary { border-bottom: 1px solid var(--border); }
+    .mobile-toc-nav { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 2px 8px; padding: 10px 10px 12px; }
+    .mobile-toc-nav a { display: block; padding: 8px 10px; border-radius: 9px; color: var(--muted); font-size: 0.82rem; line-height: 1.5; text-decoration: none; }
+    .mobile-toc-nav a:hover, .mobile-toc-nav a:focus-visible { color: var(--text); background: var(--surface-soft); }
+    .mobile-toc-nav a.is-active { color: var(--accent-strong); background: var(--accent-soft); font-weight: 600; }
+
+    .doc-section { margin-bottom: 84px; }
+    .section-head { display: flex; align-items: flex-start; gap: 16px; margin-bottom: 26px; }
+    .section-no { flex: none; display: inline-flex; align-items: center; justify-content: center; height: 32px; margin-top: 6px; padding: 0 11px; border: 1px solid var(--accent-border); border-radius: 999px; background: var(--accent-soft); color: var(--accent-strong); font-size: 0.7rem; line-height: 1; font-weight: 700; letter-spacing: 0.08em; }
+    .section-kicker { margin-bottom: 4px; color: var(--subtle); font-size: 0.68rem; line-height: 1.5; font-weight: 700; letter-spacing: 0.16em; text-transform: uppercase; }
+    .section-head h2 { color: var(--text); font-family: var(--font-display); font-size: clamp(1.65rem, 3vw, 2.15rem); line-height: 1.32; font-weight: 750; letter-spacing: -0.025em; }
+    .section-desc { margin-top: 9px; color: var(--muted); font-size: 0.94rem; line-height: 1.8; }
+    .release-status { display: inline-flex; align-items: center; gap: 7px; margin-top: 10px; padding: 4px 10px; border: 1px solid var(--accent-border); border-radius: 999px; background: var(--accent-soft); color: var(--accent); font-size: 0.72rem; line-height: 1.55; font-weight: 600; letter-spacing: 0.005em; }
+    .release-dot { width: 6px; height: 6px; flex: none; border-radius: 50%; background: var(--green); box-shadow: 0 0 0 3px var(--green-bg); }
+    .release-status.is-loading .release-dot { background: var(--accent); box-shadow: 0 0 0 3px var(--accent-soft); animation: release-pulse 1s ease-in-out infinite alternate; }
+    .release-status.is-stale { color: var(--amber); border-color: var(--amber-border); background: var(--amber-bg); }
+    .release-status.is-stale .release-dot { background: var(--amber); box-shadow: 0 0 0 3px var(--amber-bg); animation: none; }
+    @keyframes release-pulse { from { opacity: 0.35; transform: scale(0.75); } to { opacity: 1; transform: scale(1); } }
+
+    /* Download cards */
+    .download-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 18px; align-items: stretch; }
+    .download-card { position: relative; display: flex; flex-direction: column; gap: 19px; min-width: 0; padding: 22px 20px 20px; border: 1px solid var(--border); border-radius: 24px; background: var(--surface); box-shadow: var(--shadow-soft); -webkit-backdrop-filter: blur(18px); backdrop-filter: blur(18px); }
+    .download-card--mirror { border-color: var(--accent-border); background: var(--mirror-card-bg); }
+    .card-head { display: flex; align-items: flex-start; gap: 11px; }
+    .card-head-icon { width: 42px; height: 42px; flex: none; display: grid; place-items: center; border: 1px solid var(--accent-border); border-radius: 13px; background: var(--accent-soft); color: var(--accent); }
+    .download-card--github .card-head-icon { border-color: var(--border); background: var(--surface-soft); color: var(--text-soft); }
+    .card-head-icon .icon { width: 20px; height: 20px; }
+    .card-title-wrap { flex: 1; min-width: 0; padding-top: 1px; }
+    .card-title { color: var(--text); font-size: 1.01rem; line-height: 1.5; font-weight: 680; letter-spacing: -0.005em; }
+    .card-sub { margin-top: 2px; color: var(--muted); font-size: 0.77rem; line-height: 1.6; }
+    .badge { display: inline-flex; align-items: center; gap: 5px; flex: none; margin-top: 2px; padding: 3px 8px; border: 1px solid transparent; border-radius: 999px; font-size: 0.67rem; line-height: 1.5; font-weight: 650; white-space: nowrap; }
+    .badge-recommend { color: var(--green); background: var(--green-bg); border-color: var(--green-border); }
+    .badge-recommend::before { content: ""; width: 4px; height: 4px; border-radius: 50%; background: currentColor; }
+    .download-list { display: flex; flex-direction: column; gap: 8px; }
+    .download-row { display: flex; align-items: stretch; gap: 6px; min-width: 0; }
+    .download-link { flex: 1; min-width: 0; display: flex; align-items: center; gap: 10px; padding: 10px 11px; border: 1px solid var(--border); border-radius: 14px; background: var(--row-bg); text-decoration: none; transition: background-color 0.2s ease, border-color 0.2s ease, transform 0.2s ease, box-shadow 0.2s ease; }
+    .download-link:hover { transform: translateY(-1px); background: var(--row-bg-hover); border-color: var(--accent-border); box-shadow: 0 6px 16px rgba(44, 34, 116, 0.09); }
+    .download-link:active { transform: translateY(0); }
+    .download-link.is-resolving { cursor: progress; opacity: 0.68; }
+    .download-link.is-resolving .download-action .icon { animation: spin 0.9s linear infinite; }
+    .os-icon { width: 36px; height: 36px; flex: none; display: grid; place-items: center; border: 1px solid transparent; border-radius: 11px; }
+    .os-icon .icon { width: 18px; height: 18px; stroke: none; }
+    .os-windows { color: var(--win-fg); background: var(--win-bg); border-color: var(--win-border); }
+    .os-android { color: var(--android-fg); background: var(--android-bg); border-color: var(--android-border); }
+    .os-ios { color: var(--ios-fg); background: var(--ios-bg); border-color: var(--ios-border); }
+    .download-text { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 1px; }
+    .download-os { color: var(--text); font-size: 0.89rem; line-height: 1.5; font-weight: 650; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .download-file { color: var(--subtle); font-size: 0.71rem; line-height: 1.5; letter-spacing: 0.005em; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .download-action { flex: none; display: inline-flex; align-items: center; gap: 3px; color: var(--accent); font-size: 0.75rem; line-height: 1.2; font-weight: 650; white-space: nowrap; }
+    .download-action .icon { width: 15px; height: 15px; stroke-width: 2; transition: transform 0.2s ease; }
+    .download-link:hover .download-action .icon { transform: translateY(2px); }
+    .copy-btn { width: 39px; flex: none; display: grid; place-items: center; padding: 0; border: 1px solid var(--border); border-radius: 14px; background: var(--row-bg); color: var(--subtle); transition: color 0.2s ease, background-color 0.2s ease, border-color 0.2s ease; }
+    .copy-btn:hover { color: var(--text); background: var(--surface-soft-hover); border-color: var(--border-strong); }
+    .copy-btn.is-resolving { opacity: 0.5; }
+    .copy-btn .icon { width: 16px; height: 16px; }
+    .copy-btn .icon-check, .copy-command .icon-check { display: none; }
+    .copy-btn.is-copied, .copy-command.is-copied { color: var(--green); border-color: var(--green-border); }
+    .copy-btn.is-copied .icon-copy, .copy-command.is-copied .icon-copy { display: none; }
+    .copy-btn.is-copied .icon-check, .copy-command.is-copied .icon-check { display: block; }
+
+    /* iOS steps */
+    .steps { display: flex; flex-direction: column; gap: 16px; }
+    .step { position: relative; padding: 25px 27px 25px; border: 1px solid var(--border); border-radius: 24px; background: var(--surface); box-shadow: var(--shadow-soft); -webkit-backdrop-filter: blur(18px); backdrop-filter: blur(18px); }
+    .step-head { display: flex; align-items: center; gap: 12px; margin-bottom: 15px; }
+    .step-index { width: 40px; height: 40px; flex: none; display: grid; place-items: center; border: 1px solid var(--accent-border); border-radius: 13px; background: var(--accent-soft); color: var(--accent); font-size: 0.76rem; line-height: 1; font-weight: 700; letter-spacing: 0.045em; font-variant-numeric: tabular-nums; }
+    .step-head h3 { color: var(--text); font-family: var(--font-display); font-size: 1.13rem; line-height: 1.5; font-weight: 700; letter-spacing: -0.01em; }
+    .step-tag { flex: none; margin-left: auto; padding: 3px 9px; border: 1px solid var(--amber-border); border-radius: 999px; background: var(--amber-bg); color: var(--amber); font-size: 0.69rem; line-height: 1.55; font-weight: 650; white-space: nowrap; }
+    .plain-list { display: flex; flex-direction: column; gap: 10px; }
+    .plain-list li { position: relative; padding-left: 21px; color: var(--text-soft); font-size: 0.93rem; line-height: 1.82; overflow-wrap: anywhere; }
+    .plain-list li::before { content: ""; position: absolute; top: 0.78em; left: 3px; width: 6px; height: 6px; border-radius: 50%; background: linear-gradient(135deg, var(--accent-blue), var(--accent-strong)); box-shadow: 0 0 0 4px var(--accent-soft); }
+    .term { color: var(--text); font-weight: 640; }
+    code { font-family: var(--font-mono); }
+    :not(pre) > code { display: inline; padding: 2px 6px; border: 1px solid var(--inline-code-border); border-radius: 6px; background: var(--inline-code-bg); color: var(--inline-code-text); font-size: 0.86em; line-height: 1.5; overflow-wrap: anywhere; }
+    .substeps { display: flex; flex-direction: column; gap: 12px; }
+    .substep { padding: 16px 17px 16px; border: 1px solid var(--border); border-radius: 16px; background: var(--surface-soft); }
+    .substep-title { display: flex; align-items: center; gap: 9px; margin-bottom: 10px; color: var(--text); font-size: 0.96rem; line-height: 1.55; font-weight: 650; }
+    .substep-title::before { content: ""; width: 6px; height: 6px; flex: none; margin: 0 2px 0 1px; border-radius: 2px; background: linear-gradient(135deg, var(--accent-blue), var(--accent-strong)); transform: rotate(45deg); }
+    .substep .plain-list { gap: 7px; }
+    .substep .plain-list li { font-size: 0.91rem; line-height: 1.8; }
+    .numbered-list { display: flex; flex-direction: column; gap: 8px; counter-reset: mini; }
+    .numbered-list li { position: relative; counter-increment: mini; padding-left: 30px; color: var(--text-soft); font-size: 0.91rem; line-height: 1.82; overflow-wrap: anywhere; }
+    .numbered-list li::before { content: counter(mini); position: absolute; top: 0.24em; left: 0; width: 20px; height: 20px; display: grid; place-items: center; border: 1px solid var(--border); border-radius: 7px; background: var(--surface-raised); color: var(--accent); font-size: 0.66rem; line-height: 1; font-weight: 700; font-variant-numeric: tabular-nums; }
+    .tail-list { margin-top: 16px; padding-top: 15px; border-top: 1px solid var(--border); }
+    .arrow { display: inline-block; margin: 0 0.18em; color: var(--accent-strong); font-weight: 650; }
+
+    /* Command block */
+    .command-block { margin-top: 11px; border: 1px solid var(--code-border); border-radius: 15px; background: var(--code-bg); overflow: hidden; }
+    .command-top { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 9px 10px 0 14px; }
+    .command-label { display: inline-flex; align-items: center; gap: 6px; color: var(--code-muted); font-size: 0.69rem; line-height: 1.5; font-weight: 600; letter-spacing: 0.05em; }
+    .command-label .icon { width: 14px; height: 14px; }
+    .copy-command { display: inline-flex; align-items: center; gap: 5px; min-height: 29px; padding: 3px 9px; border: 1px solid var(--code-border); border-radius: 8px; background: transparent; color: var(--code-muted); font-size: 0.7rem; line-height: 1.4; font-weight: 600; transition: color 0.2s ease, border-color 0.2s ease, background-color 0.2s ease; }
+    .copy-command:hover { color: var(--code-text); border-color: var(--border-strong); background: var(--surface-soft); }
+    .copy-command .icon { width: 13px; height: 13px; }
+    .command-block pre { margin: 0; padding: 12px 15px 15px; overflow-x: auto; color: var(--code-text); font-family: var(--font-mono); font-size: 0.83rem; line-height: 1.8; white-space: pre; tab-size: 2; overscroll-behavior-x: contain; scrollbar-width: thin; scrollbar-color: var(--scroll-thumb) transparent; }
+    .command-block pre:focus-visible { outline-offset: -3px; border-radius: 9px; }
+    .cmd-curl { color: var(--cmd-curl); font-weight: 650; }
+    .cmd-flag { color: var(--cmd-flag); }
+    .cmd-url { color: var(--cmd-url); }
+    .cmd-pipe { color: var(--cmd-pipe); }
+    .cmd-shell { color: var(--cmd-shell); font-weight: 650; }
+
+    /* Step 5 options */
+    .install-steps { display: flex; flex-direction: column; gap: 10px; counter-reset: install-step; }
+    .install-steps > li { position: relative; counter-increment: install-step; padding-left: 31px; color: var(--text-soft); font-size: 0.93rem; line-height: 1.82; overflow-wrap: anywhere; }
+    .install-steps > li::before { content: counter(install-step); position: absolute; top: 0.25em; left: 0; width: 21px; height: 21px; display: grid; place-items: center; border: 1px solid var(--border); border-radius: 7px; background: var(--surface-raised); color: var(--accent); font-size: 0.67rem; line-height: 1; font-weight: 700; font-variant-numeric: tabular-nums; }
+    .install-options { display: grid; gap: 8px; margin-top: 11px; }
+    .install-option { display: flex; align-items: flex-start; gap: 10px; padding: 11px 13px; border: 1px solid var(--border); border-radius: 14px; background: var(--surface-soft); }
+    .option-key { width: 25px; height: 25px; flex: none; display: grid; place-items: center; margin-top: 1px; border: 1px solid var(--accent-border); border-radius: 8px; background: var(--accent-soft); color: var(--accent-strong); font-size: 0.74rem; line-height: 1; font-weight: 700; }
+    .install-option p { flex: 1; min-width: 0; color: var(--text-soft); font-size: 0.9rem; line-height: 1.8; }
+    .empty-note { display: flex; align-items: flex-start; gap: 10px; padding: 13px 15px; border: 1px dashed var(--border-strong); border-radius: 14px; background: var(--surface-soft); color: var(--muted); font-size: 0.88rem; line-height: 1.75; }
+    .empty-note .icon { width: 17px; height: 17px; margin-top: 3px; color: var(--accent); }
+    .step--optional .step-head { margin-bottom: 13px; }
+
+    /* Closing card */
+    .end-card { position: relative; display: flex; align-items: center; justify-content: space-between; gap: 24px; margin-top: 4px; padding: 26px 28px; border: 1px solid var(--accent-border); border-radius: 24px; background: var(--end-card-bg); overflow: hidden; }
+    .end-card::after { content: ""; position: absolute; right: -70px; top: -100px; width: 250px; height: 250px; border-radius: 50%; background: radial-gradient(circle, var(--accent-soft-strong), transparent 68%); pointer-events: none; }
+    .end-main { position: relative; z-index: 1; display: flex; align-items: center; gap: 15px; min-width: 0; }
+    .end-icon { width: 48px; height: 48px; flex: none; display: grid; place-items: center; border: 1px solid var(--accent-border); border-radius: 15px; background: var(--accent-soft); color: var(--accent); }
+    .end-icon .icon { width: 22px; height: 22px; }
+    .end-kicker { margin-bottom: 3px; color: var(--accent); font-size: 0.67rem; line-height: 1.5; font-weight: 700; letter-spacing: 0.12em; }
+    .end-card h2 { color: var(--text); font-family: var(--font-display); font-size: 1.22rem; line-height: 1.45; font-weight: 700; letter-spacing: -0.015em; }
+    .end-desc { margin-top: 3px; color: var(--muted); font-size: 0.82rem; line-height: 1.7; }
+    .end-card .btn { position: relative; z-index: 1; flex: none; min-height: 44px; padding: 0 17px; font-size: 0.86rem; border-radius: 12px; }
+
+    /* Footer */
+    .site-footer { margin-top: 72px; border-top: 1px solid var(--border); padding: 27px 0 35px; }
+    .footer-inner { display: flex; align-items: center; flex-wrap: wrap; gap: 12px 22px; }
+    .footer-brand { display: inline-flex; align-items: center; gap: 9px; text-decoration: none; border-radius: 10px; }
+    .footer-brand .brand-mark { width: 28px; height: 28px; border-radius: 9px; box-shadow: 0 4px 14px rgba(124, 108, 255, 0.2); }
+    .footer-brand .brand-wave { width: 19px; height: 19px; }
+    .footer-brand .brand-name { font-size: 0.9rem; }
+    .footer-note { flex: 1; min-width: 250px; color: var(--subtle); font-size: 0.74rem; line-height: 1.75; }
+    .footer-copy { color: var(--subtle); font-size: 0.72rem; line-height: 1.75; white-space: nowrap; }
+
+    /* Floating controls and toast */
+    .back-top { position: fixed; right: 26px; bottom: 26px; z-index: 70; width: 42px; height: 42px; display: grid; place-items: center; padding: 0; border: 1px solid var(--border-strong); border-radius: 13px; background: var(--surface-raised); color: var(--text-soft); box-shadow: var(--shadow-soft); opacity: 0; visibility: hidden; transform: translateY(10px); transition: opacity 0.25s ease, transform 0.25s ease, visibility 0.25s ease, background-color 0.2s ease, color 0.2s ease; }
+    .back-top.is-visible { opacity: 1; visibility: visible; transform: translateY(0); }
+    .back-top:hover { color: var(--text); background: var(--surface-raised); transform: translateY(-2px); }
+    .back-top .icon { width: 18px; height: 18px; }
+    .toast { position: fixed; left: 50%; bottom: 28px; z-index: 120; display: flex; align-items: center; gap: 8px; max-width: calc(100vw - 36px); padding: 10px 15px; border: 1px solid var(--border-strong); border-radius: 12px; background: var(--toast-bg); color: var(--toast-text); box-shadow: var(--shadow); font-size: 0.84rem; line-height: 1.5; font-weight: 600; opacity: 0; pointer-events: none; transform: translate(-50%, 14px); transition: opacity 0.22s ease, transform 0.22s ease; }
+    .toast.is-visible { opacity: 1; transform: translate(-50%, 0); }
+    .toast .icon { width: 16px; height: 16px; color: var(--green); stroke-width: 2.2; }
+    html[data-theme="light"] .toast .icon { color: #8de5c1; }
+
+    /* Hide the floating badge that EdgeOne's share endpoint injects; it is not part of this page. */
+    .button-container { display: none !important; }
+
+    ::-webkit-scrollbar { width: 10px; height: 10px; }
+    ::-webkit-scrollbar-track { background: transparent; }
+    ::-webkit-scrollbar-thumb { border: 3px solid transparent; border-radius: 999px; background: var(--scroll-thumb); background-clip: padding-box; }
+    ::-webkit-scrollbar-thumb:hover { background: var(--scroll-thumb-hover); background-clip: padding-box; }
+    html { scrollbar-color: var(--scroll-thumb) transparent; scrollbar-width: thin; }
+
+    /* Responsive */
+    @media (max-width: 1060px) {
+      .hero-inner { grid-template-columns: minmax(0, 1.05fr) minmax(360px, 0.95fr); gap: 24px; }
+      .docs-inner { grid-template-columns: 210px minmax(0, 1fr); gap: 38px; }
+      .hero h1 { font-size: clamp(4.1rem, 8vw, 6rem); }
+      .hero-stats li { padding: 0 20px; }
+      .download-card { padding-left: 17px; padding-right: 17px; }
+      .download-link { gap: 8px; padding-left: 9px; padding-right: 9px; }
+      .download-action .action-label { display: none; }
+    }
+    @media (max-width: 900px) {
+      .hero { padding: 56px 0 48px; }
+      .hero-inner { grid-template-columns: minmax(0, 1fr); gap: 34px; }
+      .hero-copy { max-width: 620px; }
+      .hero-art { min-height: 430px; order: 2; }
+      .deck { width: min(342px, 78vw); }
+      .pill-windows { left: max(3%, calc(50% - 225px)); }
+      .pill-android { right: max(3%, calc(50% - 225px)); }
+      .pill-ios { left: max(6%, calc(50% - 220px)); }
+      .docs-inner { display: block; }
+      .toc { display: none; }
+      .mobile-toc { display: block; }
+    }
+    @media (max-width: 720px) {
+      .header-inner, .hero-inner, .docs-inner, .footer-inner { padding-left: 20px; padding-right: 20px; }
+      .header-inner { height: 64px; gap: 12px; }
+      .top-nav { display: none; }
+      .theme-toggle { margin-left: auto; width: 38px; height: 38px; border-radius: 11px; }
+      .brand-mark { width: 35px; height: 35px; border-radius: 11px; }
+      .brand-wave { width: 23px; height: 23px; }
+      .brand-name { font-size: 1.08rem; }
+      html { scroll-padding-top: 86px; }
+      .hero { padding-top: 43px; padding-bottom: 40px; }
+      .hero h1 { font-size: clamp(3.75rem, 17vw, 5.4rem); margin-top: 19px; }
+      .hero-lead { margin-top: 21px; font-size: 1rem; line-height: 1.82; }
+      .hero-actions { margin-top: 27px; }
+      .hero-stats { margin-top: 32px; }
+      .hero-stats li { padding: 0 18px; }
+      .hero-stats li:first-child { padding-left: 0; }
+      .hero-art { min-height: 390px; }
+      .docs { padding-top: 25px; }
+      .docs::before { width: calc(100% - 40px); }
+      .mobile-toc { margin-bottom: 27px; }
+      .doc-section { margin-bottom: 64px; }
+      .section-head { gap: 11px; margin-bottom: 21px; }
+      .section-no { height: 29px; margin-top: 4px; padding: 0 9px; font-size: 0.65rem; }
+      .section-head h2 { font-size: clamp(1.5rem, 6.2vw, 1.9rem); }
+      .section-desc { font-size: 0.89rem; }
+      .download-grid { grid-template-columns: minmax(0, 1fr); gap: 13px; }
+      .download-card { padding: 19px 17px 17px; border-radius: 21px; gap: 16px; }
+      .step { padding: 21px 18px 21px; border-radius: 21px; }
+      .step-head { gap: 10px; }
+      .step-index { width: 36px; height: 36px; border-radius: 11px; }
+      .step-head h3 { font-size: 1.04rem; }
+      .substep { padding: 14px 13px 14px; border-radius: 14px; }
+      .end-card { flex-direction: column; align-items: flex-start; gap: 18px; padding: 22px 20px; border-radius: 21px; }
+      .end-card h2 { font-size: 1.12rem; }
+      .end-card .btn { width: 100%; }
+      .site-footer { margin-top: 56px; padding: 24px 0 30px; }
+      .footer-note { flex-basis: 100%; order: 3; min-width: 0; }
+      .footer-copy { margin-left: auto; }
+      .back-top { right: 16px; bottom: 18px; width: 40px; height: 40px; border-radius: 12px; }
+      .toast { bottom: 20px; }
+    }
+    @media (max-width: 520px) {
+      .brand-divider, .brand-page { display: none; }
+      .hero-art { min-height: 356px; }
+      .deck { width: min(296px, 77vw); }
+      .disc-wrap { margin-top: 8px; margin-bottom: 6px; }
+      .platform-pill { gap: 5px; padding: 6px 9px 6px 6px; font-size: 0.72rem; }
+      .pill-icon { width: 23px; height: 23px; border-radius: 7px; }
+      .pill-icon .icon { width: 13px; height: 13px; }
+      .pill-windows { top: 10%; left: -1px; }
+      .pill-android { top: 38%; right: -1px; }
+      .pill-ios { bottom: 7%; left: 2px; }
+      .mobile-toc-nav { grid-template-columns: minmax(0, 1fr); }
+      .hero-stats { width: 100%; justify-content: space-between; }
+      .hero-stats li { flex: 1; padding: 0 10px; }
+      .hero-stats li:nth-child(2) { padding-left: 14px; }
+      .stat-num { font-size: 1.32rem; }
+      .stat-label { font-size: 0.7rem; white-space: normal; }
+      .hero-actions { gap: 9px; }
+      .hero-actions .btn { min-height: 47px; padding: 0 16px; font-size: 0.88rem; }
+      .card-head { gap: 9px; }
+      .card-head-icon { width: 38px; height: 38px; border-radius: 12px; }
+      .card-title { font-size: 0.96rem; }
+      .badge { padding-left: 7px; padding-right: 7px; font-size: 0.64rem; }
+      .download-link { padding-top: 9px; padding-bottom: 9px; }
+      .os-icon { width: 34px; height: 34px; }
+      .download-os { font-size: 0.86rem; }
+      .download-file { font-size: 0.68rem; }
+      .copy-btn { width: 37px; border-radius: 13px; }
+      .step-head { flex-wrap: wrap; row-gap: 5px; }
+      .step-tag { margin-left: 0; }
+      .plain-list li, .install-steps > li { font-size: 0.91rem; }
+      .substep .plain-list li, .numbered-list li, .install-option p { font-size: 0.89rem; }
+      .command-block pre { font-size: 0.77rem; padding-left: 12px; padding-right: 12px; }
+      .end-main { align-items: flex-start; gap: 12px; }
+      .end-icon { width: 42px; height: 42px; border-radius: 13px; }
+      .footer-inner { gap: 10px 16px; }
+      .footer-copy { margin-left: 0; }
+    }
+    @media (max-width: 370px) {
+      .header-inner, .hero-inner, .docs-inner, .footer-inner { padding-left: 16px; padding-right: 16px; }
+      .hero-actions .btn { width: 100%; }
+      .deck { width: min(280px, 80vw); }
+      .download-action { display: none; }
+      .platform-pill { font-size: 0.69rem; }
+      .mobile-toc-nav { grid-template-columns: minmax(0, 1fr); }
+    }
+    @media (max-height: 720px) and (min-width: 901px) {
+      .toc-tip { display: none; }
+    }
+    @media (prefers-reduced-motion: reduce) {
+      html { scroll-behavior: auto; }
+      *, *::before, *::after { animation-duration: 0.001ms !important; animation-iteration-count: 1 !important; transition-duration: 0.001ms !important; }
+      .disc { animation: none; }
+    }
+    @media (forced-colors: active) {
+      .title-gradient { color: CanvasText; -webkit-text-fill-color: CanvasText; background: none; }
+      .download-link, .copy-btn, .step, .download-card, .substep, .command-block, .install-option { border-color: CanvasText; }
+    }
+    @media print {
+      .ambient, .site-header, .progress-track, .hero-art, .toc, .mobile-toc, .back-top, .toast, .end-card, .copy-btn, .copy-command, .skip-link { display: none !important; }
+      html, html body { background: #ffffff !important; color: #111111 !important; }
+      .hero { padding: 0 0 24px; }
+      .hero-inner, .docs-inner { display: block; max-width: none; padding: 0; }
+      .hero h1 { font-size: 40pt; }
+      .title-gradient { color: #111111; -webkit-text-fill-color: #111111; background: none; }
+      .hero-lead, .section-desc, .plain-list li, .numbered-list li, .install-steps > li, .install-option p, .card-sub { color: #222222 !important; }
+      .download-grid { grid-template-columns: 1fr 1fr; }
+      .download-card, .step, .end-card { background: #ffffff !important; border-color: #cccccc; box-shadow: none; -webkit-backdrop-filter: none; backdrop-filter: none; break-inside: avoid; }
+      .docs { padding-top: 12px; }
+      .doc-section { margin-bottom: 28px; }
+      .site-footer { margin-top: 24px; }
+    }
+  </style>
+</head>
+<body>
+  <a class="skip-link" href="#main">跳到正文</a>
+
+  <svg xmlns="http://www.w3.org/2000/svg" aria-hidden="true" style="position:absolute;width:0;height:0;overflow:hidden">
+    <symbol id="i-wave" viewBox="0 0 64 64"><path d="M13 28v9m9-17v24m10-32v40m10-30v20m9-15v10" fill="none" stroke="currentColor" stroke-width="5" stroke-linecap="round"/></symbol>
+    <symbol id="i-arrow-right" viewBox="0 0 24 24"><path d="M5 12h14"/><path d="m12 5 7 7-7 7"/></symbol>
+    <symbol id="i-arrow-down" viewBox="0 0 24 24"><path d="M12 5v14"/><path d="m19 12-7 7-7-7"/></symbol>
+    <symbol id="i-arrow-up" viewBox="0 0 24 24"><path d="M12 19V5"/><path d="m5 12 7-7 7 7"/></symbol>
+    <symbol id="i-download" viewBox="0 0 24 24"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><path d="m7 10 5 5 5-5"/><path d="M12 15V3"/></symbol>
+    <symbol id="i-copy" viewBox="0 0 24 24"><rect width="14" height="14" x="8" y="8" rx="2" ry="2"/><path d="M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2"/></symbol>
+    <symbol id="i-check" viewBox="0 0 24 24"><path d="M20 6 9 17l-5-5"/></symbol>
+    <symbol id="i-moon" viewBox="0 0 24 24"><path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8Z"/></symbol>
+    <symbol id="i-sun" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.93 4.93l1.42 1.42M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"/></symbol>
+    <symbol id="i-globe" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><path d="M2 12h20"/><path d="M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10Z"/></symbol>
+    <symbol id="i-github" viewBox="0 0 24 24"><path fill="currentColor" stroke="none" d="M12 .3a12 12 0 0 0-3.8 23.4c.6.1.8-.3.8-.6v-2.2c-3.3.7-4-1.6-4-1.6-.6-1.4-1.4-1.8-1.4-1.8-1.1-.8.1-.8.1-.8 1.2.1 1.9 1.3 1.9 1.3 1.1 1.9 2.9 1.3 3.6 1 .1-.8.4-1.3.8-1.6-2.7-.3-5.5-1.3-5.5-5.9 0-1.3.5-2.4 1.2-3.2-.1-.3-.5-1.5.1-3.2 0 0 1-.3 3.3 1.2a11.5 11.5 0 0 1 6 0c2.3-1.5 3.3-1.2 3.3-1.2.6 1.7.2 2.9.1 3.2.8.8 1.2 1.9 1.2 3.2 0 4.6-2.8 5.6-5.5 5.9.4.4.8 1.1.8 2.2v3.3c0 .3.2.7.8.6A12 12 0 0 0 12 .3Z"/></symbol>
+    <symbol id="i-windows" viewBox="0 0 24 24"><path fill="currentColor" stroke="none" d="M3 4.3 10.4 3.2v8.2H3V4.3Zm8.8-1.3L21 1.6v9.8h-9.2V3ZM3 12.6h7.4v8.2L3 19.7v-7.1Zm8.8 0H21v9.8l-9.2-1.4v-8.4Z"/></symbol>
+    <symbol id="i-apple" viewBox="0 0 24 24"><path fill="currentColor" stroke="none" d="M16.6 12.8c0-2.1 1.7-3.1 1.8-3.2-1-1.4-2.5-1.6-3-1.7-1.3-.1-2.6.8-3.3.8-.7 0-1.7-.8-2.8-.8-1.4 0-2.8.9-3.5 2.1-1.5 2.6-.4 6.5 1.1 8.6.7 1 1.5 2.2 2.7 2.1 1.1 0 1.5-.7 2.8-.7s1.7.7 2.8.7c1.2 0 1.9-1 2.6-2 .8-1.2 1.2-2.4 1.2-2.4s-2.3-1-2.4-3.5ZM14.4 6.3c.6-.7 1-1.7.9-2.7-.9 0-1.9.6-2.5 1.3-.6.6-1 1.7-.9 2.6 1 .1 2-.5 2.5-1.2Z"/></symbol>
+    <symbol id="i-android" viewBox="0 0 24 24"><path fill="currentColor" stroke="none" d="M6.6 8.2h10.8c.4 0 .7.3.7.7v6.4c0 .9-.7 1.6-1.6 1.6h-.7v2.3c0 .7-.6 1.3-1.3 1.3s-1.3-.6-1.3-1.3v-2.3h-1.4v2.3c0 .7-.6 1.3-1.3 1.3s-1.3-.6-1.3-1.3v-2.3h-.8c-.9 0-1.6-.7-1.6-1.6V8.9c0-.4.4-.7.8-.7Zm-1.9.7c.6 0 1 .5 1 1v4.3a1 1 0 0 1-2 0V9.9c0-.6.5-1 1-1Zm14.6 0c.6 0 1 .5 1 1v4.3a1 1 0 0 1-2 0V9.9c0-.6.5-1 1-1ZM8.1 6.9a4.6 4.6 0 0 1 7.8 0H8.1Z"/><path fill="currentColor" stroke="none" d="M10.2 5.5a.55.55 0 1 0 0-1.1.55.55 0 0 0 0 1.1Zm3.6 0a.55.55 0 1 0 0-1.1.55.55 0 0 0 0 1.1Z"/><path fill="none" stroke="currentColor" stroke-width="1.1" stroke-linecap="round" d="M7.6 4.8l1-1.7M16.4 4.8l-1-1.7"/></symbol>
+    <symbol id="i-terminal" viewBox="0 0 24 24"><path d="m4 17 6-6-6-6"/><path d="M12 19h8"/></symbol>
+    <symbol id="i-info" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><path d="M12 16v-4"/><path d="M12 8h.01"/></symbol>
+    <symbol id="i-book" viewBox="0 0 24 24"><path d="M12 7v14"/><path d="M3 18a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1h5a4 4 0 0 1 4 4 4 4 0 0 1 4-4h5a1 1 0 0 1 1 1v13a1 1 0 0 1-1 1h-6a3 3 0 0 0-3 3 3 3 0 0 0-3-3z"/></symbol>
+    <symbol id="i-chevron-down" viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></symbol>
+    <symbol id="i-music" viewBox="0 0 24 24"><path d="M9 18V5l12-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="18" cy="16" r="3"/></symbol>
+  </svg>
+
+  <div class="ambient" aria-hidden="true">
+    <span class="orb orb-one"></span>
+    <span class="orb orb-two"></span>
+    <span class="orb orb-three"></span>
+    <span class="grid-overlay"></span>
+  </div>
+
+  <div class="progress-track" aria-hidden="true"><span class="progress-bar" id="progressBar"></span></div>
+
+  <header class="site-header" id="siteHeader">
+    <div class="header-inner">
+      <a class="brand" href="#top" aria-label="LumeMusic 快速开始，返回页面顶部">
+        <span class="brand-mark" aria-hidden="true"><svg class="brand-wave" viewBox="0 0 64 64"><use href="#i-wave"/></svg></span>
+        <span class="brand-name">Lume<span>Music</span></span>
+        <span class="brand-divider" aria-hidden="true"></span>
+        <span class="brand-page">快速开始</span>
+      </a>
+      <nav class="top-nav" aria-label="页面导航">
+        <a href="#platforms">选择平台</a>
+        <a href="#ios">iOS 安装</a>
+      </nav>
+      <button class="theme-toggle" id="themeToggle" type="button" aria-label="切换到浅色模式" title="切换主题">
+        <svg class="icon icon-moon" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-moon"/></svg>
+        <svg class="icon icon-sun" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-sun"/></svg>
+      </button>
+    </div>
+  </header>
+
+  <main id="main">
+    <section class="hero" id="top" aria-labelledby="heroTitle">
+      <div class="hero-inner">
+        <div class="hero-copy">
+          <p class="eyebrow"><span class="eyebrow-dot" aria-hidden="true"></span>LumeMusic <span class="eyebrow-sep" aria-hidden="true">·</span> 安装指南</p>
+          <h1 id="heroTitle"><span class="title-gradient">快速开始</span><span class="title-dot" aria-hidden="true">.</span></h1>
+          <p class="hero-lead">从选择安装包到完成 iOS 侧载，跟着步骤，把 LumeMusic 装进你的设备。</p>
+          <div class="hero-actions">
+            <a class="btn btn-primary" href="#platforms">选择安装平台 <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-arrow-down"/></svg></a>
+            <a class="btn btn-secondary" href="#ios">查看 iOS 安装步骤 <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-arrow-right"/></svg></a>
+          </div>
+          <ul class="hero-stats" aria-label="文档概览">
+            <li><span class="stat-num">3</span><span class="stat-label">支持平台</span></li>
+            <li><span class="stat-num">2</span><span class="stat-label">下载线路</span></li>
+            <li><span class="stat-num">6</span><span class="stat-label">iOS 安装步骤</span></li>
+          </ul>
+        </div>
+
+        <div class="hero-art" aria-hidden="true">
+          <span class="art-ring ring-one"></span>
+          <span class="art-ring ring-two"></span>
+          <div class="platform-pill pill-windows">
+            <span class="pill-icon"><svg class="icon" viewBox="0 0 24 24"><use href="#i-windows"/></svg></span>
+            <span>Windows</span>
+          </div>
+          <div class="platform-pill pill-android">
+            <span class="pill-icon"><svg class="icon" viewBox="0 0 24 24"><use href="#i-android"/></svg></span>
+            <span>Android</span>
+          </div>
+          <div class="platform-pill pill-ios">
+            <span class="pill-icon"><svg class="icon" viewBox="0 0 24 24"><use href="#i-apple"/></svg></span>
+            <span>iOS</span>
+          </div>
+          <div class="deck">
+            <div class="deck-top">
+              <span class="deck-brand"><span class="deck-brand-mark"><svg viewBox="0 0 64 64"><use href="#i-wave"/></svg></span>LUME MUSIC</span>
+              <span class="deck-version" data-release-version>最新版</span>
+            </div>
+            <div class="disc-wrap">
+              <div class="disc"><div class="disc-label"><svg class="icon" viewBox="0 0 64 64"><use href="#i-wave"/></svg></div></div>
+            </div>
+            <div class="deck-bottom">
+              <div>
+                <span class="deck-title">快速开始</span>
+                <span class="deck-sub">Windows · Android · iOS</span>
+              </div>
+              <div class="wave">
+                <span style="--h:34%;--d:-.1s"></span><span style="--h:62%;--d:-.7s"></span><span style="--h:88%;--d:-.3s"></span><span style="--h:48%;--d:-1s"></span><span style="--h:100%;--d:-.5s"></span><span style="--h:72%;--d:-.2s"></span><span style="--h:44%;--d:-.9s"></span><span style="--h:92%;--d:-.6s"></span><span style="--h:58%;--d:-.4s"></span><span style="--h:82%;--d:-.8s"></span><span style="--h:40%;--d:-.15s"></span><span style="--h:96%;--d:-.55s"></span><span style="--h:66%;--d:-.35s"></span><span style="--h:38%;--d:-.85s"></span><span style="--h:78%;--d:-.25s"></span><span style="--h:52%;--d:-.65s"></span>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <div class="docs">
+      <div class="docs-inner">
+        <aside class="toc" aria-label="本页目录">
+          <p class="toc-label">本页目录</p>
+          <nav class="toc-main" aria-label="文档章节">
+            <a class="toc-link" href="#platforms" data-toc="platforms"><span class="toc-num">01</span>选择安装平台</a>
+            <div class="toc-group">
+              <a class="toc-sub" href="#mirror" data-toc="mirror">国内镜像下载</a>
+              <a class="toc-sub" href="#github" data-toc="github">GitHub 下载</a>
+            </div>
+            <a class="toc-link" href="#ios" data-toc="ios"><span class="toc-num">02</span>iOS 安装方法</a>
+            <div class="toc-group">
+              <a class="toc-sub" href="#step-prep" data-toc="step-prep">1. 准备工作</a>
+              <a class="toc-sub" href="#step-prereq" data-toc="step-prereq">2. 安装前置软件</a>
+              <a class="toc-sub" href="#step-gnoix" data-toc="step-gnoix">3. 安装 Gnoix</a>
+              <a class="toc-sub" href="#step-sign" data-toc="step-sign">4. 配置 Gnoix 自签名</a>
+              <a class="toc-sub" href="#step-install" data-toc="step-install">5. 安装 Lume Music</a>
+              <a class="toc-sub" href="#step-renew" data-toc="step-renew">6. 自动续签（可选）</a>
+            </div>
+          </nav>
+          <div class="toc-tip">
+            <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-info"/></svg>
+            <p>下载不畅时，可在国内镜像与 GitHub 官方线路之间切换。</p>
+          </div>
+        </aside>
+
+        <div class="docs-content">
+          <details class="mobile-toc" id="mobileToc">
+            <summary>
+              <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-book"/></svg>
+              本页目录
+              <svg class="icon toc-chevron" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-chevron-down"/></svg>
+            </summary>
+            <nav class="mobile-toc-nav" aria-label="移动端章节目录">
+              <a href="#platforms" data-toc="platforms">01　选择安装平台</a>
+              <a href="#mirror" data-toc="mirror">国内镜像下载</a>
+              <a href="#github" data-toc="github">GitHub 下载</a>
+              <a href="#ios" data-toc="ios">02　iOS 安装方法</a>
+              <a href="#step-prep" data-toc="step-prep">1. 准备工作</a>
+              <a href="#step-prereq" data-toc="step-prereq">2. 安装前置软件</a>
+              <a href="#step-gnoix" data-toc="step-gnoix">3. 安装 Gnoix</a>
+              <a href="#step-sign" data-toc="step-sign">4. 配置 Gnoix 自签名</a>
+              <a href="#step-install" data-toc="step-install">5. 安装 Lume Music</a>
+              <a href="#step-renew" data-toc="step-renew">6. 自动续签（可选）</a>
+            </nav>
+          </details>
+
+          <section class="doc-section" id="platforms" aria-labelledby="platforms-title">
+            <div class="section-head">
+              <span class="section-no" aria-hidden="true">01</span>
+              <div>
+                <p class="section-kicker">Install platforms</p>
+                <h2 id="platforms-title">一、选择安装平台</h2>
+                <p class="section-desc">两种下载线路，三个平台。下载链接会自动定位到最新版本。</p>
+                <p class="release-status" id="releaseStatus" role="status" aria-live="polite"><span class="release-dot" aria-hidden="true"></span><span id="releaseStatusText">下载时自动定位最新版本</span></p>
+              </div>
+            </div>
+
+            <div class="download-grid">
+              <article class="download-card download-card--mirror" id="mirror" aria-labelledby="mirror-title">
+                <div class="card-head">
+                  <span class="card-head-icon" aria-hidden="true"><svg class="icon" viewBox="0 0 24 24"><use href="#i-globe"/></svg></span>
+                  <div class="card-title-wrap">
+                    <h3 class="card-title" id="mirror-title">通过 GitHub 国内镜像下载</h3>
+                    <p class="card-sub">国内网络优先尝试</p>
+                  </div>
+                  <span class="badge badge-recommend">推荐</span>
+                </div>
+                <div class="download-list">
+                  <div class="download-row">
+                    <a class="download-link" href="https://github.com/Zero-zl-0/LumeMusic/releases/latest" data-platform="windows" data-route="mirror">
+                      <span class="os-icon os-windows" aria-hidden="true"><svg class="icon" viewBox="0 0 24 24"><use href="#i-windows"/></svg></span>
+                      <span class="download-text"><span class="download-os">Windows 端</span><span class="download-file">x64 安装包</span></span>
+                      <span class="download-action"><span class="action-label">下载</span><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-download"/></svg></span>
+                    </a>
+                    <button class="copy-btn" type="button" data-copy-platform="windows" data-copy-route="mirror" data-copy-done="Windows 镜像下载链接已复制" aria-label="复制 Windows 国内镜像下载链接" title="复制下载链接">
+                      <svg class="icon icon-copy" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-copy"/></svg><svg class="icon icon-check" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-check"/></svg>
+                    </button>
+                  </div>
+                  <div class="download-row">
+                    <a class="download-link" href="https://github.com/Zero-zl-0/LumeMusic/releases/latest" data-platform="android" data-route="mirror">
+                      <span class="os-icon os-android" aria-hidden="true"><svg class="icon" viewBox="0 0 24 24"><use href="#i-android"/></svg></span>
+                      <span class="download-text"><span class="download-os">Android 端</span><span class="download-file">APK 安装包</span></span>
+                      <span class="download-action"><span class="action-label">下载</span><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-download"/></svg></span>
+                    </a>
+                    <button class="copy-btn" type="button" data-copy-platform="android" data-copy-route="mirror" data-copy-done="Android 镜像下载链接已复制" aria-label="复制 Android 国内镜像下载链接" title="复制下载链接">
+                      <svg class="icon icon-copy" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-copy"/></svg><svg class="icon icon-check" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-check"/></svg>
+                    </button>
+                  </div>
+                  <div class="download-row">
+                    <a class="download-link" href="https://github.com/Zero-zl-0/LumeMusic/releases/latest" data-platform="ios" data-route="mirror">
+                      <span class="os-icon os-ios" aria-hidden="true"><svg class="icon" viewBox="0 0 24 24"><use href="#i-apple"/></svg></span>
+                      <span class="download-text"><span class="download-os">iOS 端需要侧载</span><span class="download-file">IPA 安装包</span></span>
+                      <span class="download-action"><span class="action-label">下载</span><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-download"/></svg></span>
+                    </a>
+                    <button class="copy-btn" type="button" data-copy-platform="ios" data-copy-route="mirror" data-copy-done="iOS 镜像下载链接已复制" aria-label="复制 iOS 国内镜像下载链接" title="复制下载链接">
+                      <svg class="icon icon-copy" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-copy"/></svg><svg class="icon icon-check" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-check"/></svg>
+                    </button>
+                  </div>
+                </div>
+              </article>
+
+              <article class="download-card download-card--github" id="github" aria-labelledby="github-title">
+                <div class="card-head">
+                  <span class="card-head-icon" aria-hidden="true"><svg class="icon" viewBox="0 0 24 24"><use href="#i-github"/></svg></span>
+                  <div class="card-title-wrap">
+                    <h3 class="card-title" id="github-title">通过 GitHub 下载</h3>
+                    <p class="card-sub">GitHub 官方线路</p>
+                  </div>
+                </div>
+                <div class="download-list">
+                  <div class="download-row">
+                    <a class="download-link" href="https://github.com/Zero-zl-0/LumeMusic/releases/latest" data-platform="windows" data-route="official">
+                      <span class="os-icon os-windows" aria-hidden="true"><svg class="icon" viewBox="0 0 24 24"><use href="#i-windows"/></svg></span>
+                      <span class="download-text"><span class="download-os">Windows 端</span><span class="download-file">x64 安装包</span></span>
+                      <span class="download-action"><span class="action-label">下载</span><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-download"/></svg></span>
+                    </a>
+                    <button class="copy-btn" type="button" data-copy-platform="windows" data-copy-route="official" data-copy-done="Windows 官方下载链接已复制" aria-label="复制 Windows GitHub 下载链接" title="复制下载链接">
+                      <svg class="icon icon-copy" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-copy"/></svg><svg class="icon icon-check" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-check"/></svg>
+                    </button>
+                  </div>
+                  <div class="download-row">
+                    <a class="download-link" href="https://github.com/Zero-zl-0/LumeMusic/releases/latest" data-platform="android" data-route="official">
+                      <span class="os-icon os-android" aria-hidden="true"><svg class="icon" viewBox="0 0 24 24"><use href="#i-android"/></svg></span>
+                      <span class="download-text"><span class="download-os">Android 端</span><span class="download-file">APK 安装包</span></span>
+                      <span class="download-action"><span class="action-label">下载</span><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-download"/></svg></span>
+                    </a>
+                    <button class="copy-btn" type="button" data-copy-platform="android" data-copy-route="official" data-copy-done="Android 官方下载链接已复制" aria-label="复制 Android GitHub 下载链接" title="复制下载链接">
+                      <svg class="icon icon-copy" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-copy"/></svg><svg class="icon icon-check" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-check"/></svg>
+                    </button>
+                  </div>
+                  <div class="download-row">
+                    <a class="download-link" href="https://github.com/Zero-zl-0/LumeMusic/releases/latest" data-platform="ios" data-route="official">
+                      <span class="os-icon os-ios" aria-hidden="true"><svg class="icon" viewBox="0 0 24 24"><use href="#i-apple"/></svg></span>
+                      <span class="download-text"><span class="download-os">iOS 端需要侧载</span><span class="download-file">IPA 安装包</span></span>
+                      <span class="download-action"><span class="action-label">下载</span><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-download"/></svg></span>
+                    </a>
+                    <button class="copy-btn" type="button" data-copy-platform="ios" data-copy-route="official" data-copy-done="iOS 官方下载链接已复制" aria-label="复制 iOS GitHub 下载链接" title="复制下载链接">
+                      <svg class="icon icon-copy" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-copy"/></svg><svg class="icon icon-check" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-check"/></svg>
+                    </button>
+                  </div>
+                </div>
+              </article>
+            </div>
+          </section>
+
+          <section class="doc-section" id="ios" aria-labelledby="ios-title">
+            <div class="section-head">
+              <span class="section-no" aria-hidden="true">02</span>
+              <div>
+                <p class="section-kicker">iOS installation</p>
+                <h2 id="ios-title">二、iOS 安装方法</h2>
+                <p class="section-desc">按顺序完成以下步骤；第 6 步为可选内容。</p>
+              </div>
+            </div>
+
+            <div class="steps">
+              <article class="step" id="step-prep" aria-labelledby="step-prep-title">
+                <header class="step-head">
+                  <span class="step-index" aria-hidden="true">01</span>
+                  <h3 id="step-prep-title"><span class="sr-only">1. </span>准备工作</h3>
+                </header>
+                <ul class="plain-list">
+                  <li>需要 iOS 27 以上系统</li>
+                  <li>需要有外区的 Apple ID（用来下载 VPN 代理软件）</li>
+                  <li>手机保持 Wi‑Fi 连接状态（只能 Wi‑Fi，蜂窝网络不行）</li>
+                </ul>
+              </article>
+
+              <article class="step" id="step-prereq" aria-labelledby="step-prereq-title">
+                <header class="step-head">
+                  <span class="step-index" aria-hidden="true">02</span>
+                  <h3 id="step-prereq-title"><span class="sr-only">2. </span>安装前置软件</h3>
+                </header>
+                <ul class="plain-list">
+                  <li>App Store 安装 <strong class="term">a-Shell mini</strong></li>
+                  <li>App Store 安装任意支持回环 VPN 的代理软件，推荐 <strong class="term">Clash Mi</strong>，需要外区 Apple 账号登录 App Store 才能搜到</li>
+                </ul>
+              </article>
+
+              <article class="step" id="step-gnoix" aria-labelledby="step-gnoix-title">
+                <header class="step-head">
+                  <span class="step-index" aria-hidden="true">03</span>
+                  <h3 id="step-gnoix-title"><span class="sr-only">3. </span>安装 Gnoix</h3>
+                </header>
+                <div class="substeps">
+                  <section class="substep" aria-labelledby="gnoix-developer">
+                    <h4 class="substep-title" id="gnoix-developer">开启开发者模式</h4>
+                    <ul class="plain-list">
+                      <li>设置 <span class="arrow" aria-hidden="true">→</span><span class="sr-only">到</span> 隐私与安全性 <span class="arrow" aria-hidden="true">→</span><span class="sr-only">到</span> 开发者模式</li>
+                      <li>重启手机</li>
+                    </ul>
+                  </section>
+
+                  <section class="substep" aria-labelledby="gnoix-script">
+                    <h4 class="substep-title" id="gnoix-script">运行安装脚本</h4>
+                    <ul class="plain-list">
+                      <li>连接 Wi‑Fi 并打开 a-Shell mini</li>
+                      <li>
+                        在命令行输入
+                        <div class="command-block">
+                          <div class="command-top">
+                            <span class="command-label"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-terminal"/></svg>终端命令</span>
+                            <button class="copy-command" type="button" data-copy="curl -fsSL https://update.gnoix.com/install_ashell.sh | sh" data-copy-done="安装命令已复制">
+                              <svg class="icon icon-copy" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-copy"/></svg><svg class="icon icon-check" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-check"/></svg><span class="copy-label">复制命令</span>
+                            </button>
+                          </div>
+                          <pre tabindex="0" role="region" aria-label="Gnoix 安装脚本命令"><code><span class="cmd-curl">curl</span> <span class="cmd-flag">-fsSL</span> <span class="cmd-url">https://update.gnoix.com/install_ashell.sh</span> <span class="cmd-pipe">|</span> <span class="cmd-shell">sh</span></code></pre>
+                        </div>
+                      </li>
+                      <li>等待安装完成</li>
+                    </ul>
+                  </section>
+
+                  <section class="substep" aria-labelledby="gnoix-vpn">
+                    <h4 class="substep-title" id="gnoix-vpn">配置回环 VPN</h4>
+                    <ol class="numbered-list">
+                      <li>在 siboot 安装界面点击 <code>Set up Loopback.conf</code></li>
+                      <li>点击 <code>Save Loopback.conf</code></li>
+                      <li>将配置文件保存到系统文件 App</li>
+                      <li>打开 Clash Mi 点击“+”号</li>
+                      <li>选择导入配置文件</li>
+                      <li>在系统文件 App 里找到 <code>Loopback.conf</code> 并导入</li>
+                      <li>开启 Loopback 隧道连接</li>
+                      <li>运行 Clash Mi 添加 VPN</li>
+                    </ol>
+                  </section>
+
+                  <section class="substep" aria-labelledby="gnoix-pair">
+                    <h4 class="substep-title" id="gnoix-pair">完成本机配对</h4>
+                    <ol class="numbered-list">
+                      <li>在 a-Shell mini 运行 <code>siboot</code></li>
+                      <li>点击页面中的 Start pairing</li>
+                      <li>进入系统设置 <span class="arrow" aria-hidden="true">→</span><span class="sr-only">到</span> 隐私与安全性 <span class="arrow" aria-hidden="true">→</span><span class="sr-only">到</span> 开发者模式 <span class="arrow" aria-hidden="true">→</span><span class="sr-only">到</span> Pair with siboot</li>
+                      <li>输入锁屏密码以及六位验证码完成配对</li>
+                      <li>配对过程中保持 a-Shell 在后台运行</li>
+                    </ol>
+                  </section>
+                </div>
+                <ul class="plain-list tail-list">
+                  <li>登录 Apple ID 完成安装</li>
+                  <li>安装完成后在系统设置 <span class="arrow" aria-hidden="true">→</span><span class="sr-only">到</span> 通用 <span class="arrow" aria-hidden="true">→</span><span class="sr-only">到</span> VPN 与设备管理 <span class="arrow" aria-hidden="true">→</span><span class="sr-only">到</span> 开发者 App 选择信任 Gnoix</li>
+                </ul>
+              </article>
+
+              <article class="step" id="step-sign" aria-labelledby="step-sign-title">
+                <header class="step-head">
+                  <span class="step-index" aria-hidden="true">04</span>
+                  <h3 id="step-sign-title"><span class="sr-only">4. </span>配置 Gnoix 自签名</h3>
+                </header>
+                <ul class="plain-list">
+                  <li>打开 Gnoix 安装提示绑定 Apple ID</li>
+                  <li>检查回环 VPN 是否正常联通</li>
+                </ul>
+              </article>
+
+              <article class="step" id="step-install" aria-labelledby="step-install-title">
+                <header class="step-head">
+                  <span class="step-index" aria-hidden="true">05</span>
+                  <h3 id="step-install-title"><span class="sr-only">5. </span>使用 Gnoix 安装 Lume Music</h3>
+                </header>
+                <ol class="install-steps">
+                  <li>点击右上角 + 号</li>
+                  <li>选择导入本地 IPA</li>
+                  <li>在系统文件 App 里选择下载的 IPA</li>
+                  <li>
+                    选择安装方式
+                    <div class="install-options">
+                      <div class="install-option">
+                        <span class="option-key" aria-hidden="true">A</span>
+                        <p><span class="sr-only">A：</span>安装到系统桌面，但是会占用 3 个免费 IPA 次数</p>
+                      </div>
+                      <div class="install-option">
+                        <span class="option-key" aria-hidden="true">B</span>
+                        <p><span class="sr-only">B：</span>导入沙盒容器，不消耗次数也不需要签名，但需要打开宿主 Gnoix 后再启动</p>
+                      </div>
+                    </div>
+                  </li>
+                </ol>
+              </article>
+
+              <article class="step step--optional" id="step-renew" aria-labelledby="step-renew-title">
+                <header class="step-head">
+                  <span class="step-index" aria-hidden="true">06</span>
+                  <h3 id="step-renew-title"><span class="sr-only">6. </span>使用快捷指令 7 天自动续签</h3>
+                  <span class="step-tag">可选</span>
+                </header>
+                <div class="empty-note">
+                  <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-info"/></svg>
+                  <p>原始文档至此结束，暂未提供这一步的具体操作说明。</p>
+                </div>
+              </article>
+            </div>
+
+            <div class="end-card">
+              <div class="end-main">
+                <span class="end-icon" aria-hidden="true"><svg class="icon" viewBox="0 0 24 24"><use href="#i-music"/></svg></span>
+                <div>
+                  <p class="end-kicker">下一步</p>
+                  <h2>选好平台，开始安装。</h2>
+                  <p class="end-desc">下载或安装遇到问题时，可以回到上方切换线路或重新查看步骤。</p>
+                </div>
+              </div>
+              <a class="btn btn-primary" href="#platforms">返回选择平台 <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-arrow-up"/></svg></a>
+            </div>
+          </section>
+        </div>
+      </div>
+    </div>
+  </main>
+
+  <footer class="site-footer">
+    <div class="footer-inner">
+      <a class="footer-brand" href="#top" aria-label="LumeMusic 快速开始，返回页面顶部">
+        <span class="brand-mark" aria-hidden="true"><svg class="brand-wave" viewBox="0 0 64 64"><use href="#i-wave"/></svg></span>
+        <span class="brand-name">Lume<span>Music</span></span>
+      </a>
+      <p class="footer-note">内容来自 LumeMusic《快速开始》原始文档；完整保留原文信息，仅规范英文大小写、间距与明显笔误。</p>
+      <p class="footer-copy">快速开始 · <span data-release-version>最新版</span></p>
+    </div>
+  </footer>
+
+  <button class="back-top" id="backTop" type="button" aria-label="返回页面顶部" title="返回顶部">
+    <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-arrow-up"/></svg>
+  </button>
+  <div class="toast" id="toast" role="status" aria-live="polite" aria-atomic="true">
+    <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-check"/></svg>
+    <span id="toastText"></span>
+  </div>
+
+  <script>
+    (function () {
+      'use strict';
+
+      var root = document.documentElement;
+      var THEME_KEY = 'lume-quickstart-theme';
+      var reduceMotion = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+      var themeToggle = document.getElementById('themeToggle');
+      var themeMeta = document.querySelector('meta[name="theme-color"]');
+
+      function syncThemeControl() {
+        var isLight = root.dataset.theme === 'light';
+        var next = isLight ? '深色模式' : '浅色模式';
+        themeToggle.setAttribute('aria-label', '切换到' + next);
+        themeToggle.setAttribute('title', '切换到' + next);
+        if (themeMeta) themeMeta.setAttribute('content', isLight ? '#f5f4fc' : '#090b17');
+      }
+
+      themeToggle.addEventListener('click', function () {
+        var next = root.dataset.theme === 'light' ? 'dark' : 'light';
+        root.dataset.theme = next;
+        try { localStorage.setItem(THEME_KEY, next); } catch (error) {}
+        syncThemeControl();
+      });
+      syncThemeControl();
+
+      var toast = document.getElementById('toast');
+      var toastText = document.getElementById('toastText');
+      var toastTimer;
+      function showToast(message) {
+        toastText.textContent = message;
+        toast.classList.add('is-visible');
+        window.clearTimeout(toastTimer);
+        toastTimer = window.setTimeout(function () { toast.classList.remove('is-visible'); }, 2100);
+      }
+
+      var RELEASE = {
+        repo: 'Zero-zl-0/LumeMusic',
+        api: 'https://api.github.com/repos/Zero-zl-0/LumeMusic/releases/latest',
+        manifest: './latest-release.json',
+        mirrorPrefix: 'https://gh-proxy.com/',
+        fallbackPage: 'https://github.com/Zero-zl-0/LumeMusic/releases/latest',
+        assetRules: { windows: /_x64-setup\.exe$/i, android: /\.apk$/i, ios: /\.ipa$/i },
+        freshMs: 2500,
+        timeoutMs: 4500
+      };
+      var releaseState = { data: null, checkedAt: 0, pending: null };
+      var releaseStatus = document.getElementById('releaseStatus');
+      var releaseStatusText = document.getElementById('releaseStatusText');
+      var releaseVersionNodes = Array.prototype.slice.call(document.querySelectorAll('[data-release-version]'));
+      var downloadLinks = Array.prototype.slice.call(document.querySelectorAll('a.download-link[data-platform]'));
+      var releaseCopyButtons = Array.prototype.slice.call(document.querySelectorAll('button.copy-btn[data-copy-platform]'));
+
+      function setReleaseStatus(mode, message) {
+        if (!releaseStatus || !releaseStatusText) return;
+        releaseStatus.classList.toggle('is-loading', mode === 'loading');
+        releaseStatus.classList.toggle('is-stale', mode === 'stale' || mode === 'error');
+        releaseStatusText.textContent = message;
+      }
+
+      function isSafePathPart(value) {
+        return typeof value === 'string' && /^[A-Za-z0-9][A-Za-z0-9._-]*$/.test(value);
+      }
+
+      function normalizeRelease(payload) {
+        if (!payload || typeof payload !== 'object' || payload.draft || payload.prerelease) {
+          throw new Error('Invalid latest release payload');
+        }
+        var tag = payload.tag || payload.tag_name;
+        if (!isSafePathPart(tag)) throw new Error('Invalid release tag');
+        var assets = {};
+        Object.keys(RELEASE.assetRules).forEach(function (platform) {
+          var rule = RELEASE.assetRules[platform];
+          var name = null;
+          if (Array.isArray(payload.assets)) {
+            payload.assets.forEach(function (asset) {
+              if (!name && asset && typeof asset.name === 'string' && rule.test(asset.name)) name = asset.name;
+            });
+          } else if (payload.assets && payload.assets[platform]) {
+            name = payload.assets[platform].name;
+          }
+          if (!isSafePathPart(name) || !rule.test(name)) throw new Error('Missing release asset: ' + platform);
+          assets[platform] = {
+            name: name,
+            github: 'https://github.com/' + RELEASE.repo + '/releases/download/' + encodeURIComponent(tag) + '/' + encodeURIComponent(name)
+          };
+        });
+        return { tag: tag, assets: assets };
+      }
+
+      function releaseUrl(release, platform, route) {
+        var asset = release && release.assets ? release.assets[platform] : null;
+        if (!asset) return RELEASE.fallbackPage;
+        return route === 'mirror' ? RELEASE.mirrorPrefix + asset.github : asset.github;
+      }
+
+      function fetchReleaseJson(url) {
+        var controller = typeof AbortController !== 'undefined' ? new AbortController() : null;
+        var timer = null;
+        var options = {
+          cache: 'no-store',
+          credentials: 'omit',
+          headers: { 'Accept': 'application/vnd.github+json' }
+        };
+        if (controller) {
+          options.signal = controller.signal;
+          timer = window.setTimeout(function () { controller.abort(); }, RELEASE.timeoutMs);
+        }
+        return window.fetch(url, options).then(function (response) {
+          if (timer) window.clearTimeout(timer);
+          if (!response.ok) throw new Error('HTTP ' + response.status);
+          return response.json();
+        }, function (error) {
+          if (timer) window.clearTimeout(timer);
+          throw error;
+        });
+      }
+
+      function applyRelease(release) {
+        releaseState.data = release;
+        releaseVersionNodes.forEach(function (node) { node.textContent = release.tag; });
+        downloadLinks.forEach(function (link) {
+          link.href = releaseUrl(release, link.dataset.platform, link.dataset.route);
+          link.dataset.releaseTag = release.tag;
+          link.removeAttribute('aria-busy');
+          link.classList.remove('is-resolving');
+        });
+        releaseCopyButtons.forEach(function (button) {
+          button.dataset.copy = releaseUrl(release, button.dataset.copyPlatform, button.dataset.copyRoute);
+          button.classList.remove('is-resolving');
+        });
+        setReleaseStatus('ready', '已定位最新版本 ' + release.tag);
+      }
+
+      function refreshLatestRelease(options) {
+        options = options || {};
+        var maxAgeMs = typeof options.maxAgeMs === 'number' ? options.maxAgeMs : 0;
+        if (releaseState.data && Date.now() - releaseState.checkedAt <= maxAgeMs) {
+          return Promise.resolve(releaseState.data);
+        }
+        if (releaseState.pending) return releaseState.pending;
+        setReleaseStatus('loading', '正在确认最新版本…');
+        var request = fetchReleaseJson(RELEASE.api + '?t=' + Date.now())
+          .then(normalizeRelease)
+          .then(function (release) { return { release: release, stale: false }; }, function () {
+            return fetchReleaseJson(RELEASE.manifest + '?t=' + Date.now())
+              .then(normalizeRelease)
+              .then(function (release) { return { release: release, stale: false }; });
+          })
+          .catch(function () {
+            if (releaseState.data) return { release: releaseState.data, stale: true };
+            throw new Error('Latest release unavailable');
+          });
+        releaseState.pending = request.then(function (result) {
+          releaseState.checkedAt = Date.now();
+          if (result.stale) {
+            setReleaseStatus('stale', '暂时无法刷新版本，继续使用 ' + result.release.tag);
+          } else {
+            applyRelease(result.release);
+          }
+          return result.release;
+        }).then(function (release) {
+          releaseState.pending = null;
+          return release;
+        }, function (error) {
+          releaseState.pending = null;
+          setReleaseStatus('error', '暂时无法确认最新版本，点击下载将前往 Releases');
+          throw error;
+        });
+        return releaseState.pending;
+      }
+
+      function releaseIsFresh() {
+        return !!releaseState.data && Date.now() - releaseState.checkedAt <= RELEASE.freshMs;
+      }
+
+      function fallbackCopy(text) {
+        var area = document.createElement('textarea');
+        area.value = text;
+        area.setAttribute('readonly', '');
+        area.style.position = 'fixed';
+        area.style.top = '-1000px';
+        area.style.left = '-1000px';
+        area.style.opacity = '0';
+        document.body.appendChild(area);
+        area.select();
+        area.setSelectionRange(0, area.value.length);
+        var ok = false;
+        try { ok = document.execCommand('copy'); } catch (error) { ok = false; }
+        area.remove();
+        return ok;
+      }
+
+      function copyText(text) {
+        if (navigator.clipboard && window.isSecureContext) {
+          return navigator.clipboard.writeText(text).then(function () { return true; }, function () { return fallbackCopy(text); });
+        }
+        return Promise.resolve(fallbackCopy(text));
+      }
+
+      var copyButtons = Array.prototype.slice.call(document.querySelectorAll('[data-copy], [data-copy-platform]'));
+      copyButtons.forEach(function (button) {
+        var label = button.querySelector('.copy-label');
+        var originalLabel = label ? label.textContent : '';
+        var originalTitle = button.getAttribute('title');
+        var resetTimer;
+        button.addEventListener('click', function () {
+          var isReleaseLink = !!button.dataset.copyPlatform;
+          if (isReleaseLink && button.classList.contains('is-resolving')) return;
+          var valuePromise;
+          if (isReleaseLink) {
+            button.classList.add('is-resolving');
+            valuePromise = refreshLatestRelease({ maxAgeMs: 1000 }).then(function (release) {
+              return releaseUrl(release, button.dataset.copyPlatform, button.dataset.copyRoute);
+            });
+          } else {
+            valuePromise = Promise.resolve(button.dataset.copy || '');
+          }
+          valuePromise.catch(function () { return null; }).then(function (value) {
+            if (isReleaseLink) button.classList.remove('is-resolving');
+            if (!value) {
+              showToast('暂时无法获取最新下载链接，请稍后重试');
+              return;
+            }
+            return copyText(value).then(function (ok) {
+              button.classList.toggle('is-copied', ok);
+              if (label) label.textContent = ok ? '已复制' : '复制失败';
+              button.setAttribute('title', ok ? '已复制' : '复制失败，请手动复制');
+              showToast(ok ? (button.dataset.copyDone || '已复制到剪贴板') : '复制失败，请手动选择后复制');
+              window.clearTimeout(resetTimer);
+              resetTimer = window.setTimeout(function () {
+                button.classList.remove('is-copied');
+                if (label) label.textContent = originalLabel;
+                if (originalTitle === null) button.removeAttribute('title'); else button.setAttribute('title', originalTitle);
+              }, 1800);
+            });
+          });
+        });
+      });
+
+      downloadLinks.forEach(function (link) {
+        link.addEventListener('click', function (event) {
+          if (event.defaultPrevented || event.button !== 0) return;
+          if (releaseIsFresh() && releaseState.data && link.dataset.releaseTag === releaseState.data.tag) return;
+          event.preventDefault();
+          if (link.classList.contains('is-resolving')) return;
+          var wantsNewTab = event.metaKey || event.ctrlKey || event.shiftKey;
+          link.classList.add('is-resolving');
+          link.setAttribute('aria-busy', 'true');
+          refreshLatestRelease({ maxAgeMs: 0 }).then(function (release) {
+            var url = releaseUrl(release, link.dataset.platform, link.dataset.route);
+            if (wantsNewTab) {
+              var opened = null;
+              try {
+                opened = window.open(url, '_blank');
+                if (opened) opened.opener = null;
+              } catch (error) {
+                opened = null;
+              }
+              if (!opened) window.location.assign(url);
+            } else {
+              window.location.assign(url);
+            }
+          }, function () {
+            window.location.assign(RELEASE.fallbackPage);
+          }).then(function () {
+            link.classList.remove('is-resolving');
+            link.removeAttribute('aria-busy');
+          }, function () {
+            link.classList.remove('is-resolving');
+            link.removeAttribute('aria-busy');
+          });
+        });
+      });
+
+      function refreshWhenActive() {
+        if (document.hidden) return;
+        refreshLatestRelease({ maxAgeMs: RELEASE.freshMs }).catch(function () {});
+      }
+      document.addEventListener('visibilitychange', refreshWhenActive);
+      window.addEventListener('focus', refreshWhenActive);
+      refreshLatestRelease({ maxAgeMs: 0 }).catch(function () {});
+
+      var header = document.getElementById('siteHeader');
+      var progressBar = document.getElementById('progressBar');
+      var backTop = document.getElementById('backTop');
+      var mobileToc = document.getElementById('mobileToc');
+      var tocLinks = Array.prototype.slice.call(document.querySelectorAll('[data-toc]'));
+      var tocIds = [];
+      tocLinks.forEach(function (link) { if (tocIds.indexOf(link.dataset.toc) === -1) tocIds.push(link.dataset.toc); });
+      var parentIds = { mirror: 'platforms', github: 'platforms' };
+      tocIds.forEach(function (id) { if (id.indexOf('step-') === 0) parentIds[id] = 'ios'; });
+      var ticking = false;
+
+      function updateScrollUi() {
+        var y = window.scrollY || window.pageYOffset || 0;
+        var doc = document.documentElement;
+        var max = Math.max(0, doc.scrollHeight - window.innerHeight);
+        progressBar.style.transform = 'scaleX(' + (max > 0 ? Math.min(1, Math.max(0, y / max)) : 0) + ')';
+        header.classList.toggle('is-scrolled', y > 6);
+        backTop.classList.toggle('is-visible', y > 660);
+
+        var current = tocIds[0];
+        tocIds.forEach(function (id) {
+          var section = document.getElementById(id);
+          if (section && section.getBoundingClientRect().top <= 128) current = id;
+        });
+        var parent = parentIds[current] || null;
+        tocLinks.forEach(function (link) {
+          var id = link.dataset.toc;
+          var active = id === current;
+          link.classList.toggle('is-active', active);
+          if (active) link.setAttribute('aria-current', 'location'); else link.removeAttribute('aria-current');
+          if (link.classList.contains('toc-link')) link.classList.toggle('is-ancestor', id === parent);
+        });
+        ticking = false;
+      }
+
+      function requestScrollUi() {
+        if (!ticking) {
+          ticking = true;
+          window.requestAnimationFrame(updateScrollUi);
+        }
+      }
+
+      window.addEventListener('scroll', requestScrollUi, { passive: true });
+      window.addEventListener('resize', requestScrollUi);
+      updateScrollUi();
+
+      backTop.addEventListener('click', function () {
+        window.scrollTo({ top: 0, behavior: reduceMotion ? 'auto' : 'smooth' });
+      });
+
+      if (mobileToc) {
+        mobileToc.querySelectorAll('a').forEach(function (link) {
+          link.addEventListener('click', function () { mobileToc.open = false; });
+        });
+      }
+
+      var internalLinks = document.querySelectorAll('a[href^="#"]');
+      internalLinks.forEach(function (link) {
+        link.addEventListener('click', function () {
+          var hash = link.getAttribute('href');
+          if (hash && hash.length > 1) {
+            var target = document.getElementById(hash.slice(1));
+            if (target) history.replaceState(null, '', hash);
+          }
+        });
+      });
+    })();
+  </script>
+</body>
+</html>
