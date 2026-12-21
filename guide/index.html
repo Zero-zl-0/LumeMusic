@@ -11,7 +11,7 @@
   <meta property="og:locale" content="zh_CN">
   <meta property="og:title" content="快速开始 · LumeMusic">
   <meta property="og:description" content="从选择安装包到完成 iOS 侧载，跟着步骤，把 LumeMusic 装进你的设备。">
-  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; font-src 'self'; connect-src 'self'; base-uri 'self'; form-action 'none'; object-src 'none'">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; font-src 'self'; connect-src 'self' https://api.github.com; base-uri 'self'; form-action 'none'; object-src 'none'">
   <title>快速开始 · LumeMusic</title>
   <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Cdefs%3E%3ClinearGradient id='g' x2='1' y2='1'%3E%3Cstop stop-color='%23acdaff'/%3E%3Cstop offset='.5' stop-color='%239187ff'/%3E%3Cstop offset='1' stop-color='%23c389f3'/%3E%3C/linearGradient%3E%3C/defs%3E%3Crect width='64' height='64' rx='18' fill='url(%23g)'/%3E%3Cpath d='M13 28v9m9-17v24m10-32v40m10-30v20m9-15v10' fill='none' stroke='white' stroke-width='5' stroke-linecap='round'/%3E%3C/svg%3E">
   <script>
@@ -542,6 +542,12 @@
     .section-kicker { margin-bottom: 4px; color: var(--subtle); font-size: 0.68rem; line-height: 1.5; font-weight: 700; letter-spacing: 0.16em; text-transform: uppercase; }
     .section-head h2 { color: var(--text); font-family: var(--font-display); font-size: clamp(1.65rem, 3vw, 2.15rem); line-height: 1.32; font-weight: 750; letter-spacing: -0.025em; }
     .section-desc { margin-top: 9px; color: var(--muted); font-size: 0.94rem; line-height: 1.8; }
+    .release-status { display: inline-flex; align-items: center; gap: 7px; margin-top: 10px; padding: 4px 10px; border: 1px solid var(--accent-border); border-radius: 999px; background: var(--accent-soft); color: var(--accent); font-size: 0.72rem; line-height: 1.55; font-weight: 600; letter-spacing: 0.005em; }
+    .release-dot { width: 6px; height: 6px; flex: none; border-radius: 50%; background: var(--green); box-shadow: 0 0 0 3px var(--green-bg); }
+    .release-status.is-loading .release-dot { background: var(--accent); box-shadow: 0 0 0 3px var(--accent-soft); animation: release-pulse 1s ease-in-out infinite alternate; }
+    .release-status.is-stale { color: var(--amber); border-color: var(--amber-border); background: var(--amber-bg); }
+    .release-status.is-stale .release-dot { background: var(--amber); box-shadow: 0 0 0 3px var(--amber-bg); animation: none; }
+    @keyframes release-pulse { from { opacity: 0.35; transform: scale(0.75); } to { opacity: 1; transform: scale(1); } }
 
     /* Download cards */
     .download-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 18px; align-items: stretch; }
@@ -562,6 +568,8 @@
     .download-link { flex: 1; min-width: 0; display: flex; align-items: center; gap: 10px; padding: 10px 11px; border: 1px solid var(--border); border-radius: 14px; background: var(--row-bg); text-decoration: none; transition: background-color 0.2s ease, border-color 0.2s ease, transform 0.2s ease, box-shadow 0.2s ease; }
     .download-link:hover { transform: translateY(-1px); background: var(--row-bg-hover); border-color: var(--accent-border); box-shadow: 0 6px 16px rgba(44, 34, 116, 0.09); }
     .download-link:active { transform: translateY(0); }
+    .download-link.is-resolving { cursor: progress; opacity: 0.68; }
+    .download-link.is-resolving .download-action .icon { animation: spin 0.9s linear infinite; }
     .os-icon { width: 36px; height: 36px; flex: none; display: grid; place-items: center; border: 1px solid transparent; border-radius: 11px; }
     .os-icon .icon { width: 18px; height: 18px; stroke: none; }
     .os-windows { color: var(--win-fg); background: var(--win-bg); border-color: var(--win-border); }
@@ -575,6 +583,7 @@
     .download-link:hover .download-action .icon { transform: translateY(2px); }
     .copy-btn { width: 39px; flex: none; display: grid; place-items: center; padding: 0; border: 1px solid var(--border); border-radius: 14px; background: var(--row-bg); color: var(--subtle); transition: color 0.2s ease, background-color 0.2s ease, border-color 0.2s ease; }
     .copy-btn:hover { color: var(--text); background: var(--surface-soft-hover); border-color: var(--border-strong); }
+    .copy-btn.is-resolving { opacity: 0.5; }
     .copy-btn .icon { width: 16px; height: 16px; }
     .copy-btn .icon-check, .copy-command .icon-check { display: none; }
     .copy-btn.is-copied, .copy-command.is-copied { color: var(--green); border-color: var(--green-border); }
@@ -901,7 +910,7 @@
           <div class="deck">
             <div class="deck-top">
               <span class="deck-brand"><span class="deck-brand-mark"><svg viewBox="0 0 64 64"><use href="#i-wave"/></svg></span>LUME MUSIC</span>
-              <span class="deck-version">v0.5.2</span>
+              <span class="deck-version" data-release-version>最新版</span>
             </div>
             <div class="disc-wrap">
               <div class="disc"><div class="disc-label"><svg class="icon" viewBox="0 0 64 64"><use href="#i-wave"/></svg></div></div>
@@ -973,7 +982,8 @@
               <div>
                 <p class="section-kicker">Install platforms</p>
                 <h2 id="platforms-title">一、选择安装平台</h2>
-                <p class="section-desc">两种下载线路，三个平台。请按你的设备选择安装包。</p>
+                <p class="section-desc">两种下载线路，三个平台。下载链接会自动定位到最新版本。</p>
+                <p class="release-status" id="releaseStatus" role="status" aria-live="polite"><span class="release-dot" aria-hidden="true"></span><span id="releaseStatusText">下载时自动定位最新版本</span></p>
               </div>
             </div>
 
@@ -989,32 +999,32 @@
                 </div>
                 <div class="download-list">
                   <div class="download-row">
-                    <a class="download-link" href="https://gh-proxy.com/https://github.com/Zero-zl-0/LumeMusic/releases/download/v0.5.2/LumeMusic_0.5.2_x64-setup.exe" target="_blank" rel="noopener noreferrer">
+                    <a class="download-link" href="https://github.com/Zero-zl-0/LumeMusic/releases/latest" data-platform="windows" data-route="mirror">
                       <span class="os-icon os-windows" aria-hidden="true"><svg class="icon" viewBox="0 0 24 24"><use href="#i-windows"/></svg></span>
                       <span class="download-text"><span class="download-os">Windows 端</span><span class="download-file">x64 安装包</span></span>
                       <span class="download-action"><span class="action-label">下载</span><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-download"/></svg></span>
                     </a>
-                    <button class="copy-btn" type="button" data-copy="https://gh-proxy.com/https://github.com/Zero-zl-0/LumeMusic/releases/download/v0.5.2/LumeMusic_0.5.2_x64-setup.exe" data-copy-done="Windows 镜像下载链接已复制" aria-label="复制 Windows 国内镜像下载链接" title="复制下载链接">
+                    <button class="copy-btn" type="button" data-copy-platform="windows" data-copy-route="mirror" data-copy-done="Windows 镜像下载链接已复制" aria-label="复制 Windows 国内镜像下载链接" title="复制下载链接">
                       <svg class="icon icon-copy" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-copy"/></svg><svg class="icon icon-check" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-check"/></svg>
                     </button>
                   </div>
                   <div class="download-row">
-                    <a class="download-link" href="https://gh-proxy.com/https://github.com/Zero-zl-0/LumeMusic/releases/download/v0.5.2/LumeMusic_0.5.2_android.apk" target="_blank" rel="noopener noreferrer">
+                    <a class="download-link" href="https://github.com/Zero-zl-0/LumeMusic/releases/latest" data-platform="android" data-route="mirror">
                       <span class="os-icon os-android" aria-hidden="true"><svg class="icon" viewBox="0 0 24 24"><use href="#i-android"/></svg></span>
                       <span class="download-text"><span class="download-os">Android 端</span><span class="download-file">APK 安装包</span></span>
                       <span class="download-action"><span class="action-label">下载</span><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-download"/></svg></span>
                     </a>
-                    <button class="copy-btn" type="button" data-copy="https://gh-proxy.com/https://github.com/Zero-zl-0/LumeMusic/releases/download/v0.5.2/LumeMusic_0.5.2_android.apk" data-copy-done="Android 镜像下载链接已复制" aria-label="复制 Android 国内镜像下载链接" title="复制下载链接">
+                    <button class="copy-btn" type="button" data-copy-platform="android" data-copy-route="mirror" data-copy-done="Android 镜像下载链接已复制" aria-label="复制 Android 国内镜像下载链接" title="复制下载链接">
                       <svg class="icon icon-copy" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-copy"/></svg><svg class="icon icon-check" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-check"/></svg>
                     </button>
                   </div>
                   <div class="download-row">
-                    <a class="download-link" href="https://gh-proxy.com/https://github.com/Zero-zl-0/LumeMusic/releases/download/v0.5.2/LumeMusic_0.5.2_ios.ipa" target="_blank" rel="noopener noreferrer">
+                    <a class="download-link" href="https://github.com/Zero-zl-0/LumeMusic/releases/latest" data-platform="ios" data-route="mirror">
                       <span class="os-icon os-ios" aria-hidden="true"><svg class="icon" viewBox="0 0 24 24"><use href="#i-apple"/></svg></span>
                       <span class="download-text"><span class="download-os">iOS 端需要侧载</span><span class="download-file">IPA 安装包</span></span>
                       <span class="download-action"><span class="action-label">下载</span><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-download"/></svg></span>
                     </a>
-                    <button class="copy-btn" type="button" data-copy="https://gh-proxy.com/https://github.com/Zero-zl-0/LumeMusic/releases/download/v0.5.2/LumeMusic_0.5.2_ios.ipa" data-copy-done="iOS 镜像下载链接已复制" aria-label="复制 iOS 国内镜像下载链接" title="复制下载链接">
+                    <button class="copy-btn" type="button" data-copy-platform="ios" data-copy-route="mirror" data-copy-done="iOS 镜像下载链接已复制" aria-label="复制 iOS 国内镜像下载链接" title="复制下载链接">
                       <svg class="icon icon-copy" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-copy"/></svg><svg class="icon icon-check" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-check"/></svg>
                     </button>
                   </div>
@@ -1031,32 +1041,32 @@
                 </div>
                 <div class="download-list">
                   <div class="download-row">
-                    <a class="download-link" href="https://github.com/Zero-zl-0/LumeMusic/releases/download/v0.5.2/LumeMusic_0.5.2_x64-setup.exe" target="_blank" rel="noopener noreferrer">
+                    <a class="download-link" href="https://github.com/Zero-zl-0/LumeMusic/releases/latest" data-platform="windows" data-route="official">
                       <span class="os-icon os-windows" aria-hidden="true"><svg class="icon" viewBox="0 0 24 24"><use href="#i-windows"/></svg></span>
                       <span class="download-text"><span class="download-os">Windows 端</span><span class="download-file">x64 安装包</span></span>
                       <span class="download-action"><span class="action-label">下载</span><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-download"/></svg></span>
                     </a>
-                    <button class="copy-btn" type="button" data-copy="https://github.com/Zero-zl-0/LumeMusic/releases/download/v0.5.2/LumeMusic_0.5.2_x64-setup.exe" data-copy-done="Windows 官方下载链接已复制" aria-label="复制 Windows GitHub 下载链接" title="复制下载链接">
+                    <button class="copy-btn" type="button" data-copy-platform="windows" data-copy-route="official" data-copy-done="Windows 官方下载链接已复制" aria-label="复制 Windows GitHub 下载链接" title="复制下载链接">
                       <svg class="icon icon-copy" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-copy"/></svg><svg class="icon icon-check" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-check"/></svg>
                     </button>
                   </div>
                   <div class="download-row">
-                    <a class="download-link" href="https://github.com/Zero-zl-0/LumeMusic/releases/download/v0.5.2/LumeMusic_0.5.2_android.apk" target="_blank" rel="noopener noreferrer">
+                    <a class="download-link" href="https://github.com/Zero-zl-0/LumeMusic/releases/latest" data-platform="android" data-route="official">
                       <span class="os-icon os-android" aria-hidden="true"><svg class="icon" viewBox="0 0 24 24"><use href="#i-android"/></svg></span>
                       <span class="download-text"><span class="download-os">Android 端</span><span class="download-file">APK 安装包</span></span>
                       <span class="download-action"><span class="action-label">下载</span><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-download"/></svg></span>
                     </a>
-                    <button class="copy-btn" type="button" data-copy="https://github.com/Zero-zl-0/LumeMusic/releases/download/v0.5.2/LumeMusic_0.5.2_android.apk" data-copy-done="Android 官方下载链接已复制" aria-label="复制 Android GitHub 下载链接" title="复制下载链接">
+                    <button class="copy-btn" type="button" data-copy-platform="android" data-copy-route="official" data-copy-done="Android 官方下载链接已复制" aria-label="复制 Android GitHub 下载链接" title="复制下载链接">
                       <svg class="icon icon-copy" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-copy"/></svg><svg class="icon icon-check" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-check"/></svg>
                     </button>
                   </div>
                   <div class="download-row">
-                    <a class="download-link" href="https://github.com/Zero-zl-0/LumeMusic/releases/download/v0.5.2/LumeMusic_0.5.2_ios.ipa" target="_blank" rel="noopener noreferrer">
+                    <a class="download-link" href="https://github.com/Zero-zl-0/LumeMusic/releases/latest" data-platform="ios" data-route="official">
                       <span class="os-icon os-ios" aria-hidden="true"><svg class="icon" viewBox="0 0 24 24"><use href="#i-apple"/></svg></span>
                       <span class="download-text"><span class="download-os">iOS 端需要侧载</span><span class="download-file">IPA 安装包</span></span>
                       <span class="download-action"><span class="action-label">下载</span><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-download"/></svg></span>
                     </a>
-                    <button class="copy-btn" type="button" data-copy="https://github.com/Zero-zl-0/LumeMusic/releases/download/v0.5.2/LumeMusic_0.5.2_ios.ipa" data-copy-done="iOS 官方下载链接已复制" aria-label="复制 iOS GitHub 下载链接" title="复制下载链接">
+                    <button class="copy-btn" type="button" data-copy-platform="ios" data-copy-route="official" data-copy-done="iOS 官方下载链接已复制" aria-label="复制 iOS GitHub 下载链接" title="复制下载链接">
                       <svg class="icon icon-copy" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-copy"/></svg><svg class="icon icon-check" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-check"/></svg>
                     </button>
                   </div>
@@ -1237,7 +1247,7 @@
         <span class="brand-name">Lume<span>Music</span></span>
       </a>
       <p class="footer-note">内容来自 LumeMusic《快速开始》原始文档；完整保留原文信息，仅规范英文大小写、间距与明显笔误。</p>
-      <p class="footer-copy">快速开始 · v0.5.2</p>
+      <p class="footer-copy">快速开始 · <span data-release-version>最新版</span></p>
     </div>
   </footer>
 
@@ -1285,6 +1295,146 @@
         toastTimer = window.setTimeout(function () { toast.classList.remove('is-visible'); }, 2100);
       }
 
+      var RELEASE = {
+        repo: 'Zero-zl-0/LumeMusic',
+        api: 'https://api.github.com/repos/Zero-zl-0/LumeMusic/releases/latest',
+        manifest: './latest-release.json',
+        mirrorPrefix: 'https://gh-proxy.com/',
+        fallbackPage: 'https://github.com/Zero-zl-0/LumeMusic/releases/latest',
+        assetRules: { windows: /_x64-setup\.exe$/i, android: /\.apk$/i, ios: /\.ipa$/i },
+        freshMs: 2500,
+        timeoutMs: 4500
+      };
+      var releaseState = { data: null, checkedAt: 0, pending: null };
+      var releaseStatus = document.getElementById('releaseStatus');
+      var releaseStatusText = document.getElementById('releaseStatusText');
+      var releaseVersionNodes = Array.prototype.slice.call(document.querySelectorAll('[data-release-version]'));
+      var downloadLinks = Array.prototype.slice.call(document.querySelectorAll('a.download-link[data-platform]'));
+      var releaseCopyButtons = Array.prototype.slice.call(document.querySelectorAll('button.copy-btn[data-copy-platform]'));
+
+      function setReleaseStatus(mode, message) {
+        if (!releaseStatus || !releaseStatusText) return;
+        releaseStatus.classList.toggle('is-loading', mode === 'loading');
+        releaseStatus.classList.toggle('is-stale', mode === 'stale' || mode === 'error');
+        releaseStatusText.textContent = message;
+      }
+
+      function isSafePathPart(value) {
+        return typeof value === 'string' && /^[A-Za-z0-9][A-Za-z0-9._-]*$/.test(value);
+      }
+
+      function normalizeRelease(payload) {
+        if (!payload || typeof payload !== 'object' || payload.draft || payload.prerelease) {
+          throw new Error('Invalid latest release payload');
+        }
+        var tag = payload.tag || payload.tag_name;
+        if (!isSafePathPart(tag)) throw new Error('Invalid release tag');
+        var assets = {};
+        Object.keys(RELEASE.assetRules).forEach(function (platform) {
+          var rule = RELEASE.assetRules[platform];
+          var name = null;
+          if (Array.isArray(payload.assets)) {
+            payload.assets.forEach(function (asset) {
+              if (!name && asset && typeof asset.name === 'string' && rule.test(asset.name)) name = asset.name;
+            });
+          } else if (payload.assets && payload.assets[platform]) {
+            name = payload.assets[platform].name;
+          }
+          if (!isSafePathPart(name) || !rule.test(name)) throw new Error('Missing release asset: ' + platform);
+          assets[platform] = {
+            name: name,
+            github: 'https://github.com/' + RELEASE.repo + '/releases/download/' + encodeURIComponent(tag) + '/' + encodeURIComponent(name)
+          };
+        });
+        return { tag: tag, assets: assets };
+      }
+
+      function releaseUrl(release, platform, route) {
+        var asset = release && release.assets ? release.assets[platform] : null;
+        if (!asset) return RELEASE.fallbackPage;
+        return route === 'mirror' ? RELEASE.mirrorPrefix + asset.github : asset.github;
+      }
+
+      function fetchReleaseJson(url) {
+        var controller = typeof AbortController !== 'undefined' ? new AbortController() : null;
+        var timer = null;
+        var options = {
+          cache: 'no-store',
+          credentials: 'omit',
+          headers: { 'Accept': 'application/vnd.github+json' }
+        };
+        if (controller) {
+          options.signal = controller.signal;
+          timer = window.setTimeout(function () { controller.abort(); }, RELEASE.timeoutMs);
+        }
+        return window.fetch(url, options).then(function (response) {
+          if (timer) window.clearTimeout(timer);
+          if (!response.ok) throw new Error('HTTP ' + response.status);
+          return response.json();
+        }, function (error) {
+          if (timer) window.clearTimeout(timer);
+          throw error;
+        });
+      }
+
+      function applyRelease(release) {
+        releaseState.data = release;
+        releaseVersionNodes.forEach(function (node) { node.textContent = release.tag; });
+        downloadLinks.forEach(function (link) {
+          link.href = releaseUrl(release, link.dataset.platform, link.dataset.route);
+          link.dataset.releaseTag = release.tag;
+          link.removeAttribute('aria-busy');
+          link.classList.remove('is-resolving');
+        });
+        releaseCopyButtons.forEach(function (button) {
+          button.dataset.copy = releaseUrl(release, button.dataset.copyPlatform, button.dataset.copyRoute);
+          button.classList.remove('is-resolving');
+        });
+        setReleaseStatus('ready', '已定位最新版本 ' + release.tag);
+      }
+
+      function refreshLatestRelease(options) {
+        options = options || {};
+        var maxAgeMs = typeof options.maxAgeMs === 'number' ? options.maxAgeMs : 0;
+        if (releaseState.data && Date.now() - releaseState.checkedAt <= maxAgeMs) {
+          return Promise.resolve(releaseState.data);
+        }
+        if (releaseState.pending) return releaseState.pending;
+        setReleaseStatus('loading', '正在确认最新版本…');
+        var request = fetchReleaseJson(RELEASE.api + '?t=' + Date.now())
+          .then(normalizeRelease)
+          .then(function (release) { return { release: release, stale: false }; }, function () {
+            return fetchReleaseJson(RELEASE.manifest + '?t=' + Date.now())
+              .then(normalizeRelease)
+              .then(function (release) { return { release: release, stale: false }; });
+          })
+          .catch(function () {
+            if (releaseState.data) return { release: releaseState.data, stale: true };
+            throw new Error('Latest release unavailable');
+          });
+        releaseState.pending = request.then(function (result) {
+          releaseState.checkedAt = Date.now();
+          if (result.stale) {
+            setReleaseStatus('stale', '暂时无法刷新版本，继续使用 ' + result.release.tag);
+          } else {
+            applyRelease(result.release);
+          }
+          return result.release;
+        }).then(function (release) {
+          releaseState.pending = null;
+          return release;
+        }, function (error) {
+          releaseState.pending = null;
+          setReleaseStatus('error', '暂时无法确认最新版本，点击下载将前往 Releases');
+          throw error;
+        });
+        return releaseState.pending;
+      }
+
+      function releaseIsFresh() {
+        return !!releaseState.data && Date.now() - releaseState.checkedAt <= RELEASE.freshMs;
+      }
+
       function fallbackCopy(text) {
         var area = document.createElement('textarea');
         area.value = text;
@@ -1309,27 +1459,88 @@
         return Promise.resolve(fallbackCopy(text));
       }
 
-      var copyButtons = Array.prototype.slice.call(document.querySelectorAll('[data-copy]'));
+      var copyButtons = Array.prototype.slice.call(document.querySelectorAll('[data-copy], [data-copy-platform]'));
       copyButtons.forEach(function (button) {
         var label = button.querySelector('.copy-label');
         var originalLabel = label ? label.textContent : '';
         var originalTitle = button.getAttribute('title');
         var resetTimer;
         button.addEventListener('click', function () {
-          copyText(button.dataset.copy).then(function (ok) {
-            button.classList.toggle('is-copied', ok);
-            if (label) label.textContent = ok ? '已复制' : '复制失败';
-            button.setAttribute('title', ok ? '已复制' : '复制失败，请手动复制');
-            showToast(ok ? (button.dataset.copyDone || '已复制到剪贴板') : '复制失败，请手动选择后复制');
-            window.clearTimeout(resetTimer);
-            resetTimer = window.setTimeout(function () {
-              button.classList.remove('is-copied');
-              if (label) label.textContent = originalLabel;
-              if (originalTitle === null) button.removeAttribute('title'); else button.setAttribute('title', originalTitle);
-            }, 1800);
+          var isReleaseLink = !!button.dataset.copyPlatform;
+          if (isReleaseLink && button.classList.contains('is-resolving')) return;
+          var valuePromise;
+          if (isReleaseLink) {
+            button.classList.add('is-resolving');
+            valuePromise = refreshLatestRelease({ maxAgeMs: 1000 }).then(function (release) {
+              return releaseUrl(release, button.dataset.copyPlatform, button.dataset.copyRoute);
+            });
+          } else {
+            valuePromise = Promise.resolve(button.dataset.copy || '');
+          }
+          valuePromise.catch(function () { return null; }).then(function (value) {
+            if (isReleaseLink) button.classList.remove('is-resolving');
+            if (!value) {
+              showToast('暂时无法获取最新下载链接，请稍后重试');
+              return;
+            }
+            return copyText(value).then(function (ok) {
+              button.classList.toggle('is-copied', ok);
+              if (label) label.textContent = ok ? '已复制' : '复制失败';
+              button.setAttribute('title', ok ? '已复制' : '复制失败，请手动复制');
+              showToast(ok ? (button.dataset.copyDone || '已复制到剪贴板') : '复制失败，请手动选择后复制');
+              window.clearTimeout(resetTimer);
+              resetTimer = window.setTimeout(function () {
+                button.classList.remove('is-copied');
+                if (label) label.textContent = originalLabel;
+                if (originalTitle === null) button.removeAttribute('title'); else button.setAttribute('title', originalTitle);
+              }, 1800);
+            });
           });
         });
       });
+
+      downloadLinks.forEach(function (link) {
+        link.addEventListener('click', function (event) {
+          if (event.defaultPrevented || event.button !== 0) return;
+          if (releaseIsFresh() && releaseState.data && link.dataset.releaseTag === releaseState.data.tag) return;
+          event.preventDefault();
+          if (link.classList.contains('is-resolving')) return;
+          var wantsNewTab = event.metaKey || event.ctrlKey || event.shiftKey;
+          link.classList.add('is-resolving');
+          link.setAttribute('aria-busy', 'true');
+          refreshLatestRelease({ maxAgeMs: 0 }).then(function (release) {
+            var url = releaseUrl(release, link.dataset.platform, link.dataset.route);
+            if (wantsNewTab) {
+              var opened = null;
+              try {
+                opened = window.open(url, '_blank');
+                if (opened) opened.opener = null;
+              } catch (error) {
+                opened = null;
+              }
+              if (!opened) window.location.assign(url);
+            } else {
+              window.location.assign(url);
+            }
+          }, function () {
+            window.location.assign(RELEASE.fallbackPage);
+          }).then(function () {
+            link.classList.remove('is-resolving');
+            link.removeAttribute('aria-busy');
+          }, function () {
+            link.classList.remove('is-resolving');
+            link.removeAttribute('aria-busy');
+          });
+        });
+      });
+
+      function refreshWhenActive() {
+        if (document.hidden) return;
+        refreshLatestRelease({ maxAgeMs: RELEASE.freshMs }).catch(function () {});
+      }
+      document.addEventListener('visibilitychange', refreshWhenActive);
+      window.addEventListener('focus', refreshWhenActive);
+      refreshLatestRelease({ maxAgeMs: 0 }).catch(function () {});
 
       var header = document.getElementById('siteHeader');
       var progressBar = document.getElementById('progressBar');
