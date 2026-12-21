@@ -53,7 +53,14 @@ describe('Android 更新', () => {
     })
   })
 
-  it('检查到新版本后按当前更新源自动下载并安装', async () => {
+  it('手动检查允许先查看更新内容，即使启动时启用了自动安装', async () => {
+    mocks.checkUpdate.mockResolvedValue({ ...info, notes: '更新内容' })
+    await checkForUpdate(true)
+    expect(useUpdate.getState()).toMatchObject({ open: true, info: { notes: '更新内容' } })
+    expect(mocks.downloadUpdate).not.toHaveBeenCalled()
+  })
+
+  it('启动时检查到新版本后按当前更新源自动下载并安装', async () => {
     mocks.checkUpdate.mockResolvedValue(info)
     mocks.downloadUpdate.mockResolvedValueOnce({
       version: '0.4.3',

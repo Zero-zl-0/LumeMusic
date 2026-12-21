@@ -123,7 +123,8 @@ pub fn run() {
             mobile::update_download,
             mobile::update_install,
             mobile::playback_state,
-            mobile::ios_audio,
+            mobile::mobile_audio,
+            mobile::open_playback_settings,
             mobile::lyric_state
         ]);
     #[cfg(desktop)]

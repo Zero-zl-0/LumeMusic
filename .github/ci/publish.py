@@ -21,6 +21,18 @@ def version(tag):
     return tuple(map(int, tag[1:].split(".")))
 
 
+def release_notes(tag):
+    """Use the version section produced by tools/release.ps1, never a different release."""
+    readme = Path("release-source/README.md")
+    if not readme.is_file():
+        return ""
+    for section in re.split(r"^##[ \t]+", readme.read_text(encoding="utf-8"), flags=re.M)[1:]:
+        heading, _, body = section.partition("\n")
+        if heading.split(maxsplit=1)[:1] == [tag[1:]]:
+            return body.strip()
+    return ""
+
+
 def publish():
     tag = os.environ["TAG"]
     current = version(tag)
@@ -68,11 +80,17 @@ def publish():
         latest is None or current >= version(latest)
     )
     if not existing:
+        changes = release_notes(tag)
+        notes = f"## 更新内容\n\n{changes}\n\n" if changes else ""
+        notes += (
+            "## 安装说明\n\n"
+            "请在 Assets 中下载对应平台的安装包。Windows 使用 .exe，Android 使用 .apk，iOS 使用 .ipa。"
+            "未签名的 iOS IPA 需要自签后才能安装到真机。"
+            "可在「设置 → 版本与关于」或更新弹窗中切换到 GitHub 镜像。"
+            "缺少的平台将在构建成功后补发。"
+        )
         gh("create", tag, "--draft", "--verify-tag", "--title", f"LumeMusic {tag}",
-           "--generate-notes", "--notes",
-           "请在 Assets 中下载对应平台的安装包。Windows 使用 .exe，Android 使用 .apk，iOS 使用 .ipa。"
-           "未签名的 iOS IPA 需要自签后才能安装到真机；在应用内「设置 → 版本与关于」或更新弹窗中可切换「GitHub 镜像」更新源。"
-           "缺少的平台将在构建成功后补发。")
+           "--generate-notes", "--notes", notes)
     if files:
         gh("upload", tag, *map(str, files.values()))
     gh("upload", tag, str(sums), "--clobber")

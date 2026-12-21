@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
 const state = vi.hoisted(() => ({ contexts: 0 }))
-vi.mock('../src/adapters/platform', () => ({ ios: true }))
+vi.mock('../src/adapters/platform', () => ({ ios: true, mobile: true }))
 
 import { AudioOutput } from '../src/adapters/audio'
 

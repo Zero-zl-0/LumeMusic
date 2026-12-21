@@ -101,7 +101,7 @@ struct Release {
     #[serde(default)]
     tag_name: String,
     #[serde(default)]
-    body: String,
+    body: Option<String>,
     #[serde(default)]
     html_url: String,
     #[serde(default)]
@@ -533,7 +533,7 @@ pub(crate) async fn check_info(source: Source) -> Result<UpdateInfo, String> {
         current,
         latest,
         available,
-        notes: release.body.chars().take(4000).collect(),
+        notes: release.body.unwrap_or_default().chars().take(65_536).collect(),
         url: if release.html_url.is_empty() {
             format!("https://github.com/{REPOSITORY}/releases")
         } else {

@@ -276,6 +276,17 @@ jobs:
           sparse-checkout: .github/ci
           persist-credentials: false
 
+      # A manual dispatch can run from a different branch than the release.
+      # Read the tagged notes but keep the publishing code from this workflow.
+      - name: 读取发布标签对应的更新内容
+        uses: actions/checkout@v7
+        with:
+          ref: refs/tags/${{ env.TAG }}
+          path: release-source
+          sparse-checkout: /README.md
+          sparse-checkout-cone-mode: false
+          persist-credentials: false
+
       - uses: actions/download-artifact@v8
         if: ${{ !cancelled() && needs.windows.result == 'success' }}
         with:

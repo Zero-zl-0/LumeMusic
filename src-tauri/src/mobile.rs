@@ -47,7 +47,10 @@ pub fn extras_plugin() -> TauriPlugin<tauri::Wry, ()> {
 
 async fn call(extras: &MobileExtras, command: &str, payload: Value) -> Result<String, String> {
     let (limit, timeout) = if command == "audioCommand" {
-        (8, "原生音频响应超时")
+        (
+            if cfg!(target_os = "android") { 15 } else { 8 },
+            "原生音频响应超时",
+        )
     } else {
         (40, "平台网页响应超时")
     };
@@ -458,6 +461,10 @@ pub struct AudioCommand {
     volume: Option<f64>,
     fade: Option<f64>,
     looping: Option<bool>,
+    track_json: Option<String>,
+    #[cfg(target_os = "android")]
+    #[serde(skip_serializing)]
+    whole: Option<bool>,
     #[serde(skip_serializing)]
     url: Option<String>,
     #[serde(skip_serializing)]
@@ -466,10 +473,10 @@ pub struct AudioCommand {
     offset: Option<u64>,
 }
 
-// Only Rust creates file paths. Swift maps the completed file into its
-// decoder before the temporary directory entry is removed.
+// Only Rust creates temporary paths. The native decoder retains its own
+// file descriptor (Android) or mapped data (iOS) after preparation.
 #[tauri::command]
-pub async fn ios_audio(
+pub async fn mobile_audio(
     window: tauri::WebviewWindow,
     extras: State<'_, MobileExtras>,
     requests: State<'_, crate::http_proxy::Requests>,
@@ -478,13 +485,47 @@ pub async fn ios_audio(
     use base64::{engine::general_purpose::STANDARD, Engine};
     use tokio::io::AsyncWriteExt;
 
-    if !cfg!(target_os = "ios") || window.label() != "main" {
-        return Err("仅限 iOS 主窗口".into());
+    if window.label() != "main" {
+        return Err("仅限主窗口".into());
     }
     if command.id.len() != 32 || !command.id.bytes().all(|c| c.is_ascii_hexdigit()) {
         return Err("音频标识无效".into());
     }
-    let path = std::env::temp_dir().join(format!("lume-audio-{}", command.id));
+    if command
+        .track_json
+        .as_ref()
+        .is_some_and(|s| s.len() > 6_000_000)
+    {
+        return Err("播放信息过大".into());
+    }
+    if !matches!(command.action.as_str(), "append" | "prepare" | "release") {
+        let result = call(&extras, "audioCommand", json!(&command)).await?;
+        return serde_json::from_str(&result).map_err(|_| "原生音频状态格式异常".into());
+    }
+    #[cfg(target_os = "android")]
+    if command.action == "prepare" && command.whole != Some(true) {
+        if let Some(url) = command.url.take() {
+            use crate::playback::android;
+            let size = requests
+                .run(Some(command.id.clone()), android::open(&command.id, url))
+                .await?;
+            let mut payload = json!(&command);
+            payload["size"] = json!(size);
+            let result = call(&extras, "audioCommand", payload).await;
+            if result.is_err() {
+                android::close(&command.id);
+            }
+            return result.map(|_| Value::Null);
+        }
+    }
+    #[cfg(target_os = "android")]
+    let dir = window
+        .path()
+        .app_cache_dir()
+        .map_err(|_| "无法打开音频缓存")?;
+    #[cfg(target_os = "ios")]
+    let dir = std::env::temp_dir();
+    let path = dir.join(format!("lume-audio-{}", command.id));
     if command.action == "append" {
         let offset = command.offset.ok_or("缺少音频位置")?;
         let chunk = command
@@ -540,6 +581,16 @@ pub struct PlaybackDetails {
     duration: f64,
     rate: f64,
     artwork: Option<String>,
+}
+
+#[tauri::command]
+pub async fn open_playback_settings(extras: State<'_, MobileExtras>) -> Result<(), String> {
+    if !cfg!(target_os = "android") {
+        return Err("仅支持 Android".into());
+    }
+    call_value(&extras, "openPlaybackSettings", json!({}))
+        .await
+        .map(|_| ())
 }
 
 #[tauri::command]

@@ -81,6 +81,9 @@ export async function syncBackgroundPlayback(
 export async function syncLyricNotification(enabled: boolean, text: string) {
   if (mobile) await invoke('lyric_state', { text: enabled ? text : '' })
 }
+export async function openPlaybackSettings() {
+  if (mobile && !ios) await invoke('open_playback_settings')
+}
 export async function bindFrame(toTray: () => boolean) {
   if (!desktop) return () => {}
   const win = getCurrentWindow()
@@ -109,23 +112,7 @@ export async function bindMedia(controls: {
   seek: (seconds: number) => void
 }) {
   type Command = keyof typeof controls
-  let last: { action: Command; native: boolean; time: number } | undefined
-  const dispatch = (action: Command, fromNative: boolean, seconds?: number) => {
-    // WebKit and MPRemoteCommandCenter can deliver the same headset press.
-    const now = performance.now()
-    if (last && last.native !== fromNative && now - last.time < 250) {
-      const pair = [last.action, action]
-      if (
-        last.action === action ||
-        (pair.includes('toggle') && (pair.includes('play') || pair.includes('pause')))
-      )
-        return
-    }
-    last = { action, native: fromNative, time: now }
-    if (ios && (action === 'play' || action === 'pause' || action === 'toggle')) {
-      const label = action === 'play' ? '播放' : action === 'pause' ? '暂停' : '切换播放状态'
-      log('debug', 'playback', (fromNative ? '系统遥控指令 · ' : 'WebKit 媒体指令 · ') + label)
-    }
+  const dispatch = (action: Command, seconds?: number) => {
     if (action !== 'seek') controls[action]()
     else if (seconds !== undefined && Number.isFinite(seconds)) controls.seek(seconds)
   }
@@ -141,17 +128,19 @@ export async function bindMedia(controls: {
       action === 'next' ||
       action === 'seek'
     )
-      dispatch(action, true, detail?.seconds)
+      dispatch(action, detail?.seconds)
   }
-  if (ios) window.addEventListener('lume-media-command', remote)
+  // A single owner for headset presses prevents duplicate skips. On mobile,
+  // only actions that need the application queue are forwarded from native.
+  if (mobile) window.addEventListener('lume-media-command', remote)
   const boundActions: MediaSessionAction[] = []
-  if (!ios && 'mediaSession' in navigator) {
+  if (!mobile && 'mediaSession' in navigator) {
     const handlers: [MediaSessionAction, MediaSessionActionHandler][] = [
-      ['play', () => dispatch('play', false)],
-      ['pause', () => dispatch('pause', false)],
-      ['nexttrack', () => dispatch('next', false)],
-      ['previoustrack', () => dispatch('previous', false)],
-      ['seekto', (event) => dispatch('seek', false, event.seekTime)],
+      ['play', () => dispatch('play')],
+      ['pause', () => dispatch('pause')],
+      ['nexttrack', () => dispatch('next')],
+      ['previoustrack', () => dispatch('previous')],
+      ['seekto', (event) => dispatch('seek', event.seekTime)],
     ]
     for (const [action, handler] of handlers) {
       try {

@@ -1,7 +1,7 @@
 import { convertFileSrc, invoke, isTauri } from '@tauri-apps/api/core'
 import { requestId } from './request'
-import { ios, media, mediaBlob } from './platform'
-import { prepareIOS, type NativeInput, type NativeSpec } from './ios-audio'
+import { ios, mobile, media, mediaBlob } from './platform'
+import { prepareMobile, type NativeInput, type NativeSpec } from './mobile-audio'
 
 interface StreamSession {
   url: string
@@ -25,7 +25,7 @@ export async function openAudio(
   signal.throwIfAborted()
   // Track playback stages a native decoder. Raw byte consumers can still
   // request the entire file without creating a playback session.
-  if (ios && spec) return prepareIOS(url, signal, spec)
+  if (mobile && spec) return prepareMobile(url, signal, spec)
   if (ios) return media(url, false, 30000, signal)
   if (typeof window === 'undefined' || !isTauri()) return media(url, false, 16000)
   const id = requestId()

@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
-import { ios, mobile, syncBackgroundPlayback } from '../adapters/platform'
+import { mobile, syncBackgroundPlayback } from '../adapters/platform'
 import { log } from '../core/diagnostics'
-import { IOSPlayback } from '../adapters/ios-audio'
+import { MobilePlayback } from '../adapters/mobile-audio'
 import { output, state, usePlayer } from '../store'
 import { useCover, useTrackCover } from './common'
 
@@ -48,20 +48,16 @@ export function useNowPlaying() {
   const track = usePlayer((s) => s.current)
   const playing = usePlayer((s) => s.playing)
   const cover = usePlayer((s) => s.cover)
-  const resolved = useTrackCover(ios && !cover ? track : undefined, ios && playing)
-  const src = useCover(ios ? cover || resolved : undefined, ios && playing)
-  const artwork = useArtwork(ios && output.element ? src || '/mark.svg' : undefined)
+  const resolved = useTrackCover(mobile && !cover ? track : undefined, mobile && playing)
+  const src = useCover(mobile ? cover || resolved : undefined, mobile && playing)
+  const artwork = useArtwork(mobile && output.element ? src || '/mark.svg' : undefined)
 
   useEffect(() => {
     if (!mobile) return
-    if (!ios) {
-      void syncBackgroundPlayback(playing, track.title, track.artist).catch(report)
-      return
-    }
     // The native player owns the clock and controls. Only append cover art to
     // its current item; a late image must never revert a background handoff.
     const active = output.element
-    if (!(active instanceof IOSPlayback) || !artwork || state().current !== track) return
+    if (!(active instanceof MobilePlayback) || !artwork || state().current !== track) return
     void syncBackgroundPlayback(!active.paused, track.title, track.artist, {
       trackId: active.id,
       album: track.album ?? '',

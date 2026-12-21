@@ -18,6 +18,9 @@ const FIRST: usize = 128 * 1024;
 const BLOCK: usize = 512 * 1024;
 const INVALID: &str = "音频分段信息无效";
 
+#[cfg(target_os = "android")]
+pub(crate) mod android;
+
 struct Audio {
     url: String,
     len: usize,

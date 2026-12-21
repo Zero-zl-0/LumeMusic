@@ -11,6 +11,7 @@ vi.mock('@tauri-apps/api/core', () => ({
 }))
 vi.mock('../src/adapters/platform', () => ({
   ios: true,
+  mobile: true,
   media: (...args: unknown[]) => mocks.media(...args),
   mediaBlob: (bytes: ArrayBuffer) => new Blob([bytes]),
 }))

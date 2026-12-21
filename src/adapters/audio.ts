@@ -1,7 +1,7 @@
 import { log } from '../core/diagnostics'
 import { timed } from '../core/source-engine/types'
-import { ios } from './platform'
-import { IOSAudioOutput } from './ios-audio'
+import { mobile } from './platform'
+import { MobileAudioOutput } from './mobile-audio'
 import { type AudioInput, type WebInput, releaseInput } from './streaming'
 class PreviewError extends Error {}
 async function startAudio(el: HTMLAudioElement, signal: AbortSignal) {
@@ -23,7 +23,7 @@ interface Deck {
   frame?: number
 }
 export class AudioOutput {
-  private readonly nativePlayer = ios ? new IOSAudioOutput() : undefined
+  private readonly nativePlayer = mobile ? new MobileAudioOutput() : undefined
   private context?: AudioContext
   analyser?: AnalyserNode
   private active?: Deck

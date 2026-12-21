@@ -14,6 +14,7 @@ import android.os.Handler
 import android.os.Looper
 import android.os.SystemClock
 import android.provider.MediaStore
+import android.provider.Settings
 import android.view.Gravity
 import android.view.View
 import android.webkit.CookieManager
@@ -96,10 +97,21 @@ class InstallApkArgs {
 }
 
 @InvokeArg
+class ArtworkArgs {
+  var trackId: String = ""
+  var album: String = ""
+  var duration: Double = 0.0
+  var elapsed: Double = 0.0
+  var rate: Double = 1.0
+  var artwork: String? = null
+}
+
+@InvokeArg
 class PlaybackStateArgs {
   var playing: Boolean = false
   var title: String = ""
   var artist: String = ""
+  var details: ArtworkArgs? = null
 }
 
 @InvokeArg
@@ -112,10 +124,6 @@ class MobileExtrasPlugin(private val activity: Activity) : Plugin(activity) {
   private val handler = Handler(Looper.getMainLooper())
   private val views = mutableMapOf<String, PlatformView>()
   private var shown: String? = null
-  private var isPlaying = false
-  private var nowTitle = ""
-  private var nowArtist = ""
-  private var nowLyric = ""
 
   private class PlatformView(
     val platform: String,
@@ -160,6 +168,7 @@ class MobileExtrasPlugin(private val activity: Activity) : Plugin(activity) {
   override fun load(webView: WebView) {
     player = webView
     webView.post {
+      PlaybackService.attach(webView)
       backCallback.isEnabled = true
       webView.addOnLayoutChangeListener { _, _, _, _, _, _, _, _, _ -> updatePlayerInsets(webView) }
       updatePlayerInsets(webView)
@@ -608,18 +617,40 @@ class MobileExtrasPlugin(private val activity: Activity) : Plugin(activity) {
   }
 
   @Command
+  fun openPlaybackSettings(invoke: Invoke) {
+    activity.runOnUiThread {
+      try {
+        val uri = Uri.fromParts("package", activity.packageName, null)
+        activity.startActivity(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, uri))
+        invoke.resolve()
+      } catch (_: Exception) {
+        invoke.reject("请在系统设置的应用管理中选择 LumeMusic")
+      }
+    }
+  }
+
+  @Command
+  fun audioCommand(invoke: Invoke) {
+    activity.runOnUiThread {
+      try {
+        val args = invoke.parseArgs(AudioCommandArgs::class.java)
+        PlaybackService.command(activity.applicationContext, args, invoke)
+        if (args.action == "begin" && activity.hasWindowFocus()) {
+          runCatching { requestNotificationPermission() }
+        }
+      } catch (error: Exception) {
+        invoke.reject(error.message ?: "无法启动后台播放")
+      }
+    }
+  }
+
+  @Command
   fun playbackState(invoke: Invoke) {
     activity.runOnUiThread {
       try {
         val args = invoke.parseArgs(PlaybackStateArgs::class.java)
-        isPlaying = args.playing
-        nowTitle = args.title
-        nowArtist = args.artist
-        if (isPlaying) {
-          requestNotificationPermission()
-          updatePlaybackService()
-        } else {
-          activity.stopService(Intent(activity, PlaybackService::class.java))
+        args.details?.let { details ->
+          details.artwork?.let { PlaybackService.artwork(details.trackId, it) }
         }
         invoke.resolve()
       } catch (error: Exception) {
@@ -633,22 +664,12 @@ class MobileExtrasPlugin(private val activity: Activity) : Plugin(activity) {
     activity.runOnUiThread {
       try {
         val args = invoke.parseArgs(LyricStateArgs::class.java)
-        nowLyric = args.text
-        if (isPlaying) updatePlaybackService()
+        PlaybackService.updateLyrics(args.text)
         invoke.resolve()
       } catch (error: Exception) {
         invoke.reject(error.message ?: "无法更新歌词")
       }
     }
-  }
-
-  private fun updatePlaybackService() {
-    val intent = Intent(activity, PlaybackService::class.java)
-      .setAction(PlaybackService.ACTION_START)
-      .putExtra("title", nowTitle)
-      .putExtra("artist", nowArtist)
-      .putExtra("lyric", nowLyric)
-    ContextCompat.startForegroundService(activity, intent)
   }
 
   private fun requestNotificationPermission() {
@@ -669,6 +690,7 @@ class MobileExtrasPlugin(private val activity: Activity) : Plugin(activity) {
       viewport.web.destroy()
     }
     views.clear()
+    PlaybackService.detach(player)
     player = null
     backCallback.remove()
   }

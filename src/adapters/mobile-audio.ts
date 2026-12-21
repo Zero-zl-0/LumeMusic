@@ -1,7 +1,9 @@
 import { invoke } from '@tauri-apps/api/core'
 import { z } from 'zod'
 import { log } from '../core/diagnostics'
-import { type Track } from '../core/source-engine/types'
+import { message, platforms, songSchema, type Track } from '../core/source-engine/types'
+import type { PlayMode } from '../core/playback'
+import { ios, mobile } from './platform'
 import { requestId } from './request'
 
 export interface NativeSpec {
@@ -9,10 +11,11 @@ export interface NativeSpec {
   preview: boolean
   after?: string
   fade?: number
+  whole?: boolean
 }
 
 export interface NativeInput {
-  kind: 'ios'
+  kind: 'native'
   id: string
   release: () => void
 }
@@ -30,18 +33,90 @@ const snapshot = z.object({
 const issues = {
   decode: '原生音频解码中断',
   stalled: '音频播放进度未推进',
-  reset: 'iOS 音频服务已重置',
+  reset: '系统音频服务已重置',
 }
 type Snapshot = z.infer<typeof snapshot>
 type Action =
-  'prepare' | 'append' | 'release' | 'start' | 'pause' | 'resume' | 'volume' | 'seek' | 'status' | 'loop'
+  | 'begin'
+  | 'idle'
+  | 'prepare'
+  | 'append'
+  | 'release'
+  | 'start'
+  | 'pause'
+  | 'resume'
+  | 'volume'
+  | 'seek'
+  | 'status'
+  | 'loop'
+  | 'restore'
+  | 'queue'
 
 function send(action: Action, id: string, args: Record<string, unknown> = {}) {
-  return invoke<unknown>('ios_audio', { command: { action, id, ...args } })
+  return invoke<unknown>('mobile_audio', { command: { action, id, ...args } })
 }
 
 function report(error: unknown) {
-  log('warn', 'playback', 'iOS 原生播放控制失败', {}, error)
+  log('warn', 'playback', '原生播放控制失败', {}, error)
+}
+
+export function beginPlayback(title: string) {
+  // Start the foreground service during the user's gesture, before resolving
+  // remote URLs. Android can restrict service starts once the screen locks.
+  if (mobile && !ios) void send('begin', requestId(), { title }).catch(report)
+}
+
+export function cancelPlaybackStart() {
+  if (mobile && !ios) void send('idle', requestId()).catch(report)
+}
+
+export function rememberQueue(queue: Track[], mode: PlayMode) {
+  if (!mobile || ios) return
+  // Kept only in service memory for Activity recreation, never written to disk.
+  const data = JSON.stringify({ queue, mode })
+  void send('queue', requestId(), { trackJson: data.length <= 1500000 ? data : '' }).catch(report)
+}
+
+const storedTrack = songSchema.extend({
+  platform: z.enum([...platforms, 'local', 'studio']),
+  id: z.string(),
+  artist: z.string(),
+  title: z.string(),
+  cover: z.string().optional(),
+})
+
+export async function runningPlayback() {
+  if (!mobile || ios) return
+  try {
+    const raw = await send('restore', requestId())
+    if (!raw) return
+    const { state, track, queue } = z
+      .object({
+        state: snapshot,
+        track: z.string(),
+        queue: z.string(),
+      })
+      .parse(raw)
+    if (state.ended || state.problem) return
+    const item = storedTrack.parse(JSON.parse(track))
+    const saved = queue
+      ? z
+          .object({
+            queue: z.array(storedTrack),
+            mode: z.enum(['loop', 'repeat', 'shuffle']),
+          })
+          .safeParse(JSON.parse(queue))
+      : undefined
+    const input: NativeInput = {
+      kind: 'native',
+      id: state.id,
+      release: () => void send('release', state.id).catch(report),
+    }
+    const context = saved?.success ? saved.data : undefined
+    return { item, input, queue: context?.queue ?? [item], mode: context?.mode }
+  } catch (error) {
+    report(error)
+  }
 }
 
 function encodePart(blob: Blob) {
@@ -55,15 +130,19 @@ function encodePart(blob: Blob) {
 
 // Online data stays on the native side. Only IndexedDB files and generated
 // tracks need to cross IPC, in bounded chunks rather than one giant message.
-export async function prepareIOS(
+export async function prepareMobile(
   source: string | Blob,
   signal: AbortSignal,
-  { track, preview, after, fade }: NativeSpec,
+  spec: NativeSpec,
 ): Promise<NativeInput> {
+  const { track, preview, after, fade, whole } = spec
   signal.throwIfAborted()
   const id = requestId()
   const release = () => void send('release', id).catch(report)
-  const cancel = () => void invoke('cancel_request', { id }).catch(report)
+  const cancel = () => {
+    void invoke('cancel_request', { id }).catch(report)
+    if (!ios) release()
+  }
   signal.addEventListener('abort', cancel, { once: true })
   try {
     if (source instanceof Blob) {
@@ -80,6 +159,8 @@ export async function prepareIOS(
     signal.throwIfAborted()
     await send('prepare', id, {
       url: typeof source === 'string' ? source : undefined,
+      whole,
+      trackJson: ios ? undefined : JSON.stringify(track),
       after,
       fade,
       title: track.title,
@@ -89,9 +170,19 @@ export async function prepareIOS(
       preview,
     })
     signal.throwIfAborted()
-    return { kind: 'ios', id, release }
+    return { kind: 'native', id, release }
   } catch (error) {
     release()
+    signal.throwIfAborted()
+    if (
+      !ios &&
+      !whole &&
+      typeof source === 'string' &&
+      /解码|分段|原生音频响应超时|音频时长/.test(message(error))
+    ) {
+      log('warn', 'playback', 'Android 分段解码不可用，切换整首缓冲', {}, error)
+      return prepareMobile(source, signal, { ...spec, whole: true })
+    }
     throw error
   } finally {
     signal.removeEventListener('abort', cancel)
@@ -100,7 +191,7 @@ export async function prepareIOS(
 
 // Extrapolate for lyrics and the scrubber between native updates. Resync on
 // commands, interruption, foreground entry and occasional foreground reads.
-export class IOSPlayback {
+export class MobilePlayback {
   readonly id: string
   readonly src: string
   readonly duration: number
@@ -116,7 +207,7 @@ export class IOSPlayback {
 
   constructor(info: Snapshot) {
     this.id = info.id
-    this.src = 'ios-audio:' + info.id
+    this.src = 'mobile-audio:' + info.id
     this.duration = info.duration
     this.update(info)
   }
@@ -131,7 +222,7 @@ export class IOSPlayback {
     this.revision = info.revision
     if (info.id !== this.id) {
       if (info.after === this.id && !this.ended) {
-        log('debug', 'playback', 'iOS 原生播放器已衔接下一首', { elapsed: info.position * 1000 })
+        log('debug', 'playback', '原生播放器已衔接下一首', { elapsed: info.position * 1000 })
         this.ended = this.paused = true
         this.onended?.()
       }
@@ -151,8 +242,8 @@ export class IOSPlayback {
   }
 }
 
-export class IOSAudioOutput {
-  element?: IOSPlayback
+export class MobileAudioOutput {
+  element?: MobilePlayback
   private volume = 0.68
   private bound = false
   private chain = Promise.resolve()
@@ -194,7 +285,7 @@ export class IOSAudioOutput {
     signal: AbortSignal,
     position: () => number,
     fade: number,
-  ): Promise<IOSPlayback> {
+  ): Promise<MobilePlayback> {
     this.bind()
     try {
       return await this.enqueue(async () => {
@@ -214,7 +305,7 @@ export class IOSAudioOutput {
           }
           if (info.id !== input.id) throw new Error('原生音频启动失败')
           if (info.problem) throw new Error(issues[info.problem])
-          const next = new IOSPlayback(info)
+          const next = new MobilePlayback(info)
           this.element = next
           return next
         } finally {
@@ -231,13 +322,13 @@ export class IOSAudioOutput {
     const active = this.element
     return this.enqueue(async () => {
       if (!active || this.element !== active) return
-      const info = snapshot.parse(
-        await send(action, active.id, {
-          position: action === 'seek' ? value : undefined,
-          volume: action === 'volume' ? value : undefined,
-          looping: action === 'loop' ? Boolean(value) : undefined,
-        }),
-      )
+      const response = await send(action, active.id, {
+        position: action === 'seek' ? value : undefined,
+        volume: action === 'volume' ? value : undefined,
+        looping: action === 'loop' ? Boolean(value) : undefined,
+      })
+      if (!response && action !== 'resume') return
+      const info = snapshot.parse(response)
       // A cancelled start can have replaced the previous native item while
       // the interface still displays it. Reopen that item on an explicit resume.
       if (action === 'resume' && info.id !== active.id && (active.ended || info.after !== active.id))

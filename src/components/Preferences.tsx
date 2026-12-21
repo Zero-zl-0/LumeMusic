@@ -3,7 +3,7 @@ import { CircleUserRound, ExternalLink, RefreshCw, UserRound } from 'lucide-reac
 import { Modal, Range, Icon } from './common'
 import { notify, usePlayer, prefer, quality } from '../store'
 import { useSites, scan, visit } from '../accounts'
-import { desktop, ios, mobile, native } from '../adapters/platform'
+import { desktop, ios, mobile, native, openPlaybackSettings } from '../adapters/platform'
 import { openLink, updateSourceHint } from '../adapters/update'
 import { names, platforms, qualities } from '../core/source-engine/types'
 import { checkForUpdate, useUpdate } from '../update'
@@ -231,6 +231,20 @@ export function Settings({
                 toggle={() => prefer({ lxVipOnly: !lxVipOnly })}
               />
               {!mobile && <ShortcutSettings />}
+              {mobile && !ios && (
+                <>
+                  <div className="option">
+                    后台播放
+                    <button className="sub" onClick={() => void openPlaybackSettings().catch(notify)}>
+                      系统设置
+                      <ExternalLink />
+                    </button>
+                  </div>
+                  <p className="hint">
+                    锁屏后音乐中断或看不到播放控件时，可在应用信息中检查电池用量限制和通知权限。
+                  </p>
+                </>
+              )}
               <h3>资料库与账号</h3>
               <Toggle
                 label="记录搜索历史"
@@ -259,7 +273,7 @@ export function Settings({
               <small className="update-source-hint">{updateSourceHint}</small>
               {mobile && !ios && (
                 <Toggle
-                  label="检查到新版本后自动下载并安装"
+                  label="启动时发现新版本自动下载并安装"
                   on={autoUpdate}
                   toggle={() => prefer({ autoUpdate: !autoUpdate })}
                 />

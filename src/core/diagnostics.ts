@@ -59,6 +59,8 @@ export function errorKind(error: unknown) {
   if (reason.includes('音频响应头超时')) return '音频服务器响应超时'
   if (reason.includes('音频数据等待超时')) return '音频传输停滞'
   if (reason.includes('原生音频响应超时')) return '原生播放器响应超时'
+  if (reason.includes('音频焦点')) return '未取得音频焦点'
+  if (/播放服务|ForegroundService/.test(reason)) return '后台播放服务不可用'
   if (reason.includes('音频服务已重置')) return '系统音频服务已重置'
   if (reason.includes('预载音频已释放')) return '预载音频已释放'
   if (/原生音频(启动|恢复)失败/.test(reason)) return '原生播放器启动失败'

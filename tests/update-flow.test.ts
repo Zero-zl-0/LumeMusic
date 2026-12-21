@@ -61,12 +61,23 @@ describe('更新流程', () => {
     expect(mocks.notify).not.toHaveBeenCalled()
   })
 
-  it('手动检查没有可用安装包时给出提示', async () => {
-    mocks.checkUpdate.mockResolvedValue({ ...info, asset: null, message: '还没有提供安装包' })
+  it('缺少本平台安装包时仍可阅读更新内容，但不能下载', async () => {
+    const pending = { ...info, asset: null, notes: '新增通知栏播放控制', message: '还没有提供安装包' }
+    mocks.checkUpdate.mockResolvedValue(pending)
     await checkForUpdate(true)
+    expect(useUpdate.getState()).toMatchObject({ open: true, checking: false, info: pending })
+    await applyUpdate()
+    expect(mocks.downloadUpdate).not.toHaveBeenCalled()
+  })
+
+  it('已是最新版本时启动检查保持安静，手动检查显示当前版本说明', async () => {
+    const current = { ...info, current: info.latest, available: false, notes: '优化播放', asset: null }
+    mocks.checkUpdate.mockResolvedValue(current)
+    await checkForUpdate()
     expect(useUpdate.getState().open).toBe(false)
-    expect(mocks.notify).toHaveBeenCalledWith('还没有提供安装包')
-    expect(useUpdate.getState().checking).toBe(false)
+    await checkForUpdate(true)
+    expect(useUpdate.getState()).toMatchObject({ open: true, info: current, total: 0 })
+    expect(mocks.notify).not.toHaveBeenCalled()
   })
 
   it('下载更新使用当前更新源并调用安装', async () => {

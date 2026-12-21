@@ -27,37 +27,33 @@ export const closeUpdate = () => {
   if (useUpdate.getState().phase === 'idle') update({ open: false, error: undefined })
 }
 
-// Called once at startup and again from the settings button. A newer release
-// opens the prompt; a manual check reports the result in a toast.
+// A manual check takes precedence over a slower startup request.
+let latestCheck = 0
 export async function checkForUpdate(manual = false) {
   if (!native) {
     if (manual) notify('在线更新需要在客户端中检查')
     return
   }
-  if (manual) {
-    if (useUpdate.getState().checking) return
-    update({ checking: true })
-  }
+  const { phase, open, checking } = useUpdate.getState()
+  if (phase !== 'idle' || checking || (open && !manual)) return
+  const request = ++latestCheck
+  if (manual) update({ checking: true })
   try {
     const info = await checkUpdate(usePlayer.getState().updateSource)
+    if (request !== latestCheck) return
     log('info', 'update', info.available ? '发现新版本' : '已是最新版本')
-    if (!info.available || !info.asset) {
-      if (manual)
-        notify(
-          info.available ? info.message || '新版本暂未提供安装包' : '当前已是最新版本 ' + info.current,
-        )
-      return
-    }
+    if (!manual && (!info.available || !info.asset)) return
     update({
       open: true,
       phase: 'idle',
       info,
       error: undefined,
       received: 0,
-      total: info.asset.size,
+      total: info.asset?.size ?? 0,
     })
-    if (mobile && !ios && usePlayer.getState().autoUpdate) void applyUpdate()
+    if (!manual && mobile && !ios && usePlayer.getState().autoUpdate) void applyUpdate()
   } catch (error) {
+    if (request !== latestCheck) return
     log('warn', 'update', '检查更新失败', {}, error)
     if (manual) notify('检查更新失败 · ' + message(error))
   } finally {
@@ -67,7 +63,7 @@ export async function checkForUpdate(manual = false) {
 
 export async function applyUpdate() {
   const { info, phase } = useUpdate.getState()
-  if (!info || phase !== 'idle') return
+  if (!info?.available || !info.asset || phase !== 'idle') return
   log('info', 'update', '开始下载更新')
   update({ phase: 'downloading', error: undefined, received: 0 })
   try {
