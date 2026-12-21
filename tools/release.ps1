@@ -6,6 +6,7 @@
   powershell -NoProfile -ExecutionPolicy Bypass -File .\tools\release.ps1
   powershell -NoProfile -ExecutionPolicy Bypass -File .\tools\release.ps1 -Version 0.3.3 -Message "发现音乐接入平台推荐歌单"
   powershell -NoProfile -ExecutionPolicy Bypass -File .\tools\release.ps1 -Version 0.3.3 -DryRun
+  powershell -NoProfile -ExecutionPolicy Bypass -File .\tools\release.ps1 -Version 0.5.3 -Resume
 #>
 [CmdletBinding()]
 param(
@@ -14,6 +15,7 @@ param(
   [string]$ReleaseTitle,
   [string]$Remote = 'origin',
   [string]$Branch,
+  [switch]$Resume,
   [switch]$DryRun,
   [switch]$Yes
 )
@@ -41,26 +43,39 @@ function Write-Utf8([string]$Path, [string]$Content) {
 function Invoke-Git {
   param(
     [Parameter(Mandatory = $true)]
-    [string[]]$Args,
+    [Alias('Args')]
+    [string[]]$GitArguments,
     [switch]$AllowFailure
   )
   $prevPref = $ErrorActionPreference
   $ErrorActionPreference = 'Continue'
   try {
-    $raw = & git -C $RepoRoot @Args 2>&1
+    $raw = & git -C $RepoRoot @GitArguments 2>&1
     $code = $LASTEXITCODE
   } finally {
     $ErrorActionPreference = $prevPref
   }
   $text = (($raw | ForEach-Object { $_.ToString() }) -join "`n")
   if (-not $AllowFailure -and $code -ne 0) {
-    throw "git $($Args -join ' ') 执行失败 (exit $code)`n$($text.Trim())"
+    throw "git $($GitArguments -join ' ') 执行失败 (exit $code)`n$($text.Trim())"
   }
   return [pscustomobject]@{
     ExitCode  = $code
     Output    = $text.Trim()
     RawOutput = $text.TrimEnd()
   }
+}
+
+function Push-ReleaseRefs {
+  Write-Step "一起推送 $Branch 和 $Tag 到 $Remote"
+  # If either ref is rejected, leave both remote refs unchanged.
+  & git -C $RepoRoot push --atomic --no-follow-tags $Remote "HEAD:refs/heads/$Branch" "refs/tags/${Tag}:refs/tags/$Tag"
+  if ($LASTEXITCODE -ne 0) {
+    throw "推送失败。本地提交和 $Tag 已保留，请检查网络和分支状态，解决后用 -Version $Version -Resume 续传。"
+  }
+  Write-Host "`n分支与标签已同步。安装包发布结果请查看 GitHub Actions。" -ForegroundColor Green
+  Write-Host "  Release : https://github.com/Zero-zl-0/LumeMusic/releases/tag/$Tag"
+  Write-Host "  Actions : https://github.com/Zero-zl-0/LumeMusic/actions"
 }
 
 function Replace-Once {
@@ -160,17 +175,24 @@ foreach ($required in @($packageJsonPath, $packageLockPath, $cargoTomlPath, $car
 }
 
 $currentVersion = (Read-Utf8 $packageJsonPath | ConvertFrom-Json).version
+$activeBranch = (Invoke-Git -Args @('rev-parse', '--abbrev-ref', 'HEAD')).Output
 if (-not $Branch) {
-  $Branch = (Invoke-Git -Args @('rev-parse', '--abbrev-ref', 'HEAD')).Output
+  $Branch = $activeBranch
 }
 if (-not $Branch -or $Branch -eq 'HEAD') {
   throw '当前处于游离 HEAD 状态，请先切换到目标分支（如 main），或用 -Branch 指定分支。'
 }
+if ($activeBranch -ne 'HEAD' -and $activeBranch -cne $Branch) {
+  throw "当前分支是 $activeBranch，请先切换到要发布的分支 $Branch。"
+}
+Invoke-Git -Args @('check-ref-format', '--branch', $Branch) | Out-Null
+if ($Remote.StartsWith('-')) { throw '远程仓库名称无效。' }
 
 Write-Host "仓库目录: $RepoRoot"
 Write-Host "当前分支: $Branch"
 Write-Host "当前版本: $currentVersion"
 
+if ($Resume -and [string]::IsNullOrWhiteSpace($Version)) { $Version = $currentVersion }
 if ([string]::IsNullOrWhiteSpace($Version)) {
   $Version = Read-Host "请输入新版本号（例如 0.3.3 或 v0.3.3）"
 }
@@ -178,20 +200,60 @@ $Version = $Version.Trim()
 if ($Version -match '^[vV](.+)$') {
   $Version = $Matches[1]
 }
-if ($Version -notmatch '^\d+\.\d+\.\d+(?:[-+][\w.-]+)?$') {
-  throw "版本号格式无效：'$Version'。请使用类似 0.3.3 的语义化版本号。"
+if ($Version -notmatch '^[0-9]+\.[0-9]+\.[0-9]+$') {
+  throw "当前发布工作流仅支持稳定版本，请使用类似 0.5.3 的版本号。"
 }
 $Tag = "v$Version"
 
-# 检查标签是否已存在
-$localTag = Invoke-Git -Args @('rev-parse', '-q', '--verify', "refs/tags/$Tag") -AllowFailure
-if ($localTag.ExitCode -eq 0) {
-  throw "本地标签 $Tag 已存在。如确需重建，请先手动执行：git tag -d $Tag"
+# Check both refs before editing files. A failed network check must abort the release.
+Write-Step "检查远端 $Branch 和 $Tag"
+$refs = (Invoke-Git -Args @('ls-remote', '--refs', $Remote, "refs/heads/$Branch", "refs/tags/$Tag")).Output
+$remoteBranch = $null
+$remoteTag = $null
+foreach ($line in ($refs -split "`n")) {
+  if (-not $line) { continue }
+  $hash, $ref = $line -split '\s+', 2
+  if ($ref -ceq "refs/heads/$Branch") { $remoteBranch = $hash }
+  if ($ref -ceq "refs/tags/$Tag") { $remoteTag = $hash }
+}
+if ($remoteBranch) {
+  $included = Invoke-Git -Args @('merge-base', '--is-ancestor', $remoteBranch, 'HEAD') -AllowFailure
+  if ($included.ExitCode -ne 0) {
+    throw "当前 HEAD 尚未包含远端 $Remote/$Branch 的最新提交。请先拉取并合并远端改动，再重新运行脚本。"
+  }
 }
 
-$remoteCheck = Invoke-Git -Args @('ls-remote', '--tags', $Remote, "refs/tags/$Tag") -AllowFailure
-if ($remoteCheck.ExitCode -eq 0 -and -not [string]::IsNullOrWhiteSpace($remoteCheck.Output)) {
-  throw "远程仓库 $Remote 已存在标签 $Tag。请更换版本号或先在远程删除旧标签。"
+$localTag = Invoke-Git -Args @('rev-parse', '-q', '--verify', "refs/tags/$Tag") -AllowFailure
+if ($Resume) {
+  if ($localTag.ExitCode -ne 0 -or $Version -cne $currentVersion) {
+    throw "续传需要本地已有标签 $Tag，且与当前项目版本 $currentVersion 一致。"
+  }
+  if ($remoteTag -and $remoteTag -cne $localTag.Output) {
+    throw "远端 $Tag 与本地标签不同。为保留已发布版本，已停止推送。"
+  }
+  $tagCommit = (Invoke-Git -Args @('rev-parse', '--verify', "refs/tags/$Tag^{}")).Output
+  $tagPackage = (Invoke-Git -Args @('show', "refs/tags/${Tag}:package.json")).Output | ConvertFrom-Json
+  $included = Invoke-Git -Args @('merge-base', '--is-ancestor', $tagCommit, 'HEAD') -AllowFailure
+  if ($included.ExitCode -ne 0 -or $tagPackage.version -cne $Version) {
+    throw "当前分支未包含对应版本的发布提交 $Tag，无法续传。"
+  }
+  if ((Invoke-Git -Args @('status', '--porcelain')).Output) {
+    throw '续传仅推送已提交的内容，请先处理工作区中的未提交改动。'
+  }
+  Write-Host "复用已有标签 $Tag ($tagCommit)，保留原来的版本号和发布提交。"
+  if ($DryRun) { Write-Step '续传预览完成，未推送。'; exit 0 }
+  if (-not $Yes) {
+    $confirm = (Read-Host "确认续传当前分支 $Branch 和已有标签 $Tag 到 $Remote？(y/N)").Trim()
+    if ($confirm -notin @('y', 'Y', 'yes', 'YES')) { exit 0 }
+  }
+  Push-ReleaseRefs
+  exit 0
+}
+if ($localTag.ExitCode -eq 0) {
+  throw "本地标签 $Tag 已存在。若上次推送中断，请使用 -Version $Version -Resume 续传。"
+}
+if ($remoteTag) {
+  throw "远程仓库 $Remote 已存在标签 $Tag，请更换版本号。"
 }
 
 $hasUnreleased = [regex]::IsMatch(
@@ -284,20 +346,4 @@ Write-Step "创建附注标签 $Tag"
 Invoke-Git -Args (@() + $commitIdentityArgs + @('tag', '-a', $Tag, '-m', "LumeMusic $Version")) | Out-Null
 Write-Host "  已创建标签 $Tag"
 
-Write-Step "推送分支 $Branch 与标签 $Tag 到 $Remote"
-$pushArgs = @('push', $Remote, $Branch, $Tag)
-$prevPref = $ErrorActionPreference
-$ErrorActionPreference = 'Continue'
-try {
-  & git -C $RepoRoot @pushArgs
-  $pushCode = $LASTEXITCODE
-} finally {
-  $ErrorActionPreference = $prevPref
-}
-if ($pushCode -ne 0) {
-  throw "推送失败 (exit $pushCode)。本地提交和标签 $Tag 已保留，排查网络或凭据后可手动执行：git push $Remote $Branch $Tag"
-}
-
-Write-Host "`n发布完成！" -ForegroundColor Green
-Write-Host "  Release : https://github.com/Zero-zl-0/LumeMusic/releases/tag/$Tag"
-Write-Host "  Actions : https://github.com/Zero-zl-0/LumeMusic/actions"
+Push-ReleaseRefs
