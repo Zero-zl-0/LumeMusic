@@ -28,13 +28,21 @@ const snapshot = z.object({
   position: z.number().nonnegative(),
   playing: z.boolean(),
   ended: z.boolean(),
-  problem: z.enum(['', 'decode', 'stalled', 'reset']),
+  problem: z.enum(['', 'decode', 'stream', 'stalled', 'reset']),
 })
 const issues = {
   decode: '原生音频解码中断',
+  stream: '音频分段传输中断',
   stalled: '音频播放进度未推进',
   reset: '系统音频服务已重置',
 }
+const interruptions = {
+  unplug: '音频输出设备断开，暂停播放',
+  transient: '暂时失去音频焦点，暂停播放',
+  gain: '重新获得音频焦点，尝试恢复播放',
+  loss: '音频焦点已转移，暂停播放',
+}
+const interruption = z.object({ reason: z.enum(['unplug', 'transient', 'gain', 'loss']) })
 type Snapshot = z.infer<typeof snapshot>
 type Action =
   | 'begin'
@@ -252,6 +260,11 @@ export class MobileAudioOutput {
   private bind() {
     if (this.bound) return
     this.bound = true
+    window.addEventListener('lume-audio-interruption', (event) => {
+      if (!(event instanceof CustomEvent)) return
+      const info = interruption.safeParse(event.detail as unknown)
+      if (info.success) log('debug', 'playback', interruptions[info.data.reason])
+    })
     window.addEventListener('lume-audio-state', (event) => {
       if (!(event instanceof CustomEvent)) return
       const info = snapshot.safeParse(event.detail as unknown)

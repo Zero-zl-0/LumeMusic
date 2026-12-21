@@ -131,7 +131,7 @@ class PlaybackService : Service() {
   private var pendingPlay = false
   private var closed = false
   private val retire = Runnable {
-    if (!audio.playing) {
+    if (!audio.playing && resumeId == null) {
       stopForeground(STOP_FOREGROUND_DETACH)
       foreground = false
       if (audio.track == null) stopSelf()
@@ -139,24 +139,42 @@ class PlaybackService : Service() {
   }
   private val noisy = object : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) {
-      if (intent.action == AudioManager.ACTION_AUDIO_BECOMING_NOISY) transport(PAUSE)
+      if (intent.action == AudioManager.ACTION_AUDIO_BECOMING_NOISY) {
+        interruption("unplug")
+        transport(PAUSE)
+      }
     }
   }
+  private fun interruption(reason: String) {
+    event("lume-audio-interruption", JSONObject().put("reason", reason))
+  }
+
   private val focusListener = AudioManager.OnAudioFocusChangeListener { change ->
     if (!closed && focused) {
       when (change) {
         AudioManager.AUDIOFOCUS_GAIN -> {
+          audio.duck(false)
           val id = resumeId
           resumeId = null
-          if (id != null && id == audio.track?.id) transport(PLAY)
-        }
-        AudioManager.AUDIOFOCUS_LOSS_TRANSIENT, AudioManager.AUDIOFOCUS_LOSS_TRANSIENT_CAN_DUCK -> {
-          if (audio.playing) {
-            resumeId = audio.track?.id
-            runCatching { audio.pause() }
+          if (id != null && id == audio.track?.id) {
+            interruption("gain")
+            transport(PLAY)
           }
         }
-        AudioManager.AUDIOFOCUS_LOSS -> transport(PAUSE)
+        // Android 8+ normally handles this itself. Older systems and some
+        // devices call us directly when a notification only needs ducking.
+        AudioManager.AUDIOFOCUS_LOSS_TRANSIENT_CAN_DUCK -> audio.duck(true)
+        AudioManager.AUDIOFOCUS_LOSS_TRANSIENT -> {
+          if (audio.playing) {
+            interruption("transient")
+            resumeId = audio.track?.id
+            runCatching { audio.pause() }.onFailure { resumeId = null }
+          }
+        }
+        AudioManager.AUDIOFOCUS_LOSS -> {
+          interruption("loss")
+          transport(PAUSE)
+        }
       }
     }
   }
@@ -165,7 +183,7 @@ class PlaybackService : Service() {
     if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O)
       AudioFocusRequest.Builder(AudioManager.AUDIOFOCUS_GAIN)
         .setAudioAttributes(attributes)
-        .setWillPauseWhenDucked(true)
+        .setWillPauseWhenDucked(false)
         .setOnAudioFocusChangeListener(focusListener, handler)
         .build()
     else null
@@ -324,6 +342,7 @@ class PlaybackService : Service() {
     resumeId = null
     audio.pause()
     abandonFocus()
+    scheduleIdle()
   }
 
   @Suppress("DEPRECATION")
@@ -342,6 +361,8 @@ class PlaybackService : Service() {
   private fun abandonFocus() {
     if (!focused) return
     focused = false
+    resumeId = null
+    audio.duck(false)
     if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O)
       sound.abandonAudioFocusRequest(requireNotNull(focusRequest))
     else sound.abandonAudioFocus(focusListener)
@@ -349,6 +370,7 @@ class PlaybackService : Service() {
 
   private fun changed() {
     val id = audio.track?.id
+    if (audio.failed || resumeId != id) resumeId = null
     if (id != displayedId) {
       displayedId = id
       art = null
@@ -362,7 +384,7 @@ class PlaybackService : Service() {
 
   private fun scheduleIdle() {
     handler.removeCallbacks(retire)
-    if (!audio.playing) handler.postDelayed(retire, 60_000)
+    if (!audio.playing && resumeId == null) handler.postDelayed(retire, 60_000)
   }
 
   private fun promote() {
@@ -440,7 +462,7 @@ class PlaybackService : Service() {
   }
 
   override fun onTaskRemoved(rootIntent: Intent?) {
-    if (!audio.playing) stopSelf()
+    if (!audio.playing && resumeId == null) stopSelf()
     super.onTaskRemoved(rootIntent)
   }
 

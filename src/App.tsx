@@ -376,12 +376,12 @@ function Charts({ handheld }: { handheld: boolean }) {
   const disabled = usePlayer((s) => s.disabled)
   const q = useQuery({
     queryKey: ['charts', platform, disabled],
-    retry: 1,
+    retry: platform === 'netease' ? false : 1,
     staleTime: 180000,
-    queryFn: async () => {
+    queryFn: async ({ signal }) => {
       if (!native) throw new Error('实时榜单需要在原生客户端中查看')
       if (disabled.includes(platform)) throw new Error('该音源已停用，可在音源管理中开启')
-      const items = await official.charts(platform)
+      const items = await official.charts(platform, signal)
       if (!items.length) throw new Error('平台没有返回榜单')
       return items
     },
@@ -408,7 +408,7 @@ function Charts({ handheld }: { handheld: boolean }) {
           <LoaderCircle className="animate-spin" />
           正在加载
         </div>
-      ) : q.isError ? (
+      ) : !q.data ? (
         <div className="empty">
           {message(q.error)}
           <button className="sub" onClick={() => void q.refetch()}>
@@ -416,7 +416,14 @@ function Charts({ handheld }: { handheld: boolean }) {
           </button>
         </div>
       ) : (
-        <TrackList items={q.data} rank />
+        <>
+          {q.isRefetchError && (
+            <button className="sub" disabled={q.isFetching} onClick={() => void q.refetch()}>
+              {q.isFetching ? '正在刷新榜单…' : '刷新失败，当前显示上次榜单。点击重试'}
+            </button>
+          )}
+          <TrackList items={q.data} rank />
+        </>
       )}
     </div>
   )

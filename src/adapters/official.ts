@@ -14,6 +14,7 @@ import {
   type Lyrics,
 } from '../core/source-engine/types'
 import { importPlaylist, type Playlist, type PlaylistReader, type Target, type Page } from '../core/playlist/importer'
+import { log } from '../core/diagnostics'
 type Obj = Record<string, unknown>
 export type Recommendation = {
   platform: Platform
@@ -261,7 +262,7 @@ export function mapRecommendations(platform: Platform, response: unknown, limit 
   }
   return rows.filter((item) => item.id && item.id !== '0').slice(0, Math.max(0, limit))
 }
-export function mapDailySongs(platform: Platform, rows: unknown[]) {
+function mapAvailableSongs(platform: Platform, rows: unknown[]) {
   const unique = new Map<string, SongMeta>()
   for (const row of rows) {
     try {
@@ -269,11 +270,12 @@ export function mapDailySongs(platform: Platform, rows: unknown[]) {
       const key = keyOf(song)
       if (song.id && song.title && !unique.has(key)) unique.set(key, song)
     } catch {
-      // Skip malformed entries while keeping the rest of the daily list.
+      // A single unavailable track should not hide the rest of a public list.
     }
   }
   return [...unique.values()]
 }
+export { mapAvailableSongs as mapDailySongs }
 export function createOfficial(http: Http) {
   const text = async (url: string, signal?: AbortSignal) => {
     const res = await retry(async () => {
@@ -545,10 +547,80 @@ export function createOfficial(http: Http) {
     }
     throw new Error('酷狗列表不完整')
   }
-  async function charts(p: Platform) {
+  // Charts only need the first page. A missing/deleted song must not trigger
+  // the all-or-nothing checks used when importing an entire playlist.
+  async function neteaseChart(signal?: AbortSignal): Promise<SongMeta[]> {
+    const platform = 'netease'
+    const limit = 30
+    const chart = 'id=3778678'
+    const query = chart + '&n=' + limit + '&s=0'
+    const validId = (id: string) => /^[1-9]\d{0,15}$/.test(id) && Number.isSafeInteger(Number(id))
+    const readChart = async (list: Obj) => {
+      const songs = new Map<string, SongMeta>()
+      const add = (rows: unknown) => {
+        if (!Array.isArray(rows)) return
+        for (const song of mapAvailableSongs(platform, rows)) {
+          if (validId(song.id)) songs.set(song.id, song)
+        }
+      }
+      add(list.tracks)
+      const ids = Array.isArray(list.trackIds)
+        ? list.trackIds.map((entry: unknown) => str(obj(entry).id ?? entry)).filter(validId)
+        : []
+      const order = [...new Set([...ids, ...songs.keys()])]
+      const missing = order.slice(0, limit).filter((id) => !songs.has(id))
+      if (missing.length) {
+        try {
+          const details = await get(
+            base + 'song/detail?ids=' + enc(JSON.stringify(missing.map(Number))),
+            signal,
+          )
+          add(details.songs)
+        } catch (error) {
+          signal?.throwIfAborted()
+          log('warn', 'network', '热榜缺失曲目补取失败', { platform, failed: missing.length }, error)
+        }
+      }
+      const result = order
+        .map((id) => songs.get(id))
+        .filter((song): song is SongMeta => !!song)
+        .slice(0, limit)
+      if (!result.length) throw new Error('网易云热榜解析失败')
+      return result
+    }
+    for (const path of ['v6/playlist/detail?', 'playlist/detail?']) {
+      try {
+        const data = await get(base + path + query, signal)
+        return await readChart(obj(data.playlist ?? data.result ?? data))
+      } catch (error) {
+        signal?.throwIfAborted()
+        log(
+          'warn',
+          'network',
+          path.startsWith('v6') ? '热榜主接口不可用' : '热榜备用接口不可用',
+          { platform },
+          error,
+        )
+      }
+    }
+    // Use only the embedded song list on the public chart page, never page scripts.
+    const html = await text('https://music.163.com/discover/toplist?' + chart, signal)
+    const raw = html.match(
+      /<textarea\b[^>]*\bid=["']song-list-pre-data["'][^>]*>([\s\S]*?)<\/textarea>/i,
+    )?.[1]
+    if (!raw) throw new Error('网易云热榜暂不可用，请稍后重试')
+    try {
+      const data = raw.includes('"') ? raw : raw.replace(/&quot;/g, '"').replace(/&amp;/g, '&')
+      const tracks: unknown = JSON.parse(data)
+      return await readChart({ tracks })
+    } catch {
+      throw new Error('网易云热榜解析失败，请稍后重试')
+    }
+  }
+  async function charts(p: Platform, signal?: AbortSignal) {
     switch (p) {
       case 'netease':
-        return (await reader({ platform: p, playlistId: '3778678' }, 1, 30)).songs
+        return neteaseChart(signal)
       case 'qq':
         return arr(
           (

@@ -503,11 +503,16 @@ pub async fn mobile_audio(
         return serde_json::from_str(&result).map_err(|_| "原生音频状态格式异常".into());
     }
     #[cfg(target_os = "android")]
+    let cache_dir = window.path().app_cache_dir();
+    #[cfg(target_os = "android")]
     if command.action == "prepare" && command.whole != Some(true) {
         if let Some(url) = command.url.take() {
             use crate::playback::android;
             let size = requests
-                .run(Some(command.id.clone()), android::open(&command.id, url))
+                .run(
+                    Some(command.id.clone()),
+                    android::open(&command.id, url, cache_dir.as_deref().ok()),
+                )
                 .await?;
             let mut payload = json!(&command);
             payload["size"] = json!(size);
@@ -519,10 +524,7 @@ pub async fn mobile_audio(
         }
     }
     #[cfg(target_os = "android")]
-    let dir = window
-        .path()
-        .app_cache_dir()
-        .map_err(|_| "无法打开音频缓存")?;
+    let dir = cache_dir.map_err(|_| "无法打开音频缓存")?;
     #[cfg(target_os = "ios")]
     let dir = std::env::temp_dir();
     let path = dir.join(format!("lume-audio-{}", command.id));

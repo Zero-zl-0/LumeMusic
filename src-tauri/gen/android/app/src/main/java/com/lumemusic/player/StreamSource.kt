@@ -10,6 +10,8 @@ import java.util.concurrent.atomic.AtomicBoolean
 @Keep
 class StreamSource(private val id: String, private val length: Long) : MediaDataSource() {
   private val closed = AtomicBoolean(false)
+  @Volatile var failed = false
+    private set
   private var start = 0L
   private var block = ByteArray(0)
 
@@ -18,6 +20,7 @@ class StreamSource(private val id: String, private val length: Long) : MediaData
 
   override fun getSize(): Long = length
 
+  @Synchronized
   override fun readAt(position: Long, buffer: ByteArray, offset: Int, size: Int): Int {
     if (closed.get() || position < 0 || offset < 0 || size < 0 || offset > buffer.size - size)
       throw IOException("无效的音频读取请求")
@@ -27,9 +30,15 @@ class StreamSource(private val id: String, private val length: Long) : MediaData
       val bytes = try {
         readBlock(id, position)
       } catch (error: UnsatisfiedLinkError) {
+        failed = true
         throw IOException("分段播放不可用", error)
       }
-      if (closed.get() || bytes == null || bytes.isEmpty()) throw IOException("音频分段读取失败")
+      if (closed.get()) throw IOException("音频已关闭")
+      if (bytes == null || bytes.isEmpty()) {
+        failed = true
+        throw IOException("音频分段读取失败")
+      }
+      failed = false
       block = bytes
       start = position
     }

@@ -4,6 +4,7 @@ import { captionView } from './adapters/captions'
 import { ios, native } from './adapters/platform'
 import { startLogging } from './adapters/diagnostics'
 import { log } from './core/diagnostics'
+import { platforms } from './core/source-engine/types'
 import { DesktopLyrics } from './components/DesktopLyrics'
 import './styles.css'
 import './layers.css'
@@ -49,7 +50,9 @@ if (captionView) {
             const kind = query.queryKey[0]
             if (kind === 'cover' || kind === 'track-cover') return
             const action = queryFailures.get(typeof kind === 'string' ? kind : '') ?? '在线数据加载失败'
-            log('warn', 'network', action, {}, error)
+            const platform =
+              kind === 'charts' ? platforms.find((p) => p === query.queryKey[1]) : undefined
+            log('warn', 'network', action, { platform }, error)
           },
         }),
       })

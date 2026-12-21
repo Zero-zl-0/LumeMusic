@@ -28,6 +28,8 @@ struct Audio {
     head: Vec<u8>,
     // A server ignoring Range is read sequentially from the original connection.
     pending: Option<Remote>,
+    #[cfg(target_os = "android")]
+    cache: Option<android::Cache>,
 }
 
 fn content_range(value: &str, start: usize, end: usize) -> Option<(usize, usize)> {
@@ -87,6 +89,8 @@ impl Audio {
             mime: "audio/mpeg",
             head,
             pending,
+            #[cfg(target_os = "android")]
+            cache: None,
         };
         audio.fill(FIRST.min(len)).await?;
         let bytes = &audio.head;
@@ -413,6 +417,8 @@ mod tests {
                 head: vec![17; FIRST],
                 mime: "audio/mpeg",
                 pending: None,
+                #[cfg(target_os = "android")]
+                cache: None,
             })),
             stop: watch::channel(false).0,
             created: Instant::now(),

@@ -61,6 +61,7 @@ internal class AndroidAudio(
   private var fadeStart = 0L
   private var fadeLength = 0L
   private var volume = 1f
+  private var ducked = false
   private var ended = false
   private var problem = ""
   private var revision = 0L
@@ -70,16 +71,46 @@ internal class AndroidAudio(
   var playing = false
     private set
   val track get() = current?.args
+  val failed get() = problem.isNotEmpty()
   val duration get() = current?.duration ?: 0
   val position: Int get() {
     if (ended) return duration
     seeking?.let { return it }
-    if (problem.isEmpty()) {
+    rememberPosition()
+    return lastPosition
+  }
+
+  private fun rememberPosition() {
+    if (problem.isEmpty() && seeking == null && !ended) {
       current?.let { item ->
-        runCatching { item.player.currentPosition }.getOrNull()?.let { lastPosition = it.coerceIn(0, duration) }
+        val ms = runCatching { item.player.currentPosition }.getOrNull()
+        if (ms != null && ms in 0..duration) lastPosition = ms
       }
     }
-    return lastPosition
+  }
+
+  // Background WebViews stop polling. Keep a recent recovery point even if
+  // the next MediaPlayer callback puts the decoder into its error state.
+  private val checkpoint = object : Runnable {
+    override fun run() {
+      if (!playing) return
+      rememberPosition()
+      handler.postDelayed(this, 1000L)
+    }
+  }
+
+  private fun setRunning(value: Boolean) {
+    playing = value
+    handler.removeCallbacks(checkpoint)
+    if (value) handler.postDelayed(checkpoint, 1000L)
+  }
+
+  private fun interrupted(failure: String) {
+    problem = failure
+    setRunning(false)
+    stopFade()
+    handler.removeCallbacks(transition)
+    changed()
   }
 
   private fun discard(item: Item, reason: String) {
@@ -113,16 +144,20 @@ internal class AndroidAudio(
         item.source = source
         player.setDataSource(source)
       }
-      player.setOnErrorListener { _, _, _ ->
+      player.setOnErrorListener { _, what, extra ->
+        val failure = when {
+          what == MediaPlayer.MEDIA_ERROR_SERVER_DIED -> "reset"
+          item.source?.failed == true || (item.source != null &&
+            (extra == MediaPlayer.MEDIA_ERROR_IO || extra == MediaPlayer.MEDIA_ERROR_TIMED_OUT)) -> "stream"
+          else -> "decode"
+        }
         when {
-          current === item -> {
-            problem = "decode"
-            playing = false
-            stopFade()
-            handler.removeCallbacks(transition)
-            changed()
-          }
-          prepared[args.id] === item -> discard(item, "原生音频解码失败")
+          current === item -> interrupted(failure)
+          prepared[args.id] === item -> discard(item, when (failure) {
+            "stream" -> "音频分段读取失败"
+            "reset" -> "系统音频服务已重置"
+            else -> "原生音频解码失败"
+          })
           outgoing === item -> stopFade()
         }
         true
@@ -136,7 +171,12 @@ internal class AndroidAudio(
       }
       player.setOnCompletionListener {
         if (current === item && playing && problem.isEmpty()) {
-          playing = false
+          // Some extractors translate a failed read into an early EOF.
+          if (item.source?.failed == true && lastPosition + 3000 < duration) {
+            interrupted("stream")
+            return@setOnCompletionListener
+          }
+          setRunning(false)
           ended = true
           stopFade()
           if (!advance()) changed()
@@ -181,7 +221,14 @@ internal class AndroidAudio(
   }
 
   private fun setGain(item: Item?, gain: Float) {
-    runCatching { item?.player?.setVolume(gain, gain) }
+    val level = if (ducked) gain * 0.2f else gain
+    runCatching { item?.player?.setVolume(level, level) }
+  }
+
+  fun duck(enabled: Boolean) {
+    if (ducked == enabled) return
+    ducked = enabled
+    if (outgoing == null && problem.isEmpty()) setGain(current, volume)
   }
 
   private val fadeStep = object : Runnable {
@@ -243,7 +290,7 @@ internal class AndroidAudio(
     ended = false
     lastPosition = start
     seeking = start.takeIf { it > 0 }
-    playing = true
+    setRunning(true)
     if (overlap > 0 && old != null) {
       outgoing = old
       fadeLength = overlap
@@ -258,7 +305,7 @@ internal class AndroidAudio(
     stopFade()
     if (!playing) return
     current?.player?.pause()
-    playing = false
+    setRunning(false)
     changed()
   }
 
@@ -270,7 +317,7 @@ internal class AndroidAudio(
     if (ended) seekPlayer(item, 0)
     item.player.start()
     ended = false
-    playing = true
+    setRunning(true)
     schedule()
     changed()
   }
