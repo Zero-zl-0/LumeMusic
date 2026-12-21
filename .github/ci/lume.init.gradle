@@ -1,0 +1,27 @@
+// Installed only on the Actions runner. Keep the tag's google() and
+// mavenCentral() declarations, including for rebuilds of older tags.
+def addCentralMirror = { repositories ->
+    repositories.maven {
+        name = 'GoogleCentralMirror'
+        url = 'https://maven-central.storage-download.googleapis.com/maven2/'
+    }
+}
+
+// buildSrc resolves Kotlin DSL dependencies via the plugin portal, which
+// also redirects Maven Central requests to repo.maven.apache.org.
+gradle.settingsEvaluated { settings ->
+    def plugins = settings.pluginManagement.repositories
+    if (plugins.isEmpty()) {
+        addCentralMirror(plugins)
+        plugins.gradlePluginPortal()
+    }
+}
+
+gradle.projectsLoaded { build ->
+    build.rootProject.allprojects { target ->
+        [target.buildscript.repositories, target.repositories].each { repos ->
+            repos.google()
+            addCentralMirror(repos)
+        }
+    }
+}

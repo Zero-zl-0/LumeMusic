@@ -17,6 +17,16 @@ on:
       tag:
         description: 要发布的版本标签，例如 v0.3.0
         required: true
+      platform:
+        description: 构建平台（补发时选择缺失的平台）
+        type: choice
+        required: true
+        default: all
+        options:
+          - all
+          - android
+          - windows
+          - ios
 
 permissions:
   contents: read
@@ -43,18 +53,23 @@ jobs:
           path: |
             ~/.gradle/wrapper/dists
             ~/.gradle/caches/modules-2
-          key: gradle-v1-${{ runner.os }}-${{ hashFiles('src-tauri/gen/android/**/*.gradle*', 'src-tauri/gen/android/gradle/wrapper/gradle-wrapper.properties', 'src-tauri/gen/android/gradle.properties') }}
-          restore-keys: gradle-v1-${{ runner.os }}-
+          key: gradle-v2-${{ runner.os }}-${{ hashFiles('src-tauri/gen/android/**/*.gradle*', 'src-tauri/gen/android/gradle/wrapper/gradle-wrapper.properties', 'src-tauri/gen/android/gradle.properties') }}
+          restore-keys: |
+            gradle-v2-${{ runner.os }}-
+            gradle-v1-${{ runner.os }}-
       - name: 预热 Kotlin 和 Android Gradle 插件
         if: steps.gradle.outputs.cache-hit != 'true'
         run: |
+          install -Dm644 .github/ci/lume.init.gradle "${GRADLE_USER_HOME:-$HOME/.gradle}/init.d/lume.init.gradle"
           project=$(mktemp -d)
           cp -r src-tauri/gen/android/buildSrc "$project/"
           touch "$project/settings.gradle"
           bash .github/ci/retry.sh bash src-tauri/gen/android/gradlew -p "$project" help --no-daemon
 
   windows:
-    if: github.event_name == 'workflow_dispatch' || github.ref_type == 'tag'
+    if: >-
+      (github.event_name == 'push' && github.ref_type == 'tag') ||
+      (github.event_name == 'workflow_dispatch' && (inputs.platform == 'all' || inputs.platform == 'windows'))
     runs-on: windows-latest
     steps:
       - uses: actions/checkout@v7
@@ -94,7 +109,9 @@ jobs:
           path: src-tauri/target/release/bundle/nsis/*.exe
 
   android:
-    if: github.event_name == 'workflow_dispatch' || github.ref_type == 'tag'
+    if: >-
+      (github.event_name == 'push' && github.ref_type == 'tag') ||
+      (github.event_name == 'workflow_dispatch' && (inputs.platform == 'all' || inputs.platform == 'android'))
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v7
@@ -131,8 +148,10 @@ jobs:
           path: |
             ~/.gradle/wrapper/dists
             ~/.gradle/caches/modules-2
-          key: gradle-v1-${{ runner.os }}-${{ hashFiles('src-tauri/gen/android/**/*.gradle*', 'src-tauri/gen/android/gradle/wrapper/gradle-wrapper.properties', 'src-tauri/gen/android/gradle.properties') }}
-          restore-keys: gradle-v1-${{ runner.os }}-
+          key: gradle-v2-${{ runner.os }}-${{ hashFiles('src-tauri/gen/android/**/*.gradle*', 'src-tauri/gen/android/gradle/wrapper/gradle-wrapper.properties', 'src-tauri/gen/android/gradle.properties') }}
+          restore-keys: |
+            gradle-v2-${{ runner.os }}-
+            gradle-v1-${{ runner.os }}-
 
       # Use the workflow's scripts even when rebuilding older tags.
       - uses: actions/checkout@v7
@@ -143,6 +162,9 @@ jobs:
 
       - name: 配置 Android NDK
         run: echo "NDK_HOME=$ANDROID_NDK_HOME" >> "$GITHUB_ENV"
+
+      - name: 配置 Maven Central 镜像
+        run: install -Dm644 .ci-tools/.github/ci/lume.init.gradle "${GRADLE_USER_HOME:-$HOME/.gradle}/init.d/lume.init.gradle"
 
       - name: 配置 Android 签名
         env:
@@ -176,7 +198,9 @@ jobs:
           path: artifacts/*.apk
 
   ios:
-    if: github.event_name == 'workflow_dispatch' || github.ref_type == 'tag'
+    if: >-
+      (github.event_name == 'push' && github.ref_type == 'tag') ||
+      (github.event_name == 'workflow_dispatch' && (inputs.platform == 'all' || inputs.platform == 'ios'))
     runs-on: xcode-27
     steps:
       - uses: actions/checkout@v7
