@@ -1,4 +1,5 @@
 import hashlib
+import itertools
 import json
 import os
 import tempfile
@@ -9,62 +10,109 @@ from unittest.mock import patch
 
 import publish
 
+INSTALLERS = {"windows": "a.exe", "android": "b.apk", "ios": "c.ipa"}
+
 
 class ReleaseTests(unittest.TestCase):
-    def run_case(self, windows, android, previous="", latest="v0.3.4", ios="failure"):
-        tag = "v0.3.5"
-        releases = [{"tagName": latest, "isLatest": True, "isDraft": False}]
-        if previous and latest != tag:
-            releases.append({"tagName": tag, "isLatest": False, "isDraft": False})
-        old_hash = hashlib.sha256(b"old").hexdigest()
-        assets = [{"name": previous, "size": 3, "digest": "sha256:" + old_hash}]
-        calls = []
+    def setUp(self):
+        temp = tempfile.TemporaryDirectory()
+        self.addCleanup(temp.cleanup)
+        self.enterContext(chdir(temp.name))
+        self.enterContext(patch.object(publish, "gh", self.gh))
+        self.enterContext(patch.dict(os.environ, TAG="v0.5.5"))
+        self.latest = "v0.5.4"
+        self.draft = None
+        self.assets = {}
+        self.creations = 0
+        self.uploads = []
+        self.sums = ""
+        Path("release-source").mkdir()
+        Path("release-source/README.md").write_text("## 0.5.5\n\nNew features\n## 0.5.4\nOld features")
+        for platform, name in INSTALLERS.items():
+            path = Path("artifacts", platform, name)
+            path.parent.mkdir(parents=True)
+            path.write_bytes(name.encode())
 
-        def fake_gh(command, *args):
-            calls.append((command, *args))
-            if command == "list":
-                return json.dumps(releases)
-            if command == "view":
-                return json.dumps({"assets": assets})
-            return ""
+    def gh(self, cmd, *args):
+        tag = os.environ["TAG"]
+        if cmd == "list":
+            releases = [{"tagName": self.latest, "isLatest": True, "isDraft": False}]
+            if self.draft is not None and self.latest != tag:
+                releases.append({"tagName": tag, "isLatest": False, "isDraft": self.draft})
+            return json.dumps(releases)
+        if cmd == "view":
+            return json.dumps({"assets": [
+                {"name": n, "digest": "sha256:" + h, "size": 5} for n, h in self.assets.items()
+            ]})
+        if cmd == "create":
+            self.assertIn("--draft", args)
+            self.assertIn("New features", args[-1])
+            self.assertNotIn("Old features", args[-1])
+            self.creations += 1
+            self.draft = True
+        elif cmd == "upload":
+            file = Path(args[1])
+            if file.name == "SHA256SUMS.txt":
+                self.sums = file.read_text()
+            else:
+                self.assertNotIn("--clobber", args)
+                self.assertNotIn(file.name, self.assets)
+                self.assets[file.name] = hashlib.sha256(file.read_bytes()).hexdigest()
+                self.uploads.append(file.name)
+        elif cmd == "edit":
+            if "--draft=false" in args:
+                self.draft = False
+            if "--latest=true" in args or "--latest" in args:
+                self.latest = tag
+        else:
+            self.fail(cmd)
 
-        with tempfile.TemporaryDirectory() as tmp, chdir(tmp), patch.object(
-            publish, "gh", fake_gh
-        ), patch.dict(os.environ, TAG=tag, WINDOWS=windows, ANDROID=android, IOS=ios):
-            expected = {previous: old_hash} if previous else {}
-            for status, path in (
-                (windows, "artifacts/windows/a.exe"),
-                (android, "artifacts/android/b.apk"),
-                (ios, "artifacts/ios/c.ipa"),
-            ):
-                if status == "success":
-                    installer = Path(path)
-                    installer.parent.mkdir(parents=True)
-                    installer.write_bytes(b"new")
-                    expected.setdefault(installer.name, hashlib.sha256(b"new").hexdigest())
-            publish.publish()
-            self.assertEqual(Path("SHA256SUMS.txt").read_text(),
-                             "".join(f"{expected[n]}  {n}\n" for n in sorted(expected)))
-            binaries = [Path(p).name for cmd, _, *args in calls if cmd == "upload"
-                        for p in args if p.endswith((".exe", ".apk", ".ipa"))]
-            self.assertEqual(set(binaries), set(expected) - {previous})
-            self.assertEqual(any(c[0] == "create" for c in calls), not previous)
-            return [c[-1] for c in calls if c[0] == "edit"]
+    def push(self, platform):
+        os.environ["PLATFORM"] = platform
+        publish.publish()
+        self.assertFalse(self.draft)
+        self.assertEqual(self.sums, "".join(f"{self.assets[n]}  {n}\n" for n in sorted(self.assets)))
 
-    def test_partial_and_full(self):
-        self.assertEqual(self.run_case("success", "failure"), ["--latest=true"])
-        self.assertEqual(self.run_case("failure", "success"), ["--latest=false"])
-        self.assertEqual(self.run_case("success", "success"), ["--latest=true"])
-        self.assertEqual(self.run_case("failure", "success", ios="success"), ["--latest=false"])
+    def test_each_completion_order_and_retry(self):
+        for order in itertools.permutations(INSTALLERS):
+            with self.subTest(order=order):
+                self.set_release_state()
+                for i, platform in enumerate(order, 1):
+                    self.push(platform)
+                    self.assertEqual(len(self.uploads), i)
+                    self.assertEqual(self.uploads[-1], INSTALLERS[platform])
+                    self.assertEqual(self.latest, "v0.5.5")
+                Path("artifacts/ios/c.ipa").write_bytes(b"rebuilt")
+                self.push("ios")
+                Path("artifacts/ios/c.ipa").write_bytes(b"c.ipa")
+                self.assertEqual(len(self.uploads), 3)
+                self.assertEqual(self.creations, 1)
 
-    def test_backfill(self):
-        self.assertEqual(self.run_case("success", "success", "a.exe", "v0.3.5"), [])
-        self.assertEqual(self.run_case("success", "failure", "b.apk"), ["--latest"])
-        self.assertEqual(self.run_case("success", "failure", "b.apk", "v0.3.6"), [])
+    def set_release_state(self):
+        self.latest = "v0.5.4"
+        self.draft = None
+        self.assets.clear()
+        self.uploads.clear()
+        self.creations = 0
 
-    def test_no_build(self):
-        with self.assertRaisesRegex(ValueError, "No successful builds"):
-            self.run_case("failure", "failure")
+    def test_backfill_does_not_replace_newer_latest(self):
+        self.latest = "v0.5.6"
+        self.draft = False
+        self.push("ios")
+        self.assertEqual(self.latest, "v0.5.6")
+        self.assertEqual(self.creations, 0)
+
+    def test_recover_draft(self):
+        self.draft = True
+        self.push("android")
+        self.assertEqual(self.latest, "v0.5.5")
+        self.assertEqual(self.creations, 0)
+
+    def test_empty_installer(self):
+        Path("artifacts/windows/a.exe").write_bytes(b"")
+        with self.assertRaisesRegex(ValueError, "Invalid installer"):
+            self.push("windows")
+        self.assertEqual(self.creations, 0)
 
 
 if __name__ == "__main__":

@@ -9,6 +9,7 @@ services:
     mem_limit: 512m
     environment:
       LUME_INVITE: ${LUME_INVITE:?Missing invitation code}
+      LUME_SELF_SIGNUP: "${LUME_SELF_SIGNUP:-1}"
     volumes:
       - library:/data
     ports:

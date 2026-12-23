@@ -4,6 +4,51 @@ import { once } from 'node:events'
 import { randomBytes } from 'node:crypto'
 import { service } from './service.mjs'
 
+test('public signup uses rate-limited, IP-bound, expiring one-use invitations', async (t) => {
+  const invite = randomBytes(16).toString('hex')
+  let time = Date.now()
+  const server = service({ filename: ':memory:', invite, now: () => time })
+  server.listen(0, '127.0.0.1')
+  await once(server, 'listening')
+  t.after(() => server.close())
+  async function request(path, status, body = {}, ip = '203.0.113.1') {
+    const res = await fetch('http://127.0.0.1:' + server.address().port + '/v1/' + path, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', 'X-Real-IP': ip },
+      body: JSON.stringify(body),
+    })
+    assert.equal(res.status, status, path)
+    assert.equal(res.headers.get('cache-control'), 'no-store')
+    return res.json()
+  }
+  const { invitation } = await request('invite', 200)
+  assert.notEqual(invitation, invite)
+  assert.match(invitation, /^[a-f0-9]{32}$/)
+  const account = { name: 'alice', proof: randomBytes(32).toString('hex'), invitation }
+  await request('register', 403, account, '203.0.113.2')
+  await request('register', 200, account)
+  await request('register', 403, { ...account, name: 'bob' })
+  const expired = await request('invite', 200)
+  for (let i = 0; i < 3; i++) await request('invite', 200)
+  await request('invite', 429)
+  time += 300000
+  await request('register', 403, { ...account, ...expired, name: 'bob' })
+  await request('invite', 200)
+})
+
+test('self signup can be disabled', async (t) => {
+  const server = service({
+    filename: ':memory:',
+    invite: randomBytes(16).toString('hex'),
+    selfSignup: false,
+  })
+  server.listen(0, '127.0.0.1')
+  await once(server, 'listening')
+  t.after(() => server.close())
+  const res = await fetch('http://127.0.0.1:' + server.address().port + '/v1/invite', { method: 'POST' })
+  assert.equal(res.status, 403)
+})
+
 test('invite, account isolation, compare-and-swap, revocation and expiry', async (t) => {
   const invite = randomBytes(16).toString('hex')
   let time = Date.now()

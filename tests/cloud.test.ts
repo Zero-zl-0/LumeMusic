@@ -7,7 +7,7 @@ import {
   withLocal,
 } from '../src/core/cloud-library'
 import { cloudApi, credentials, seal, unseal } from '../src/core/cloud-protocol'
-import { serverOrigin } from '../src/adapters/cloud'
+import { api, defaultServer, serverIp } from '../src/adapters/cloud'
 import type { Track } from '../src/core/source-engine/types'
 
 const track = (id: string): Track => ({
@@ -22,12 +22,11 @@ const list = { id: 'mix:1', title: '收藏', tracks: [track('1'), track('2')] }
 const base = { ...emptyCollection(), playlists: [list], favorites: list.tracks, searches: ['A', 'B'] }
 
 describe('云端资料库', () => {
-  it('裸 IPv4 和带 HTTPS 的地址使用同一个密钥派生来源，拒绝明文和额外路径', () => {
-    const ip = '203.0.113.42'
-    expect(serverOrigin(ip)).toBe('https://' + ip)
-    expect(serverOrigin('https://' + ip + '/')).toBe(serverOrigin(ip))
-    for (const input of ['http://' + ip, ip + ':8787', ip + '/v1', 'https://alice@' + ip]) {
-      expect(() => serverOrigin(input)).toThrow()
+  it('客户端固定使用指定的 HTTPS 服务器，拒绝向其他地址发出请求', async () => {
+    expect(serverIp).toBe('103.185.249.95')
+    expect(defaultServer).toBe('https://103.185.249.95')
+    for (const input of ['http://' + serverIp, defaultServer + ':8787', 'https://other.test']) {
+      await expect(api.invite(input)).rejects.toThrow('地址不匹配')
     }
   })
   it('合并并发改名、曲目新增、删除和搜索历史', () => {

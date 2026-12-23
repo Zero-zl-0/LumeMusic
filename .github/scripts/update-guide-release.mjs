@@ -37,8 +37,8 @@ for (const [platform, pattern] of Object.entries(rules)) {
     ? release.assets.find((item) => item && typeof item.name === 'string' && pattern.test(item.name))
     : null
   if (!asset) {
-    console.error(`Release ${release.tag_name} has no ${platform} asset matching ${pattern}.`)
-    process.exit(1)
+    console.log(`Release ${release.tag_name}: ${platform} is not published yet.`)
+    continue
   }
   assets[platform] = {
     name: asset.name,
@@ -48,6 +48,7 @@ for (const [platform, pattern] of Object.entries(rules)) {
   }
 }
 
+if (!Object.keys(assets).length) throw Error('Release has no supported installers')
 const manifest = {
   repository: repo,
   tag: release.tag_name,

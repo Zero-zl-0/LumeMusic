@@ -36,19 +36,12 @@ def release_notes(tag):
 def publish():
     tag = os.environ["TAG"]
     current = version(tag)
-    files = {}
-    for platform, pattern in (
-        ("windows", "*.exe"),
-        ("android", "*.apk"),
-        ("ios", "*.ipa"),
-    ):
-        if os.environ[platform.upper()] == "success":
-            installer, = (Path("artifacts") / platform).glob(pattern)
-            if installer.stat().st_size == 0:
-                raise ValueError(f"Empty installer: {installer}")
-            files[installer.name] = installer
-    if not files:
-        raise ValueError("No successful builds")
+    platform = os.environ["PLATFORM"]
+    pattern = {"windows": "*.exe", "android": "*.apk", "ios": "*.ipa"}[platform]
+    installer, = (Path("artifacts") / platform).glob(pattern)
+    if not installer.stat().st_size or not re.fullmatch(r"[\w.-]+", installer.name):
+        raise ValueError(f"Invalid installer: {installer}")
+    files = {installer.name: installer}
 
     releases = json.loads(gh("list", "--limit", "1000", "--json", "tagName,isLatest,isDraft"))
     existing = next((r for r in releases if r["tagName"] == tag), None)
@@ -76,9 +69,7 @@ def publish():
     sums = Path("SHA256SUMS.txt")
     sums.write_text("".join(f"{hashes[n]}  {n}\n" for n in sorted(hashes)), encoding="utf-8")
     print(sums.read_text())
-    promote = any(n.endswith(".exe") for n in hashes) and (
-        latest is None or current >= version(latest)
-    )
+    promote = latest is None or current >= version(latest)
     if not existing:
         changes = release_notes(tag)
         notes = f"## 更新内容\n\n{changes}\n\n" if changes else ""

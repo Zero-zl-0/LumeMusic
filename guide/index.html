@@ -1340,12 +1340,14 @@
           } else if (payload.assets && payload.assets[platform]) {
             name = payload.assets[platform].name;
           }
-          if (!isSafePathPart(name) || !rule.test(name)) throw new Error('Missing release asset: ' + platform);
+          if (!name) return;
+          if (!isSafePathPart(name) || !rule.test(name)) throw new Error('Invalid release asset: ' + platform);
           assets[platform] = {
             name: name,
             github: 'https://github.com/' + RELEASE.repo + '/releases/download/' + encodeURIComponent(tag) + '/' + encodeURIComponent(name)
           };
         });
+        if (!Object.keys(assets).length) throw new Error('No release assets');
         return { tag: tag, assets: assets };
       }
 
@@ -1390,7 +1392,10 @@
           button.dataset.copy = releaseUrl(release, button.dataset.copyPlatform, button.dataset.copyRoute);
           button.classList.remove('is-resolving');
         });
-        setReleaseStatus('ready', '已定位最新版本 ' + release.tag);
+        var labels = { windows: 'Windows', android: 'Android', ios: 'iOS' };
+        var missing = Object.keys(labels).filter(function (key) { return !release.assets[key]; });
+        var suffix = missing.length ? ' · ' + missing.map(function (key) { return labels[key]; }).join('、') + ' 暂未发布，点击将前往 Releases' : '';
+        setReleaseStatus('ready', '已定位最新版本 ' + release.tag + suffix);
       }
 
       function refreshLatestRelease(options) {

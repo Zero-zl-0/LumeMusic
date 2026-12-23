@@ -1,0 +1,48 @@
+name: Publish platform
+on:
+  workflow_call:
+    inputs:
+      tag:
+        type: string
+        required: true
+      platform:
+        type: string
+        required: true
+
+permissions:
+  contents: write
+
+jobs:
+  publish:
+    runs-on: ubuntu-24.04
+    # Serialize release writes across tags to protect SHA256SUMS and Latest.
+    # Keep all pending uploads even if three builds finish simultaneously.
+    concurrency:
+      group: lumemusic-release-assets
+      queue: max
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          sparse-checkout: .github/ci
+          persist-credentials: false
+
+      - name: 读取标签对应的更新说明
+        uses: actions/checkout@v7
+        with:
+          ref: refs/tags/${{ inputs.tag }}
+          path: release-source
+          sparse-checkout: /README.md
+          sparse-checkout-cone-mode: false
+          persist-credentials: false
+
+      - uses: actions/download-artifact@v8
+        with:
+          name: ${{ inputs.platform }}
+          path: artifacts/${{ inputs.platform }}
+
+      - name: 发布当前平台并合并校验文件
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ inputs.tag }}
+          PLATFORM: ${{ inputs.platform }}
+        run: python3 .github/ci/publish.py

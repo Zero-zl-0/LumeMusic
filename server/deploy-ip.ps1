@@ -3,14 +3,16 @@ param(
     [Parameter(Mandatory)][string]$Ip,
     [ValidateRange(1,65535)][int]$Port=22,
     [switch]$AcceptLetsEncryptTos,
-    [switch]$ResumeRenewal
+    [switch]$ResumeRenewal,
+    [switch]$UpdateApi
 )
 $ErrorActionPreference = 'Stop'
 $address = $null
 if (-not [Net.IPAddress]::TryParse($Ip, [ref]$address) -or
     $address.AddressFamily -ne [System.Net.Sockets.AddressFamily]::InterNetwork -or
     $address.ToString() -cne $Ip) { throw 'Expected a canonical public IPv4 address.' }
-if (-not $ResumeRenewal -and -not $AcceptLetsEncryptTos) {
+if ($ResumeRenewal -and $UpdateApi) { throw 'Use one operation at a time.' }
+if (-not $ResumeRenewal -and -not $UpdateApi -and -not $AcceptLetsEncryptTos) {
     throw 'Read https://letsencrypt.org/repository/ and pass -AcceptLetsEncryptTos to request a certificate.'
 }
 $target = "root@$Ip"
@@ -42,11 +44,22 @@ if ($ResumeRenewal) {
     }
     # Windows PowerShell 5.1 drops embedded double quotes in native arguments.
     # Keep the sed expression single-quoted so the remote shell passes \r intact.
-    $remote = 'set -eu; umask 077; stage=$(mktemp -d); tar -xzf {0} -C "$stage"; rm -f -- {0}; cd "$stage"; sed -i ''s/\r$//'' install-ip.sh; bash install-ip.sh {1}' -f $name,$Ip
+    $remote = 'set -eu; umask 077; stage=$(mktemp -d); tar -xzf {0} -C "$stage"; rm -f -- {0}; cd "$stage"; ' -f $name
+    if ($UpdateApi) {
+        $remote += @(
+            "grep -Fxq '$Ip' ~/lumemusic-sync/.ip-install"
+            "grep -Fxq 'LUME_DOMAIN=$Ip' ~/lumemusic-sync/.env"
+            'install -m 0644 service.mjs Dockerfile .dockerignore compose.yaml ~/lumemusic-sync/'
+            'cd ~/lumemusic-sync'
+            'docker compose up -d --build --wait api'
+        ) -join '; '
+    } else {
+        $remote += 'sed -i ''s/\r$//'' install-ip.sh; bash install-ip.sh {0}' -f $Ip
+    }
 }
 & ssh.exe -p $Port -o ConnectTimeout=12 -o ServerAliveInterval=20 $target $remote
 if ($LASTEXITCODE -ne 0) { throw 'Server setup failed. Review the preceding message before retrying.' }
 $result = Invoke-RestMethod -Uri "https://$Ip/v1/health" -MaximumRedirection 0 -TimeoutSec 15
 if ($result.ok -ne $true) { throw 'Unexpected health response.' }
 Write-Output "Ready: https://$Ip"
-Write-Output "Read the invitation code privately with: ssh -p $Port $target 'cat ~/lumemusic-sync/.env'"
+Write-Output "Use the invitation button in the new client. Set LUME_SELF_SIGNUP=0 in the server .env to disable public signup and recreate the API container."

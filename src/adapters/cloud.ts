@@ -3,22 +3,12 @@ import { cloudApi, seal, unseal, type Session } from '../core/cloud-protocol'
 import type { Collection } from '../core/cloud-library'
 
 const local = 'http://127.0.0.1:8787'
+export const serverIp = '103.185.249.95'
+// Browser-only development uses an isolated test service and separate key derivation.
 export const defaultServer =
-  import.meta.env.VITE_LUME_SERVER || (import.meta.env.DEV && !isTauri() ? local : '')
-export function serverOrigin(input: string) {
-  const target = input.trim()
-  if (import.meta.env.DEV && !isTauri() && target === local) return local
-  let u: URL
-  try {
-    u = new URL(target.includes('://') ? target : 'https://' + target)
-  } catch {
-    throw Error('请填写同步服务器的公网 IP 或域名')
-  }
-  if (u.protocol !== 'https:' || u.port || u.username || u.password || u.href !== u.origin + '/')
-    throw Error('请填写 HTTPS 公网 IP 或域名，不含端口和路径')
-  return u.origin
-}
+  import.meta.env.DEV && typeof window !== 'undefined' && !isTauri() ? local : 'https://' + serverIp
 export const api = cloudApi(async (server, action, data, token) => {
+  if (server !== defaultServer) throw Error('同步服务器地址不匹配')
   const body = JSON.stringify(data)
   if (isTauri()) return invoke<[number, string]>('cloud_request', { server, action, body, token })
   if (!import.meta.env.DEV || server !== local) throw Error('请使用 LumeMusic 客户端登录')
@@ -88,6 +78,9 @@ export async function resume() {
   const saved = await read<{ key: CryptoKey; vault: string }>('active')
   if (!saved) return
   const auth = (await unseal(saved.key, 'session', saved.vault)) as Omit<Session, 'key'>
-  if (serverOrigin(auth.server) !== auth.server) throw Error('无效的同步地址')
+  if (auth.server !== defaultServer) {
+    await remember()
+    throw Error('同步服务器已变更，请重新登录')
+  }
   return { ...auth, key: saved.key }
 }

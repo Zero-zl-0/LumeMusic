@@ -81,7 +81,11 @@ export class ApiError extends Error {
       (
         {
           401: action === 'login' ? '用户名或密码错误' : '登录已失效，请重新登录',
-          403: '邀请码无效',
+          403:
+            action === 'invite'
+              ? '服务器已关闭自助注册，请手动输入邀请码'
+              : '邀请码无效或已过期，请重新获取',
+          404: action === 'invite' ? '服务器尚未升级，请手动输入邀请码' : '同步服务不可用',
           409: action === 'register' ? '用户名已存在' : '其他设备已更新，稍后重试',
           413: '超出同步容量限制',
           429: '请求频繁，请稍后重试',
@@ -105,6 +109,10 @@ export function cloudApi(request: Request) {
   }
   const revision = z.number().int().nonnegative()
   return {
+    async invite(server: string) {
+      const data = await call(server, 'invite', {})
+      return z.object({ invitation: z.string().regex(/^[0-9a-f]{32}$/) }).parse(data).invitation
+    },
     async login(server: string, name: string, password: string, invitation?: string): Promise<Session> {
       const { key, proof } = await credentials(server, name, password)
       const data = await call(server, invitation === undefined ? 'login' : 'register', {

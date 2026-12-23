@@ -36,7 +36,7 @@ async function json(req, max) {
   reject(400)
 }
 
-export function service({ filename, invite, dev = false, now = Date.now }) {
+export function service({ filename, invite, dev = false, now = Date.now, selfSignup = true }) {
   if (!invite || !/^[a-zA-Z0-9_-]{16,128}$/.test(invite))
     throw Error('Set a random LUME_INVITE (16–128 characters)')
   const db = new DatabaseSync(filename)
@@ -47,16 +47,19 @@ export function service({ filename, invite, dev = false, now = Date.now }) {
       'CREATE INDEX IF NOT EXISTS session_expiry ON sessions(expires);',
   )
   const buckets = new Map()
-  function throttle(key, max) {
+  function throttle(key, max, windowMs = 60000) {
     const t = now()
     if (buckets.size >= 4096) {
       for (const [k, v] of buckets) if (v.until <= t) buckets.delete(k)
       if (buckets.size >= 4096 && !buckets.has(key)) reject(429)
     }
     let b = buckets.get(key)
-    if (!b || b.until <= t) buckets.set(key, (b = { until: t + 60000, n: 0 }))
+    if (!b || b.until <= t) buckets.set(key, (b = { until: t + windowMs, n: 0 }))
     if (++b.n > max) reject(429)
   }
+  // Temporary invites intentionally expire on restart. Never distribute LUME_INVITE.
+  const tickets = new Map()
+  const ticketId = (code) => hash(code).toString('hex')
   let hashing = false
   async function dispatch(req) {
     const path = req.url
@@ -65,6 +68,17 @@ export function service({ filename, invite, dev = false, now = Date.now }) {
     // The supplied Caddyfile overwrites this header, and the API port is private.
     const ip = req.headers['x-real-ip'] || req.socket.remoteAddress
     throttle('ip:' + ip, 180)
+    if (path === '/v1/invite') {
+      if (!selfSignup) reject(403)
+      throttle('invite:' + ip, 5)
+      await json(req, 256)
+      const time = now()
+      for (const [id, entry] of tickets) if (entry.expires <= time) tickets.delete(id)
+      if (tickets.size >= 4096) reject(429)
+      const invitation = randomBytes(16).toString('hex')
+      tickets.set(ticketId(invitation), { ip, expires: time + 300000 })
+      return { invitation }
+    }
     if (path === '/v1/register' || path === '/v1/login') {
       throttle('auth:' + ip, 12)
       const { name, proof, invitation } = await json(req, 2048)
@@ -77,11 +91,19 @@ export function service({ filename, invite, dev = false, now = Date.now }) {
         reject(400)
       throttle('account:' + name, 10)
       const signup = path === '/v1/register'
-      if (signup && (typeof invitation !== 'string' || !timingSafeEqual(hash(invitation), hash(invite))))
-        reject(403)
+      let ticket
+      if (signup) {
+        if (typeof invitation !== 'string') reject(403)
+        if (!timingSafeEqual(hash(invitation), hash(invite))) {
+          ticket = ticketId(invitation)
+          const entry = tickets.get(ticket)
+          if (!entry || entry.ip !== ip || entry.expires <= now()) reject(403)
+        }
+      }
       if (hashing) reject(429)
       const user = db.prepare('SELECT salt,verifier FROM users WHERE name=?').get(name)
       if (signup && user) reject(409)
+      if (ticket) throttle('signup:' + ip, 5, 3600000)
       const salt = user?.salt ?? random()
       hashing = true
       let verifier
@@ -90,9 +112,10 @@ export function service({ filename, invite, dev = false, now = Date.now }) {
       } finally {
         hashing = false
       }
-      if (signup)
+      if (signup) {
         db.prepare('INSERT INTO users(name,salt,verifier) VALUES(?,?,?)').run(name, salt, verifier)
-      else if (!user || !timingSafeEqual(user.verifier, verifier)) reject(401)
+        if (ticket) tickets.delete(ticket)
+      } else if (!user || !timingSafeEqual(user.verifier, verifier)) reject(401)
       const token = random()
       const expires = now() + lifetime
       db.prepare('DELETE FROM sessions WHERE expires<=?').run(now())
@@ -175,6 +198,7 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
   const server = service({
     filename: process.env.LUME_DB || 'lume.sqlite',
     invite: process.env.LUME_INVITE,
+    selfSignup: process.env.LUME_SELF_SIGNUP !== '0',
     dev,
   })
   server.listen(8787, dev || process.env.LUME_CONTAINER !== '1' ? '127.0.0.1' : '0.0.0.0')

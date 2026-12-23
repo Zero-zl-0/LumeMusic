@@ -308,23 +308,18 @@ pub async fn cloud_request(
     body: String,
 ) -> Result<(u16, String), String> {
     const LIMIT: usize = 12 * 1024 * 1024 + 1024;
-    let mut url = Url::parse(&server).map_err(|_| "同步服务器地址无效")?;
-    let host = url.host_str().ok_or("缺少服务器地址")?.to_owned();
     if window.label() != "main"
+        || server != "https://103.185.249.95"
         || !matches!(
             action.as_str(),
-            "register" | "login" | "logout" | "pull" | "push"
+            "invite" | "register" | "login" | "logout" | "pull" | "push"
         )
         || body.len() > LIMIT
-        || url.scheme() != "https"
-        || url.origin().ascii_serialization() != server
-        || url.port().is_some()
-        || host.ends_with('.')
-        || host == "localhost"
-        || host.ends_with(".localhost")
     {
         return Err("同步请求无效".into());
     }
+    let mut url = Url::parse(&server).map_err(|_| "同步服务器地址无效")?;
+    let host = url.host_str().ok_or("缺少服务器地址")?.to_owned();
     url.set_path(&format!("/v1/{action}"));
     // Same HTTPS and DNS policy as playback. Never follow a redirect with account data.
     tokio::time::timeout(Duration::from_secs(35), async {

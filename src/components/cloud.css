@@ -34,7 +34,18 @@
   gap: 10px;
   min-width: 0;
 }
-.cloud-account form > input {
+.cloud-invite {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 8px;
+}
+.cloud-account input[name='server'] {
+  color: var(--muted);
+  cursor: default;
+}
+.cloud-account form > input,
+.cloud-invite input {
   min-width: 0;
   width: 100%;
   height: 40px;
@@ -44,7 +55,8 @@
   color: var(--text);
   border: 1px solid var(--line);
 }
-.cloud-account form > input:focus {
+.cloud-account form > input:focus,
+.cloud-invite input:focus {
   outline: 2px solid var(--accent);
 }
 .cloud-account form label,
@@ -66,7 +78,8 @@
   .cloud-account {
     padding: 12px;
   }
-  .cloud-account form > input {
+  .cloud-account form > input,
+  .cloud-invite input {
     font-size: 16px;
   }
 }

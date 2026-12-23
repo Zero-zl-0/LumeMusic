@@ -1,5 +1,5 @@
 import { create } from 'zustand'
-import { api, loadCache, remember, resume, saveCache, serverOrigin } from './adapters/cloud'
+import { api, defaultServer, loadCache, remember, resume, saveCache } from './adapters/cloud'
 import { ApiError, type Session } from './core/cloud-protocol'
 import {
   emptyCollection,
@@ -147,7 +147,6 @@ export function sync() {
   return run(() => reconcile(a))
 }
 export function signIn(
-  server: string,
   name: string,
   password: string,
   invitation: string | undefined,
@@ -156,12 +155,7 @@ export function signIn(
 ) {
   if (active || !state().ready) return
   return run(async () => {
-    const s = await api.login(
-      serverOrigin(server),
-      name.trim().toLowerCase(),
-      password,
-      invitation?.trim(),
-    )
+    const s = await api.login(defaultServer, name.trim().toLowerCase(), password, invitation?.trim())
     try {
       await attach(s, importGuest)
       await remember(trust ? s : undefined)

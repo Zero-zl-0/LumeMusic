@@ -21,9 +21,16 @@ try {
   async function login(page, signup) {
     await open(page)
     await page.getByText('登录 / 注册').click()
+    const address = page.locator('[name=server]')
+    assert.equal(await address.inputValue(), '103.185.249.95')
+    assert.equal(await address.isEditable(), false)
     if (signup) {
       await page.getByText('注册新账号').click()
-      await page.locator('[name=invite]').fill(invite)
+      await page.getByRole('button', { name: '获取邀请码' }).click()
+      await page.getByText(/已填入一次性邀请码/).waitFor()
+      const ticket = await page.locator('[name=invite]').inputValue()
+      assert.match(ticket, /^[a-f0-9]{32}$/)
+      assert.notEqual(ticket, invite)
       await page.locator('[name=merge]').check()
     }
     await page.locator('[name=trust]').check()

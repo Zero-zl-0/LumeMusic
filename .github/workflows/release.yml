@@ -5,6 +5,7 @@ on:
     branches: [main]
     paths:
       - '.github/workflows/release.yml'
+      - '.github/workflows/publish-platform.yml'
       - '.github/ci/**'
       - 'src-tauri/gen/android/**'
       - 'src-tauri/ios/**'
@@ -27,13 +28,16 @@ on:
           - android
           - windows
           - ios
+      ios_runner:
+        description: iOS 构建机（调度失败时可换另一种机型补发）
+        type: choice
+        default: macos-26
+        options:
+          - macos-26
+          - xcode-27
 
 permissions:
   contents: read
-
-concurrency:
-  group: release-${{ inputs.tag || github.ref_name }}
-  cancel-in-progress: false
 
 env:
   TAG: ${{ inputs.tag || github.ref_name }}
@@ -45,7 +49,7 @@ jobs:
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v7
-      - name: 验证单端发布和双端补发
+      - name: 验证三端独立发布和补发
         run: python3 -B .github/ci/test_publish.py
       - uses: actions/cache@v5
         id: gradle
@@ -201,7 +205,7 @@ jobs:
     if: >-
       (github.event_name == 'push' && github.ref_type == 'tag') ||
       (github.event_name == 'workflow_dispatch' && (inputs.platform == 'all' || inputs.platform == 'ios'))
-    runs-on: xcode-27
+    runs-on: ${{ inputs.ios_runner == 'xcode-27' && 'xcode-27' || 'macos-26' }}
     steps:
       - uses: actions/checkout@v7
         with:
@@ -232,7 +236,13 @@ jobs:
       - run: npm ci
 
       - name: 安装 iOS 构建工具
-        run: brew install xcodegen cocoapods
+        env:
+          HOMEBREW_NO_AUTO_UPDATE: '1'
+        run: |
+          xcodebuild -version
+          xcrun --sdk iphoneos --show-sdk-version
+          command -v xcodegen || brew install xcodegen
+          command -v pod || brew install cocoapods
 
       - name: 初始化 iOS 工程
         run: npm run tauri -- ios init --ci
@@ -286,53 +296,29 @@ jobs:
           name: ios
           path: artifacts/*.ipa
 
-  publish:
-    needs: [windows, android, ios]
-    if: >-
-      !cancelled() &&
-      (needs.windows.result == 'success' || needs.android.result == 'success' || needs.ios.result == 'success')
+  publish-windows:
+    needs: windows
     permissions:
       contents: write
-    runs-on: ubuntu-24.04
-    steps:
-      - uses: actions/checkout@v7
-        with:
-          sparse-checkout: .github/ci
-          persist-credentials: false
+    uses: ./.github/workflows/publish-platform.yml
+    with:
+      tag: ${{ inputs.tag || github.ref_name }}
+      platform: windows
 
-      # A manual dispatch can run from a different branch than the release.
-      # Read the tagged notes but keep the publishing code from this workflow.
-      - name: 读取发布标签对应的更新内容
-        uses: actions/checkout@v7
-        with:
-          ref: refs/tags/${{ env.TAG }}
-          path: release-source
-          sparse-checkout: /README.md
-          sparse-checkout-cone-mode: false
-          persist-credentials: false
+  publish-android:
+    needs: android
+    permissions:
+      contents: write
+    uses: ./.github/workflows/publish-platform.yml
+    with:
+      tag: ${{ inputs.tag || github.ref_name }}
+      platform: android
 
-      - uses: actions/download-artifact@v8
-        if: ${{ !cancelled() && needs.windows.result == 'success' }}
-        with:
-          name: windows
-          path: artifacts/windows
-
-      - uses: actions/download-artifact@v8
-        if: ${{ !cancelled() && needs.android.result == 'success' }}
-        with:
-          name: android
-          path: artifacts/android
-
-      - uses: actions/download-artifact@v8
-        if: ${{ !cancelled() && needs.ios.result == 'success' }}
-        with:
-          name: ios
-          path: artifacts/ios
-
-      - name: 发布可用安装包并合并校验文件
-        env:
-          GH_TOKEN: ${{ github.token }}
-          WINDOWS: ${{ needs.windows.result }}
-          ANDROID: ${{ needs.android.result }}
-          IOS: ${{ needs.ios.result }}
-        run: python3 .github/ci/publish.py
+  publish-ios:
+    needs: ios
+    permissions:
+      contents: write
+    uses: ./.github/workflows/publish-platform.yml
+    with:
+      tag: ${{ inputs.tag || github.ref_name }}
+      platform: ios
