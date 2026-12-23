@@ -1,13 +1,14 @@
 {
   "name": "lumemusic",
   "private": true,
-  "version": "0.5.4",
+  "version": "0.5.5",
   "type": "module",
   "scripts": {
     "dev": "vite",
     "check": "tsc --noEmit",
     "build": "npm run check && vite build",
     "test": "vitest run",
+    "test:sync": "node --experimental-sqlite --test server/integration.mjs",
     "tauri": "node scripts/tauri.mjs",
     "desktop": "node scripts/tauri.mjs dev",
     "bundle": "node scripts/tauri.mjs build --no-bundle",

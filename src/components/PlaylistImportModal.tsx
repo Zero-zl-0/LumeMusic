@@ -6,7 +6,7 @@ import { Modal } from './common'
 import { http, native } from '../adapters/platform'
 import { importPlaylist, PlaylistUrlMatcher } from '../core/playlist/importer'
 import { message, names, platforms, type Platform } from '../core/source-engine/types'
-import { notify, official, savePlaylist, state } from '../store'
+import { notify, official, profileId, savePlaylist, state } from '../store'
 export function PlaylistImportModal({ close, go }: { close: () => void; go: (p: string) => void }) {
   const [input, set] = useState(''),
     [hint, choose] = useState<Platform>('netease')
@@ -15,6 +15,7 @@ export function PlaylistImportModal({ close, go }: { close: () => void; go: (p: 
   const controller = useRef<AbortController>(null)
   const query = useQueryClient()
   async function start() {
+    const owner = profileId()
     const abort = new AbortController()
     const started = performance.now()
     let platform: Platform | undefined
@@ -43,7 +44,7 @@ export function PlaylistImportModal({ close, go }: { close: () => void; go: (p: 
             staleTime: 30000,
             retry: false,
           }),
-        savePlaylist,
+        (list) => savePlaylist(list, false, owner),
         report,
         abort.signal,
       )

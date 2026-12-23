@@ -4,7 +4,7 @@ import { native } from './adapters/platform'
 import { openPlatform, platformLists, platformLogin, type Profile } from './adapters/sites'
 import { importPlaylist } from './core/playlist/importer'
 import { message, names, type Platform } from './core/source-engine/types'
-import { notify, official, savePlaylist, state, stop } from './store'
+import { notify, official, profileId, savePlaylist, state, stop } from './store'
 interface Session {
   open: boolean
   summary: string
@@ -21,7 +21,13 @@ interface Session {
 export const useSites = create<Partial<Record<Platform, Session>>>(() => ({}))
 const watched = new Map<
   Platform,
-  { seen: Set<string>; running: boolean; timer?: ReturnType<typeof setTimeout>; force: boolean }
+  {
+    seen: Set<string>
+    running: boolean
+    timer?: ReturnType<typeof setTimeout>
+    force: boolean
+    owner: number
+  }
 >()
 function set(p: Platform, summary: string, busy = false, open = true) {
   useSites.setState({ [p]: { ...useSites.getState()[p], open, summary, busy } })
@@ -75,7 +81,7 @@ export async function visit(p: Platform, id?: string) {
     const entry = watched.get(p)
     if (!entry) {
       set(p, '已打开登录窗口，请在网页中登录，成功后会自动提示')
-      watched.set(p, { seen: new Set(), running: false, force: false })
+      watched.set(p, { seen: new Set(), running: false, force: false, owner: profileId() })
       void scan(p)
     } else if (!id) void scan(p)
   } catch (error) {
@@ -86,6 +92,12 @@ export async function visit(p: Platform, id?: string) {
 export async function scan(p: Platform, force = false) {
   const observer = watched.get(p)
   if (!native || !observer) return
+  if (observer.owner !== profileId()) {
+    clearTimeout(observer.timer)
+    watched.delete(p)
+    set(p, '资料库已切换，请重新打开平台页面', false, false)
+    return
+  }
   if (force) observer.force = true
   if (observer.running) return
   clearTimeout(observer.timer)
@@ -144,13 +156,14 @@ export async function scan(p: Platform, force = false) {
     let saved = 0,
       failed = 0
     for (const [i, playlistId] of pending.entries()) {
+      if (observer.owner !== profileId()) break
       if (!manual && !state().autoSync) break
       set(p, '正在同步 ' + (i + 1) + ' / ' + pending.length, true)
       try {
         await importPlaylist(
           { platform: p, playlistId },
           official.reader,
-          (list) => savePlaylist({ ...list, id: 'sync:' + list.id }, !manual),
+          (list) => savePlaylist({ ...list, id: 'sync:' + list.id }, !manual, observer.owner),
           () => {},
         )
         if (state().hiddenSyncedLists.includes('sync:' + p + ':' + playlistId)) continue

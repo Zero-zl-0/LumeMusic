@@ -1,0 +1,8 @@
+{$LUME_DOMAIN} {
+    request_body {
+        max_size 13MB
+    }
+    reverse_proxy api:8787 {
+        header_up X-Real-IP {remote_host}
+    }
+}

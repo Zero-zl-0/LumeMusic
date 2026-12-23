@@ -101,6 +101,7 @@ pub fn run() {
         .manage(downloads::Downloads::default())
         .manage(update::UpdateState::default())
         .invoke_handler(tauri::generate_handler![
+            http_proxy::cloud_request,
             diagnostics::append_logs,
             diagnostics::read_logs,
             diagnostics::clear_logs,
@@ -133,6 +134,7 @@ pub fn run() {
         .manage(update::UpdateState::default())
         .plugin(tauri_plugin_global_shortcut::Builder::new().build())
         .invoke_handler(tauri::generate_handler![
+            http_proxy::cloud_request,
             diagnostics::append_logs,
             diagnostics::read_logs,
             diagnostics::clear_logs,

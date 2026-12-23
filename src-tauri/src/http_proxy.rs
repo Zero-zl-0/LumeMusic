@@ -300,6 +300,56 @@ pub fn cancel_request(
 }
 
 #[tauri::command]
+pub async fn cloud_request(
+    window: tauri::WebviewWindow,
+    server: String,
+    action: String,
+    token: Option<String>,
+    body: String,
+) -> Result<(u16, String), String> {
+    const LIMIT: usize = 12 * 1024 * 1024 + 1024;
+    let mut url = Url::parse(&server).map_err(|_| "同步服务器地址无效")?;
+    let host = url.host_str().ok_or("缺少服务器地址")?.to_owned();
+    if window.label() != "main"
+        || !matches!(
+            action.as_str(),
+            "register" | "login" | "logout" | "pull" | "push"
+        )
+        || body.len() > LIMIT
+        || url.scheme() != "https"
+        || url.origin().ascii_serialization() != server
+        || url.port().is_some()
+        || host.ends_with('.')
+        || host == "localhost"
+        || host.ends_with(".localhost")
+    {
+        return Err("同步请求无效".into());
+    }
+    url.set_path(&format!("/v1/{action}"));
+    // Same HTTPS and DNS policy as playback. Never follow a redirect with account data.
+    tokio::time::timeout(Duration::from_secs(35), async {
+        let mut req = client_for(&host)
+            .await?
+            .post(url)
+            .header(header::CONTENT_TYPE, "application/json")
+            .body(body);
+        if let Some(token) = token {
+            req = req.bearer_auth(token);
+        }
+        let res = req.send().await.map_err(|_| "同步服务器连接失败")?;
+        let status = res.status().as_u16();
+        let payload = if status == 200 {
+            String::from_utf8(read(res, LIMIT).await?).map_err(|_| "同步响应无效")?
+        } else {
+            String::new()
+        };
+        Ok((status, payload))
+    })
+    .await
+    .map_err(|_| "同步超时")?
+}
+
+#[tauri::command]
 pub async fn http_proxy(
     window: tauri::WebviewWindow,
     request: HttpRequest,

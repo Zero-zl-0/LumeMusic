@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { CloudAccount } from './CloudAccount'
 import { CircleUserRound, ExternalLink, RefreshCw, UserRound } from 'lucide-react'
 import { Modal, Range, Icon } from './common'
 import { notify, usePlayer, prefer, quality } from '../store'
@@ -55,6 +56,8 @@ export function AccountSettings() {
     sync = usePlayer((s) => s.autoSync)
   return (
     <>
+      <CloudAccount />
+      <h3>音乐平台</h3>
       <p className="hint">
         {native
           ? '在官方网页中登录或退出账号。登录后「发现音乐」会显示头像和账号推荐。进入「歌单」并保持网页打开，可同步平台允许读取的歌单。若平台未提供专属歌单，播放器会根据本次登录同步的收藏生成推荐。'
@@ -95,7 +98,7 @@ export function AccountSettings() {
 }
 export function Accounts({ close }: { close: () => void }) {
   return (
-    <Modal title="平台账号" close={close} wide>
+    <Modal title="账号与同步" close={close} wide>
       <AccountSettings />
     </Modal>
   )
@@ -158,7 +161,6 @@ export function Settings({
         <div className="options" key={section}>
           {mobile && section === 'sources' ? (
             <>
-              <h3>平台账号</h3>
               <AccountSettings />
               <h3>音源</h3>
               <SourceManagerContent />
@@ -252,7 +254,7 @@ export function Settings({
                 toggle={() => prefer({ recordSearch: !recordSearch })}
               />
               <Toggle label="记录播放历史" on={record} toggle={() => prefer({ record: !record })} />
-              {native && !mobile && (
+                {(native || import.meta.env.DEV) && !mobile && (
                 <>
                   <Toggle
                     label="自动同步网页可见歌单"
@@ -261,7 +263,7 @@ export function Settings({
                   />
                   <button className="sub" onClick={accounts}>
                     <UserRound />
-                    管理平台账号
+                    账号与同步
                   </button>
                 </>
               )}

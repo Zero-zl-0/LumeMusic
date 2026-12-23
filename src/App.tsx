@@ -64,6 +64,7 @@ import { PlayQueue } from './components/PlayQueue'
 import { Discover } from './components/Discover'
 import { MobileLibrary } from './components/MobileLibrary'
 import { useSites } from './accounts'
+import { startCloud } from './cloud'
 import { accountMixes } from './adapters/personal'
 import { dailyPlaylist } from './adapters/daily'
 import { checkForUpdate } from './update'
@@ -554,7 +555,7 @@ function App() {
     return () => clearTimeout(id)
   }, [])
   useEffect(() => {
-    void init()
+    void init().then(startCloud)
     const id = setInterval(tick, 100)
     const frame = bindFrame(() => state().closeToTray).catch((error) => {
       log('warn','app','窗口事件绑定失败',{},error)

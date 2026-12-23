@@ -1,10 +1,12 @@
-# LumeMusic 0.5.4
+# LumeMusic 0.5.5
 
 Windows x64、Android 与 iOS 三端发布的跨平台聚合播放器。项目使用 React 19、严格模式 TypeScript 5、Tailwind CSS 4、Vite、Tauri 2、Zustand + Immer、TanStack Query 和 SQLite。页面展示的十首器乐曲在设备上合成。歌名、艺名、专辑和插图是为这个项目创作的演示内容。
 
 ![Windows 测试版截图](docs/windows.png)
 
 ## 从这里开始
+
+开发版已加入可选的 LumeMusic 账号与加密资料库同步。参见[自建同步服务与登录说明](server/README.md)。已发布的 0.5.4 不含此功能。
 
 Windows 安装了 WebView2 Runtime 后可以直接运行发布目录中的 `LumeMusic.exe`。当前构建没有代码签名。首次使用可在首页点击「立即播放」验证离线音频。按 Ctrl+K 聚焦搜索，按空格播放或暂停，点击底部封面查看频谱和歌词。播放页右上方可以关联本地 LRC、YRC 或 KRC 文件。点击时间轴可跳转，点击歌词行可定位到对应时间。
 

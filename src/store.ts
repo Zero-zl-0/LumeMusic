@@ -1,4 +1,5 @@
 import { log, type LogFields } from './core/diagnostics'
+import type { Collection } from './core/cloud-library'
 import { create } from 'zustand'
 import { immer } from 'zustand/middleware/immer'
 import { tracks, renderTrack } from './core/studio'
@@ -135,6 +136,52 @@ export function notify(value: unknown) {
   toastTimer = setTimeout(() => update({ notice: '' }), 4000)
 }
 let writing = Promise.resolve()
+// Keep the existing SQLite library as the signed-out profile. While signed in,
+// account changes are persisted by the encrypted cache in cloud.ts.
+let guest: Collection | undefined
+let profileVersion = 0
+export const profileId = () => profileVersion
+export function collection(): Collection {
+  const { playlists, history, favorites, searches, hiddenSyncedLists } = state()
+  return {
+    playlists: playlists.filter((p) => p.id !== 'local'),
+    history,
+    favorites,
+    searches,
+    hiddenSyncedLists,
+  }
+}
+export function switchCollection(next?: (current: Collection) => Collection, resetPlayback = false) {
+  return writePlaylist(async () => {
+    if (!guest && !next) return
+    const data = next ? next(collection()) : guest!
+    if (!guest || !next) profileVersion++
+    if (!guest) guest = collection()
+    if (!next) guest = undefined
+    const local = state().playlists.filter((p) => p.id === 'local')
+    if (resetPlayback) {
+      stop()
+      revision++
+      loaded = ''
+      update({
+        queue: [],
+        current: tracks[0],
+        lyrics: [],
+        via: '',
+        position: 0,
+        duration: tracks[0].duration,
+        cover: undefined,
+        status: '',
+        actualQuality: undefined,
+      })
+    }
+    update({
+      ...data,
+      playlists: [...data.playlists, ...local],
+      playlistOrder: data.playlists.map((p) => p.id),
+    })
+  })
+}
 function libraryFailure(error: unknown) {
   log('error', 'library', '本地数据读写失败', {}, error)
   notify(error)
@@ -144,6 +191,11 @@ export function prefer(patch: Partial<Preferences>) {
   const prefs: Preferences = { ...defaults }
   for (const key of Object.keys(defaults) as (keyof Preferences)[])
     Object.assign(prefs, { [key]: state()[key] })
+  if (guest) {
+    prefs.searches = guest.searches
+    prefs.playlistOrder = guest.playlists.map((p) => p.id)
+    prefs.hiddenSyncedLists = guest.hiddenSyncedLists
+  }
   if (patch.volume !== undefined) output.setVolume(prefs.volume)
   writing = writing.then(() => library.put('settings', 'main', prefs)).catch(libraryFailure)
 }
@@ -247,10 +299,11 @@ function writePlaylist(task: () => Promise<void>) {
   return result
 }
 
-export function savePlaylist(list: Playlist, automatic = false) {
+export function savePlaylist(list: Playlist, automatic = false, owner = profileId()) {
   return writePlaylist(async () => {
+    if (owner !== profileId() && list.id !== 'local') throw new Error('资料库已切换，请重新导入')
     if (automatic && state().hiddenSyncedLists.includes(list.id)) return
-    await library.put('playlists', list.id, list)
+    if (!guest || list.id === 'local') await library.put('playlists', list.id, list)
     const index = state().playlists.findIndex((p) => p.id === list.id)
     update((s) => {
       if (index < 0) s.playlists.unshift(list)
@@ -275,10 +328,12 @@ export function movePlaylist(from: number, to: number) {
 }
 
 export function deletePlaylist(id: string) {
+  const owner = profileId()
   return writePlaylist(async () => {
+    if (owner !== profileId()) throw new Error('资料库已切换')
     if (id === 'local' || !state().playlists.some((p) => p.id === id))
       throw new Error('该歌单无法删除或已被移除')
-    await library.put('playlists', id, null)
+    if (!guest) await library.put('playlists', id, null)
     update({ playlists: state().playlists.filter((p) => p.id !== id) })
     const hidden = state().hiddenSyncedLists
     prefer({
@@ -297,7 +352,7 @@ export function like(t: Track) {
     if (remove) s.favorites = s.favorites.filter((f) => keyOf(f) !== keyOf(t))
     else s.favorites.unshift(t)
   })
-  void library.put('favorites', keyOf(t), remove ? null : t).catch(libraryFailure)
+  if (!guest) void library.put('favorites', keyOf(t), remove ? null : t).catch(libraryFailure)
 }
 export async function addFiles(files: File[]) {
   if (!files.length) return
@@ -385,7 +440,8 @@ export function reorderPlaylist(list: Playlist, from: number, to: number) {
     s.playlists[index] = changed
   })
   void writePlaylist(async () => {
-    if (state().playlists.includes(changed)) await library.put('playlists', id, changed)
+    if ((!guest || id === 'local') && state().playlists.includes(changed))
+      await library.put('playlists', id, changed)
   })
     .catch((error) => {
       const at = state().playlists.findIndex((item) => item === changed)
@@ -950,7 +1006,8 @@ export async function play(
     if (active.ended) queueMicrotask(advanceTrack)
     else schedulePrefetch()
     if (!prev && !queue && mobile) rememberQueue(state().queue, state().mode)
-    if (state().record && !restored) void library.put('history', loaded, current).catch(libraryFailure)
+    if (!guest && state().record && !restored)
+      void library.put('history', loaded, current).catch(libraryFailure)
     const generation = ++revision
     void library
       .get<Lyrics>('lyrics', loaded)
