@@ -29,11 +29,12 @@ on:
           - windows
           - ios
       ios_runner:
-        description: iOS 构建机（调度失败时可换另一种机型补发）
+        description: iOS 首选构建机（调度失败时自动切换，最多重试两次）
         type: choice
         default: macos-26
         options:
           - macos-26
+          - macos-26-intel
           - xcode-27
 
 permissions:
@@ -205,8 +206,10 @@ jobs:
     if: >-
       (github.event_name == 'push' && github.ref_type == 'tag') ||
       (github.event_name == 'workflow_dispatch' && (inputs.platform == 'all' || inputs.platform == 'ios'))
-    runs-on: ${{ inputs.ios_runner == 'xcode-27' && 'xcode-27' || 'macos-26' }}
-    steps:
+    runs-on: ${{ inputs.ios_runner == 'macos-26-intel' && 'macos-26-intel' || inputs.ios_runner == 'xcode-27' && 'xcode-27' || 'macos-26' }}
+    outputs: &ios-outputs
+      artifact: ${{ steps.ipa.outputs.artifact-id }}
+    steps: &ios-steps
       - uses: actions/checkout@v7
         with:
           ref: refs/tags/${{ env.TAG }}
@@ -291,10 +294,67 @@ jobs:
           ls -la artifacts
 
       - uses: actions/upload-artifact@v7
+        id: ipa
         with:
           if-no-files-found: error
           name: ios
           path: artifacts/*.ipa
+
+  # A Mac that was never assigned cannot run a retry step. Only a confirmed
+  # acquisition failure from the current attempt may start the next job.
+  ios-check:
+    needs: ios
+    if: >-
+      !cancelled() && needs.ios.result != 'skipped' && !needs.ios.outputs.artifact
+    runs-on: ubuntu-24.04
+    timeout-minutes: 3
+    permissions: &ios-check-permissions
+      actions: read
+      checks: read
+      contents: read
+    env:
+      IOS_JOB: ios
+    outputs: &ios-check-outputs
+      runner: ${{ steps.plan.outputs.runner }}
+    steps: &ios-check-steps
+      - uses: actions/checkout@v7
+        with:
+          sparse-checkout: .github/ci
+          persist-credentials: false
+      - name: 核对 iOS 调度记录并选择下一台构建机
+        id: plan
+        env:
+          GH_TOKEN: ${{ github.token }}
+          IOS_FIRST: ${{ inputs.ios_runner || 'macos-26' }}
+        run: python3 -B .github/ci/ios_retry.py
+
+  ios-retry:
+    needs: ios-check
+    if: >-
+      !cancelled() && needs.ios-check.result == 'success' && needs.ios-check.outputs.runner != ''
+    runs-on: ${{ needs.ios-check.outputs.runner }}
+    outputs: *ios-outputs
+    steps: *ios-steps
+
+  ios-retry-check:
+    needs: ios-retry
+    if: >-
+      !cancelled() && needs.ios-retry.result != 'skipped' && !needs.ios-retry.outputs.artifact
+    runs-on: ubuntu-24.04
+    timeout-minutes: 3
+    permissions: *ios-check-permissions
+    env:
+      IOS_JOB: ios-retry
+    outputs: *ios-check-outputs
+    steps: *ios-check-steps
+
+  ios-last:
+    needs: ios-retry-check
+    if: >-
+      !cancelled() && needs.ios-retry-check.result == 'success' && needs.ios-retry-check.outputs.runner != ''
+    runs-on: ${{ needs.ios-retry-check.outputs.runner }}
+    outputs: *ios-outputs
+    steps: *ios-steps
 
   publish-windows:
     needs: windows
@@ -315,7 +375,12 @@ jobs:
       platform: android
 
   publish-ios:
-    needs: ios
+    needs: [ios, ios-retry, ios-last]
+    if: >-
+      !cancelled() && (
+        (needs.ios.result == 'success' && needs.ios.outputs.artifact != '') ||
+        (needs.ios-retry.result == 'success' && needs.ios-retry.outputs.artifact != '') ||
+        (needs.ios-last.result == 'success' && needs.ios-last.outputs.artifact != ''))
     permissions:
       contents: write
     uses: ./.github/workflows/publish-platform.yml

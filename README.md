@@ -1,4 +1,4 @@
-# LumeMusic 0.5.6
+# LumeMusic 0.5.7
 
 Windows x64、Android 与 iOS 三端发布的跨平台聚合播放器。项目使用 React 19、严格模式 TypeScript 5、Tailwind CSS 4、Vite、Tauri 2、Zustand + Immer、TanStack Query 和 SQLite。页面展示的十首器乐曲在设备上合成。歌名、艺名、专辑和插图是为这个项目创作的演示内容。
 
@@ -451,11 +451,21 @@ npm run desktop
 
 Android 客户端使用 `src-tauri/gen/android` 中的 Gradle 工程，已在仓库中提交。安装 JDK 17、Android SDK（platform android-37.0、build-tools 37.0.0）、NDK 27.3 和 Rust 的四个 Android 目标（aarch64-linux-android、armv7-linux-androideabi、i686-linux-android、x86_64-linux-android），设置 `ANDROID_HOME`、`NDK_HOME`、`JAVA_HOME` 后执行 `npm run tauri -- android build --apk`。发布版签名读取 `src-tauri/gen/android/keystore.properties`（keyAlias、password、storeFile），文件不入库；CI 从 Secret `ANDROID_KEY_BASE64`、`ANDROID_KEY_ALIAS`、`ANDROID_KEY_PASSWORD` 还原后写入。没有签名配置时只能构建 debug APK。Android 后台播放使用前台服务通知，桌面歌词对应为通知栏歌词，应用内更新通过系统安装器安装 APK；这些能力仍需在真机上逐项验证。
 
-iOS 客户端使用 `src-tauri/gen/apple` 工程，在 macOS 上执行 `npm run tauri -- ios init --ci` 初始化；`src-tauri/ios` 是本地 Swift 插件包，由 `src-tauri/build.rs` 通过 `tauri-utils` 的 Swift 链接器编译并链接，插件源码位于 `src-tauri/ios/Sources/MobileExtrasPlugin.swift`，对应的 Tauri Swift API 已随仓库放在 `src-tauri/ios/tauri-api`。构建命令为 `npm run tauri -- ios build --ci --no-sign`（未签名）或 `npm run tauri -- ios build --ci --export-method debugging`（已配置 Apple 证书与描述文件）；CI 默认使用 `macos-26`，手动补发时可选择 `xcode-27`，并在初始化后把 `src-tauri/icons/ios` 复制到 `gen/apple/Assets.xcassets/AppIcon.appiconset`。iOS 的 `Info.ios.plist` 声明后台音频和「文件」App 文档访问。由于 WebKit 会在后台挂起 AudioContext，iOS 的音频输出使用 HTMLAudioElement 原生路径，并在 iOS 插件加载时提前设置 AVAudioSession 的 playback 类别，避免进入后台时暂停。未签名的 IPA 无法直接安装到真机：需要配置 `IOS_CERTIFICATE`、`IOS_CERTIFICATE_PASSWORD`、`IOS_MOBILE_PROVISION` 后由 CI 签名（开发/调试描述文件需要包含设备 UDID），或使用 AltStore、Sideloadly、轻松签等工具自签后安装。
+iOS 客户端使用 `src-tauri/gen/apple` 工程，在 macOS 上执行 `npm run tauri -- ios init --ci` 初始化。`src-tauri/ios` 是本地 Swift 插件包，由 `src-tauri/build.rs` 通过 `tauri-utils` 的 Swift 链接器编译并链接，插件源码位于 `src-tauri/ios/Sources/MobileExtrasPlugin.swift`，对应的 Tauri Swift API 已随仓库放在 `src-tauri/ios/tauri-api`。构建命令为 `npm run tauri -- ios build --ci --no-sign`（未签名）或 `npm run tauri -- ios build --ci --export-method debugging`（已配置 Apple 证书与描述文件）。CI 在初始化后把 `src-tauri/icons/ios` 复制到 `gen/apple/Assets.xcassets/AppIcon.appiconset`。iOS 的 `Info.ios.plist` 声明后台音频和「文件」App 文档访问。由于 WebKit 会在后台挂起 AudioContext，iOS 的音频输出使用 HTMLAudioElement 原生路径，并在 iOS 插件加载时提前设置 AVAudioSession 的 playback 类别，避免进入后台时暂停。真机安装前需要配置 `IOS_CERTIFICATE`、`IOS_CERTIFICATE_PASSWORD`、`IOS_MOBILE_PROVISION` 后由 CI 签名（开发/调试描述文件需要包含设备 UDID），或使用 AltStore、Sideloadly、轻松签等工具自签后安装。
 
 发布工作流 `.github/workflows/release.yml` 在推送 `v*` 标签或手动指定标签后校验版本，并行构建 Windows、Android 和 iOS 安装包。每端成功后立即触发自己的发布任务。首个成功的平台创建公开 Release，其他平台随后补齐。发布写入依次执行并合并 `SHA256SUMS.txt`，保留已上传的安装包与发布说明。补发旧版本不会将其提升为 Latest。
 
-单端补发时，在 GitHub Actions 的 Release 页面选择 Run workflow，使用 main 分支，输入已有标签并选择对应平台。iOS 构建机调度失败时可切换 ios_runner。补发读取原标签的应用代码，新功能需要发布新标签。
+单端补发时，在 GitHub Actions 的 Release 页面选择 Run workflow，使用 main 分支，输入已有标签并选择对应平台。补发读取原标签的应用代码，新功能需要发布新标签。
+
+iOS 默认按下表第一行调度，手动补发可通过 `ios_runner` 选择首选构建机。
+
+| 首选构建机 | 第一次重试 | 第二次重试 |
+| --- | --- | --- |
+| `macos-26` | `macos-26-intel` | `xcode-27` |
+| `macos-26-intel` | `macos-26` | `xcode-27` |
+| `xcode-27` | `macos-26-intel` | `macos-26` |
+
+只有 GitHub 明确报告未能分配托管构建机，且该任务没有运行器、没有执行任何步骤时，CI 才会自动切换。重试只针对 iOS，沿用原标签。手动取消、编译或签名失败、无法确认调度原因时都会停止重试。确认补发结果时，查看 `publish-ios` 和 Release 附件，先前的调度失败仍会留在运行记录中。
 
 自动更新读取最新 Release 中名为 `LumeMusic_<版本>_x64-setup.exe`、`LumeMusic_<版本>_android.apk` 和 `LumeMusic_<版本>_ios.ipa` 的安装包，请保持这些命名。更新源默认使用 GitHub 官方 API / 下载地址；选择「GitHub 镜像」后，版本查询与安装包下载都会并发尝试内置的 GitHub 加速镜像（镜像前缀为 `https://<镜像域名>/https://github.com/...`），失败后回退到官方源，并通过 Release 资产摘要校验下载内容。iOS 的下载结果保存到「文件」App，需要用户自行签名安装，应用内不会静默安装。
 
