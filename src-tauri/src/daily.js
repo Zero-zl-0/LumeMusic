@@ -1,6 +1,7 @@
 ;(async () => {
   const requestId = window.__lumeDailyRequest || ''
   const playlists = window.__lumePlaylists === true
+  const heartbeat = window.__lumeHeartbeat === true
   window.__lumeDaily ||= {}
   const finish = (value) => {
     window.__lumeDaily[requestId] = { id: requestId, state: 'done', ...value }
@@ -8,6 +9,7 @@
   setTimeout(() => delete window.__lumeDaily?.[requestId], 30000)
   try {
     const host = location.hostname
+    if (heartbeat && host !== 'music.163.com') throw new Error('请先登录网易云音乐')
     let songs
     if (host === 'music.163.com') {
       songs = await neteaseDaily()
@@ -23,6 +25,7 @@
     } else {
       throw new Error('请先在「平台账号」中登录并打开该平台网页')
     }
+    if (heartbeat && !songs?.length) throw new Error('网易云暂未返回心动推荐，请稍后再试')
     if (!Array.isArray(songs) || (!playlists && !songs.length))
       throw new Error('平台没有返回每日推荐歌曲')
     finish({ ok: true, songs: songs.slice(0, 100) })
@@ -152,6 +155,50 @@
     return result.toString(16).padStart(256, '0')
   }
 
+  // Resolve the account's own liked playlist inside the signed-in WebView.
+  // A subscribed playlist can also have specialType 5, so check its owner.
+  async function neteaseHeartbeat(uid) {
+    if (!/^[1-9]\d{0,19}$/.test(uid)) throw new Error('请重新登录网易云音乐')
+    const request = async (path, fields) => {
+      const response = await fetch('https://music.163.com/api/' + path, {
+        credentials: 'include',
+        ...(fields && {
+          method: 'POST',
+          body: new URLSearchParams({ ...fields, csrf_token: cookieValue('__csrf') }),
+        }),
+      })
+      if (!response.ok) throw new Error('心动模式请求失败 (' + response.status + ')')
+      const data = await response.json()
+      if (data.code === 301 || data.code === 302) throw new Error('请重新登录网易云音乐')
+      if (data.code !== 200) throw new Error(data.message || data.msg || '网易云心动模式暂不可用')
+      return data
+    }
+    const lists = await request('user/playlist/?uid=' + uid + '&offset=0&limit=100')
+    const liked = lists.playlist?.find(
+      (list) => Number(list?.specialType) === 5 && String(list.userId ?? list.creator?.userId) === uid,
+    )
+    if (!liked || !/^[1-9]\d{0,19}$/.test(liked.id)) throw new Error('未找到你的网易云「我喜欢的音乐」歌单')
+    const { playlist } = await request('v6/playlist/detail?id=' + liked.id + '&n=1&s=0')
+    const seeds = (playlist?.trackIds?.length ? playlist.trackIds : playlist?.tracks || [])
+      .map((song) => song?.id)
+      .filter((id) => /^[1-9]\d{0,19}$/.test(id))
+    if (!seeds.length) throw new Error('先在网易云音乐喜欢几首歌，再来开启心动模式')
+    const songId = seeds[Math.floor(Math.random() * seeds.length)]
+    const result = await request('playmode/intelligence/list', {
+      playlistId: liked.id,
+      songId,
+      sid: songId,
+      startMusicId: songId,
+      type: 'fromPlayOne',
+      count: 30,
+    })
+    const rows = Array.isArray(result.data) ? result.data : result.data?.songs
+    return (rows || [])
+      .map((item) => item?.songInfo ?? item?.song ?? item)
+      .filter((song) => song?.id && song.name)
+      .slice(0, 30)
+  }
+
   async function neteaseDaily() {
     const accountResponse = await fetch('https://music.163.com/api/nuser/account/get', {
       credentials: 'include',
@@ -160,6 +207,7 @@
     {
       const account = await accountResponse.json()
       if (!account || !account.account) throw new Error('请先在「平台账号」中登录网易云音乐')
+      if (heartbeat) return neteaseHeartbeat(String(account.account.id ?? account.profile?.userId))
     }
     const secret = randomSecret()
     const text = JSON.stringify({ csrf_token: cookieValue('__csrf') })

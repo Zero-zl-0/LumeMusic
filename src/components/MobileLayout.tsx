@@ -413,7 +413,7 @@ export function MobileLayout({ router, overlay, modal, children }: ChromeProps) 
       </div>
       <footer
         className={
-          'phone-bottom' + (compact && !search ? ' compact' : '') + (search ? ' searching' : '')
+          'phone-bottom' + (compact && tab !== 'search' ? ' compact' : '') + (search ? ' searching' : '')
         }
       >
         <MiniPlayer open={() => modal('lyrics')} />

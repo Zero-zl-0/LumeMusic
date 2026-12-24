@@ -166,6 +166,7 @@ export function switchCollection(next?: (current: Collection) => Collection, res
       update({
         queue: [],
         current: tracks[0],
+        mode: 'loop',
         lyrics: [],
         via: '',
         position: 0,
@@ -617,6 +618,7 @@ function schedulePrefetch() {
   else preloadTimer = setTimeout(begin, 1000)
 }
 usePlayer.subscribe((next, prev) => {
+  if (!loaded) return
   if ((next.queue !== prev.queue || next.mode !== prev.mode) && output.element instanceof MobilePlayback)
     rememberQueue(next.queue, next.mode)
   if (next.loading || (!next.playing && !mobile)) return
@@ -635,7 +637,7 @@ usePlayer.subscribe((next, prev) => {
 
 // Native remote controls and interruptions can change playback while JS is suspended.
 function syncMediaElement(el: MobilePlayback) {
-  if (el !== output.element || el.ended || state().loading || resuming) return
+  if (!loaded || el !== output.element || el.ended || state().loading || resuming) return
   const active = !el.paused
   if (state().playing === active) {
     if (!active) update({ position: el.currentTime })
@@ -702,7 +704,7 @@ export function toggle() {
 }
 export function seek(value: number) {
   const target = Math.max(0, Math.min(value, state().duration))
-  output.seek(target)
+  if (loaded) output.seek(target)
   autoStarted = false
   update({ position: target })
 }
@@ -768,8 +770,9 @@ export async function play(
   } else cancelPreload()
   update({ loading: true, resolving: remote(t) ? { id: keyOf(t), label: '解析中' } : undefined })
   const prev = output.element
+  const firstLoad = !loaded
   const start = () =>
-    keep ? (prev?.currentTime ?? 0) : !prev && keyOf(t) === keyOf(state().current) ? state().position : 0
+    keep ? (prev?.currentTime ?? 0) : firstLoad && keyOf(t) === keyOf(state().current) ? state().position : 0
   const fade = keep ? 0.12 : state().crossfade
   try {
     let el: HTMLAudioElement | MobilePlayback | undefined,
@@ -1005,7 +1008,7 @@ export async function play(
     if (!mobile) metadata(current)
     if (active.ended) queueMicrotask(advanceTrack)
     else schedulePrefetch()
-    if (!prev && !queue && mobile) rememberQueue(state().queue, state().mode)
+    if (firstLoad && !queue && mobile) rememberQueue(state().queue, state().mode)
     if (!guest && state().record && !restored)
       void library.put('history', loaded, current).catch(libraryFailure)
     const generation = ++revision

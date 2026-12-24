@@ -31,6 +31,7 @@ const queryFailures = new Map<string, string>([
   ['recommend', '推荐歌单加载失败'],
   ['recommend-playlist', '推荐歌单详情加载失败'],
   ['daily-playlist', '每日推荐加载失败'],
+  ['heartbeat', '心动模式加载失败'],
   ['charts', '排行榜加载失败'],
   ['playlist', '歌单分页请求失败'],
 ])

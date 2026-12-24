@@ -268,6 +268,7 @@ pub async fn platform_daily(
     window: WebviewWindow,
     platform: Platform,
     playlists: Option<bool>,
+    heartbeat: Option<bool>,
 ) -> Result<String, String> {
     owner(&window)?;
     let expected_host = match platform {
@@ -281,13 +282,12 @@ pub async fn platform_daily(
     };
     let web = account_view(&window, platform, expected_host).await?;
     let request_id = format!("r{}", DAILY_REQUEST.fetch_add(1, Ordering::Relaxed));
-    web.eval(format!(
-        "window.__lumeDailyRequest = {:?}; window.__lumePlaylists = {}; {}",
-        request_id,
+    let script = platform.recommendation_script(
+        &request_id,
         playlists.unwrap_or(false),
-        include_str!("daily.js")
-    ))
-    .map_err(|e| e.to_string())?;
+        heartbeat.unwrap_or(false),
+    )?;
+    web.eval(script).map_err(|e| e.to_string())?;
     let start = Instant::now();
     loop {
         if let Some(value) = eval_json(

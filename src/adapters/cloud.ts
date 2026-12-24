@@ -1,6 +1,8 @@
 import { invoke, isTauri } from '@tauri-apps/api/core'
 import { cloudApi, seal, unseal, type Session } from '../core/cloud-protocol'
 import type { Collection } from '../core/cloud-library'
+import type { PlaybackPoint } from '../core/playback'
+import type { Track } from '../core/source-engine/types'
 
 const local = 'http://127.0.0.1:8787'
 export const serverIp = '103.185.249.95'
@@ -48,18 +50,53 @@ async function read<T>(id: string) {
     req.onerror = () => reject(req.error)
   })
 }
-async function write(id: string, value?: unknown) {
+async function writeMany(entries: [string, unknown][]) {
   const db = await open()
   return new Promise<void>((resolve, reject) => {
     const tx = db.transaction('profiles', 'readwrite')
     const store = tx.objectStore('profiles')
-    if (value === undefined) store.delete(id)
-    else store.put(value, id)
+    for (const [id, value] of entries) {
+      if (value === undefined) store.delete(id)
+      else store.put(value, id)
+    }
     tx.oncomplete = () => resolve()
     tx.onabort = () => reject(tx.error)
   })
 }
+const write = (id: string, value?: unknown) => writeMany([[id, value]])
 const identity = (s: Session) => s.server + '/' + s.name
+
+// Device-only state. The playhead changes far more frequently than the queue.
+// Write both in one transaction when changing queues, and seal account data
+// separately from the collection that is synced to the server.
+export function playbackStorage(session?: Session) {
+  const owner = session ? identity(session) : 'guest'
+  const key = session?.key
+  const pointId = 'playhead:' + owner
+  const queueId = 'queue:' + owner
+  const encode = (id: string, value: unknown) => (key ? seal(key, id, value) : value)
+  const load = async (id: string) => {
+    const value = await read<unknown>(id)
+    return key && typeof value === 'string' ? unseal(key, id, value) : value
+  }
+  return {
+    async load() {
+      const [point, queue] = await Promise.all([load(pointId), load(queueId)])
+      return { point, queue }
+    },
+    async save(point: PlaybackPoint, queue?: Track[]) {
+      const entries: [string, unknown][] = [[pointId, await encode(pointId, point)]]
+      if (queue) entries.push([queueId, await encode(queueId, queue)])
+      await writeMany(entries)
+    },
+    clear: () =>
+      writeMany([
+        [pointId, undefined],
+        [queueId, undefined],
+      ]),
+  }
+}
+
 export async function saveCache(s: Session, data: Cached) {
   await write(identity(s), await seal(s.key, 'cache', data))
 }

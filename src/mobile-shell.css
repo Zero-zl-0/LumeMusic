@@ -164,6 +164,7 @@
 }
 .phone-bottom {
   --nav-height: 64px;
+  --collapse: 0.42s var(--settle);
   position: absolute;
   z-index: 5;
   inset: auto calc(var(--safe-side) + 14px) var(--dock-edge);
@@ -175,6 +176,7 @@
   pointer-events: none;
   transition:
     opacity 0.2s,
+    height var(--collapse),
     translate 0.32s var(--settle);
 }
 .phone-bottom:before {
@@ -189,33 +191,29 @@
 .phone-bottom > :is(.mini-player, .phone-tabs, .phone-find) {
   pointer-events: auto;
 }
+.phone-tabs[data-section='charts'] {
+  --slot: 1;
+}
+.phone-tabs[data-section='library'] {
+  --slot: 2;
+}
+/* Position and size share the same reference as the three flex items. */
 .phone-tabs:before {
   content: '';
   position: absolute;
-  inset: 5px auto 5px 5px;
+  inset: 5px auto 5px calc(5px + (100% - 10px) * var(--slot, 0) / 3);
   width: calc((100% - 10px) / 3);
   border-radius: 999px;
   background: var(--chosen);
   transition:
-    translate 0.33s var(--settle),
+    left var(--collapse),
+    width var(--collapse),
     opacity 0.2s;
   pointer-events: none;
   z-index: -1;
 }
-.phone-tabs[data-section='charts']:before {
-  translate: 100% 0;
-}
-.phone-tabs[data-section='library']:before {
-  translate: 200% 0;
-}
 .phone-tabs[data-section='search']:before {
   opacity: 0;
-}
-@media (max-width: 759px) and (orientation: portrait), (max-width: 759px) and (min-height: 541px) {
-  .compact .phone-tabs:before {
-    width: calc(100% - 10px);
-    translate: 0 0;
-  }
 }
 .phone-tabs {
   isolation: isolate;
@@ -225,11 +223,21 @@
   padding: 5px;
   height: 100%;
   width: calc(100% - var(--nav-height) - 10px);
-  transition: width 0.42s var(--settle);
+  transition: width var(--collapse);
 }
 .phone-tabs button {
   display: flex;
-  flex: 1;
+  flex: 0 0 calc(100% / 3);
+  min-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  transition:
+    flex-basis var(--collapse),
+    gap var(--collapse),
+    opacity 0.14s,
+    color 0.2s,
+    transform 0.25s,
+    visibility 0s var(--hide-delay, 0s);
   flex-direction: column;
   justify-content: center;
   align-items: center;
@@ -240,6 +248,10 @@
   line-height: 1.25;
   border-radius: 999px;
   color: var(--sub);
+}
+.phone-tabs span {
+  max-height: 1.25em;
+  transition: max-height var(--collapse), opacity 0.16s;
 }
 .phone-tabs button[aria-current] {
   color: var(--accent);
@@ -258,7 +270,8 @@
 .phone-find {
   margin-left: auto;
   width: var(--nav-height);
-  height: var(--nav-height);
+  height: 100%;
+  transition: width var(--collapse), color 0.2s, transform 0.25s;
   display: grid;
   place-items: center;
 }
@@ -346,27 +359,46 @@
   transform-origin: left;
   transition: transform 0.12s linear;
 }
-.phone-bottom.compact {
-  --nav-height: 56px;
-}
-.compact.phone-bottom:before {
-  top: -36px;
-}
-.compact .phone-tabs {
-  width: var(--nav-height);
-}
-.compact .phone-tabs button:not([aria-current]),
-.compact .phone-tabs span,
-.compact .mini-next {
-  display: none;
-}
-.compact .mini-player {
-  height: 100%;
-  bottom: 0;
-  left: calc(var(--nav-height) + 8px);
-  width: calc(100% - 2 * var(--nav-height) - 16px);
-  padding: 0 5px 0 8px;
-  border-radius: 999px;
+@media (max-width: 759px) and (orientation: portrait), (max-width: 759px) and (min-height: 541px) {
+  .phone-bottom.compact {
+    --nav-height: 56px;
+  }
+  .compact.phone-bottom:before {
+    top: -36px;
+  }
+  .compact .phone-tabs {
+    width: var(--nav-height);
+  }
+  .compact .phone-tabs:before {
+    left: 5px;
+    width: calc(100% - 10px);
+  }
+  .compact .phone-tabs button[aria-current] {
+    flex-basis: 100%;
+    gap: 0;
+  }
+  .compact .phone-tabs button:not([aria-current]) {
+    --hide-delay: 0.14s;
+    flex-basis: 0%;
+    opacity: 0;
+    visibility: hidden;
+    pointer-events: none;
+  }
+  .compact .phone-tabs span {
+    max-height: 0;
+    opacity: 0;
+  }
+  .compact .mini-next {
+    display: none;
+  }
+  .compact .mini-player {
+    height: 100%;
+    bottom: 0;
+    left: calc(var(--nav-height) + 8px);
+    width: calc(100% - 2 * var(--nav-height) - 16px);
+    padding: 0 5px 0 8px;
+    border-radius: 999px;
+  }
 }
 .compact .mini-info {
   gap: 8px;
@@ -589,12 +621,6 @@
   .phone-bottom .phone-find {
     flex: none;
   }
-  .phone-bottom.compact .phone-tabs button {
-    display: flex;
-  }
-  .phone-bottom.compact .phone-tabs span {
-    display: block;
-  }
   .phone-bottom:before {
     top: -36px;
   }
@@ -625,8 +651,7 @@
   .phone-bottom .phone-tabs {
     min-width: 150px;
   }
-  .phone-bottom .phone-tabs span,
-  .phone-bottom.compact .phone-tabs span {
+  .phone-bottom .phone-tabs span {
     display: none;
   }
 }

@@ -1,5 +1,34 @@
 import { describe, it, expect } from 'vitest'
-import { advance, modeName, nextMode } from '../src/core/playback'
+import { advance, modeName, nextMode, readPlayback } from '../src/core/playback'
+import { keyOf, type Track } from '../src/core/source-engine/types'
+
+describe('恢复上次播放', () => {
+  const a: Track = { id: '1', title: '第一首', artist: '甲', album: '', duration: 180, platform: 'qq' }
+  const b: Track = { ...a, title: '第二首', platform: 'netease' }
+  const point = { id: keyOf(b), position: 53.2, duration: 181, mode: 'shuffle' }
+  it('按平台和歌曲 ID 找回原曲目，保持队列顺序、播放模式和进度', () => {
+    expect(readPlayback({ point, queue: [a, b] }, [])).toMatchObject({
+      queue: [a, b],
+      current: b,
+      duration: 181,
+      position: 53.2,
+      mode: 'shuffle',
+    })
+  })
+  it('不会恢复清空的队列、移除的当前曲目或失效的本地文件', () => {
+    expect(readPlayback({ point, queue: [] }, [])).toBeUndefined()
+    expect(readPlayback({ point, queue: [a] }, [])).toBeUndefined()
+    const file: Track = { ...b, platform: 'local' }
+    const saved = { point: { ...point, id: keyOf(file) }, queue: [a, file] }
+    expect(readPlayback(saved, [])).toBeUndefined()
+    expect(readPlayback(saved, [file])?.current).toEqual(file)
+  })
+  it('跳过损坏的行，避免从音轨末尾恢复', () => {
+    const saved = { point: { ...point, position: 181 }, queue: [null, b] }
+    expect(readPlayback(saved, [])).toMatchObject({ position: 0, queue: [b] })
+    expect(readPlayback({ ...saved, point: {} }, [])).toBeUndefined()
+  })
+})
 
 describe('播放模式', () => {
   it('列表循环到底后回到第一首，也能向前回绕', () => {

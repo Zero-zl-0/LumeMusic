@@ -12,6 +12,7 @@ import {
   Sparkles,
   FolderPlus,
   LoaderCircle,
+  RefreshCw,
 } from 'lucide-react'
 import { Downloads } from './components/Downloads'
 import { desktop } from './adapters/platform'
@@ -69,7 +70,7 @@ import { MobileLibrary } from './components/MobileLibrary'
 import { useSites } from './accounts'
 import { startCloud } from './cloud'
 import { accountMixes } from './adapters/personal'
-import { dailyPlaylist } from './adapters/daily'
+import { dailyPlaylist, heartbeatQuery } from './adapters/daily'
 import { checkForUpdate } from './update'
 import { Collect, ExportPlaylist } from './components/CollectionDialogs'
 import type { Playlist } from './core/playlist/importer'
@@ -333,6 +334,44 @@ function RecommendedPlaylist({ platform, playlistId }: { platform: Platform; pla
     )
   return <Listing title={q.data.title} items={q.data.tracks} cover={q.data.tracks[0]?.cover} />
 }
+function Heartbeat({ accounts }: { accounts: () => void }) {
+  const site = useSites((s) => s.netease)
+  const disabled = usePlayer((s) => s.disabled.includes('netease'))
+  const q = useQuery({
+    ...heartbeatQuery(site?.revision),
+    enabled: !!site?.logged && !disabled,
+  })
+  if (disabled) return <div className="empty">请在音源管理中开启网易云音乐</div>
+  if (q.isPending && site?.logged)
+    return (
+      <div role="status" className="empty">
+        <LoaderCircle className="animate-spin" />
+        正在生成心动歌单
+      </div>
+    )
+  if (!site?.logged || !q.data)
+    return (
+      <div className="empty">
+        {site?.logged ? message(q.error) : '登录网易云音乐后即可开启心动模式'}
+        {site?.logged && <button className="sub" onClick={() => void q.refetch()}>重试</button>}
+        <button className="sub" onClick={accounts}>平台账号</button>
+      </div>
+    )
+  return (
+    <>
+      <div className="heartbeat-tools">
+        <span role="status">
+          {q.isRefetchError ? '换一批失败，已保留原歌单' : '网易云音乐 · 根据你的喜欢推荐'}
+        </span>
+        <button className="sub" disabled={q.isFetching} onClick={() => void q.refetch()}>
+          <RefreshCw className={q.isFetching ? 'animate-spin' : ''} />
+          换一批
+        </button>
+      </div>
+      <Listing title={q.data.title} items={q.data.tracks} cover={q.data.tracks[0].cover} />
+    </>
+  )
+}
 function DailyPlaylist({ platform }: { platform: Platform }) {
   const site = useSites((s) => s[platform])
   const q = useQuery({
@@ -454,6 +493,7 @@ function Page(nav: Navigation) {
     return native ? <Discover go={go} accounts={() => nav.modal('accounts')} /> : <Home go={go} />
   if (page === 'downloads') return <Downloads />
   if (page === 'charts') return <Charts handheld={handheld} />
+  if (page === 'heartbeat') return <Heartbeat accounts={() => nav.modal('accounts')} />
   if (page.startsWith('account-mix:')) return <AccountMix page={page} />
   if (page.startsWith('rec:')) {
     const [, platform, ...rest] = page.split(':')

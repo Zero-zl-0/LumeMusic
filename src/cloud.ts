@@ -10,6 +10,7 @@ import {
   type Collection,
 } from './core/cloud-library'
 import { collection, state, switchCollection, usePlayer } from './store'
+import { watchPlayback } from './playback-session'
 
 interface Status {
   name?: string
@@ -72,6 +73,7 @@ async function attach(session: Session, importGuest: boolean, restore = false) {
   }, !restore)
   active = a
   show({ name: session.name, server: session.server })
+  await watchPlayback(session)
   await persist(a)
 }
 
@@ -116,6 +118,7 @@ async function detach() {
   clearTimeout(timer)
   active = undefined
   await switchCollection(undefined, true)
+  await watchPlayback()
   show({ name: undefined, server: undefined, message: '已切回本机资料库', problem: false })
 }
 async function run(task: () => Promise<void>) {
@@ -193,6 +196,7 @@ export async function startCloud() {
   } catch (e) {
     report(e)
   } finally {
+    if (!active) await watchPlayback()
     show({ busy: false })
   }
   const refresh = () => {

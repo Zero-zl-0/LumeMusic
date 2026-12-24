@@ -1,4 +1,46 @@
+import { z } from 'zod'
+import { keyOf, platforms, songSchema, type Track } from './source-engine/types'
+
 export type PlayMode = 'loop' | 'repeat' | 'shuffle'
+
+export const storedTrack = songSchema.extend({
+  platform: z.enum([...platforms, 'local', 'studio']),
+  id: z.string().min(1),
+  artist: z.string(),
+  title: z.string(),
+  cover: z.string().optional(),
+})
+const playbackPoint = z.object({
+  id: z.string(),
+  position: z.number().nonnegative(),
+  duration: z.number().nonnegative(),
+  mode: z.enum(['loop', 'repeat', 'shuffle']),
+  cover: z.string().optional(),
+})
+export type PlaybackPoint = z.infer<typeof playbackPoint>
+
+export function readPlayback(saved: { point: unknown; queue: unknown }, local: Track[]) {
+  const point = playbackPoint.safeParse(saved.point)
+  if (!point.success || !Array.isArray(saved.queue)) return
+  const localIds = new Set(local.map(keyOf))
+  const queue = saved.queue.flatMap((item) => {
+    const song = storedTrack.safeParse(item)
+    if (!song.success || (song.data.platform === 'local' && !localIds.has(keyOf(song.data)))) return []
+    return [song.data]
+  })
+  const { id, position, mode, cover } = point.data
+  const current = queue.find((song) => keyOf(song) === id)
+  if (!current) return
+  const duration = point.data.duration || current.duration
+  return {
+    current,
+    queue,
+    duration,
+    mode,
+    cover: cover || current.cover,
+    position: position < duration - 0.5 ? position : 0,
+  }
+}
 
 export const playModes: PlayMode[] = ['loop', 'repeat', 'shuffle']
 

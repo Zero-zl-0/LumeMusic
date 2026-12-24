@@ -2,6 +2,78 @@
   container-type: inline-size;
   padding: 6px 0 20px;
 }
+.heartbeat-entry,
+.heartbeat-open,
+.heartbeat-tools {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+.heartbeat-entry {
+  width: 100%;
+  margin-top: 16px;
+  padding: 0 16px;
+  border-radius: 20px;
+  border: 1px solid var(--edge);
+  background: linear-gradient(112deg, #f8689226, var(--chosen) 68%, var(--field));
+}
+.heartbeat-entry:hover {
+  border-color: #ef709860;
+}
+.heartbeat-open {
+  min-width: 0;
+  flex: 1;
+  text-align: left;
+  padding-block: 14px;
+}
+.heartbeat-symbol {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  border-radius: 50%;
+  color: white;
+  background: linear-gradient(140deg, #fc88a5, #dc3f72);
+}
+.heartbeat-symbol svg {
+  width: 25px;
+  height: 25px;
+}
+.heartbeat-entry strong {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 17px;
+  font-weight: 650;
+}
+.heartbeat-entry strong svg {
+  width: 16px;
+}
+.heartbeat-entry small {
+  display: block;
+  margin-top: 2px;
+  color: var(--sub);
+  font-size: 13px;
+}
+.heartbeat-play {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  color: var(--accent);
+  border-radius: 50%;
+  background: var(--glass);
+}
+.heartbeat-play:hover {
+  background: var(--chosen);
+}
+.heartbeat-tools {
+  justify-content: space-between;
+  font-size: 13px;
+  color: var(--sub);
+}
 .discover-head,
 .discover-tabs,
 .discover-tabs button,

@@ -1,8 +1,8 @@
 import { invoke } from '@tauri-apps/api/core'
 import { z } from 'zod'
 import { log } from '../core/diagnostics'
-import { message, platforms, songSchema, type Track } from '../core/source-engine/types'
-import type { PlayMode } from '../core/playback'
+import { message, type Track } from '../core/source-engine/types'
+import { storedTrack, type PlayMode } from '../core/playback'
 import { ios, mobile } from './platform'
 import { requestId } from './request'
 
@@ -84,14 +84,6 @@ export function rememberQueue(queue: Track[], mode: PlayMode) {
   const data = JSON.stringify({ queue, mode })
   void send('queue', requestId(), { trackJson: data.length <= 1500000 ? data : '' }).catch(report)
 }
-
-const storedTrack = songSchema.extend({
-  platform: z.enum([...platforms, 'local', 'studio']),
-  id: z.string(),
-  artist: z.string(),
-  title: z.string(),
-  cover: z.string().optional(),
-})
 
 export async function runningPlayback() {
   if (!mobile || ios) return

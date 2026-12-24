@@ -9,6 +9,21 @@ pub enum Platform {
     Kuwo,
 }
 impl Platform {
+    pub fn recommendation_script(
+        self,
+        request_id: &str,
+        playlists: bool,
+        heartbeat: bool,
+    ) -> Result<String, String> {
+        if heartbeat && (playlists || !matches!(self, Self::Netease)) {
+            return Err("心动模式仅支持网易云音乐".into());
+        }
+        Ok(format!(
+            "window.__lumeDailyRequest = {request_id:?}; window.__lumePlaylists = {playlists}; window.__lumeHeartbeat = {heartbeat}; {}",
+            include_str!("daily.js")
+        ))
+    }
+
     pub fn site(
         self,
     ) -> (

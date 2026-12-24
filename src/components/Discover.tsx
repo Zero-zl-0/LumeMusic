@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import {
   LoaderCircle,
@@ -9,17 +9,18 @@ import {
   ChevronRight,
   UserRound,
   Headphones,
+  HeartPulse,
   ListMusic,
 } from 'lucide-react'
 import { Art, useCover } from './common'
 import { useHorizontalSwipe } from './mobileGestures'
 import { native } from '../adapters/platform'
 import type { Recommendation } from '../adapters/official'
-import { dailyPlaylist, supportsDaily } from '../adapters/daily'
+import { dailyPlaylist, heartbeatQuery, supportsDaily } from '../adapters/daily'
 import { accountMixes, personalRecommendations } from '../adapters/personal'
 import type { Playlist } from '../core/playlist/importer'
 import { useSites, restoreProfile, visit } from '../accounts'
-import { notify, official, play, usePlayer } from '../store'
+import { notify, official, play, profileId, state, usePlayer } from '../store'
 import { message, names, platforms, type Platform } from '../core/source-engine/types'
 
 const route = (item: Pick<Recommendation, 'platform' | 'id'>) => 'rec:' + item.platform + ':' + item.id
@@ -43,6 +44,59 @@ function metaText(item: Recommendation) {
 
 type Card = Recommendation & { list?: Playlist }
 let selected: Platform | undefined
+
+function HeartbeatEntry({ open, revision }: { open: () => void; revision?: number }) {
+  // Fetch only on a deliberate action. The details page reuses this exact batch.
+  const batch = useQuery({ ...heartbeatQuery(revision), enabled: false })
+  const mounted = useRef(false)
+  useEffect(() => {
+    mounted.current = true
+    return () => {
+      mounted.current = false
+    }
+  }, [])
+  const start = async () => {
+    const owner = profileId()
+    const current = state().current
+    const { data, error } = await batch.refetch({ cancelRefetch: false })
+    const site = useSites.getState().netease
+    if (
+      !mounted.current ||
+      owner !== profileId() ||
+      !site?.logged ||
+      site.revision !== revision ||
+      current !== state().current ||
+      state().loading ||
+      state().disabled.includes('netease')
+    )
+      return
+    if (error || !data) return notify(error || '暂时没有可用的心动推荐')
+    void play(data.tracks[0], data.tracks)
+  }
+  return (
+    <div className="heartbeat-entry">
+      <button className="heartbeat-open" onClick={open}>
+        <span className="heartbeat-symbol">
+          <HeartPulse />
+        </span>
+        <span>
+          <strong>
+            心动模式 <ChevronRight />
+          </strong>
+          <small>根据「我喜欢的音乐」推荐</small>
+        </span>
+      </button>
+      <button
+        className="heartbeat-play"
+        aria-label="播放心动模式"
+        disabled={batch.isFetching}
+        onClick={start}
+      >
+        {batch.isFetching ? <LoaderCircle className="animate-spin" /> : <Play fill="currentColor" />}
+      </button>
+    </div>
+  )
+}
 
 function PlatformAvatar({ url, name }: { url?: string; name?: string }) {
   const src = useCover(url)
@@ -181,10 +235,7 @@ export function Discover({ go, accounts }: { go: (id: string) => void; accounts:
         </div>
       </div>
       {dailyList || feature ? (
-        <section
-          className="spotlight"
-          key={platform + ':' + (dailyList?.id ?? feature.id)}
-        >
+        <section className="spotlight" key={platform + ':' + (dailyList?.id ?? feature.id)}>
           {cover && <div className="spotlight-haze" style={{ backgroundImage: 'url(' + cover + ')' }} />}
           <div className="spotlight-info">
             <div className="spotlight-label">
@@ -254,6 +305,9 @@ export function Discover({ go, accounts }: { go: (id: string) => void; accounts:
             {checking ? '正在确认账号' : '正在加载推荐'}
           </div>
         )
+      )}
+      {platform === 'netease' && personal && !disabled && (
+        <HeartbeatEntry key={site.revision} revision={site.revision} open={() => go('heartbeat')} />
       )}
       <div className="section-heading">
         <h2>

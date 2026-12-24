@@ -222,6 +222,7 @@ pub async fn platform_daily(
     extras: State<'_, MobileExtras>,
     platform: Platform,
     playlists: Option<bool>,
+    heartbeat: Option<bool>,
 ) -> Result<String, String> {
     match platform {
         Platform::Kugou | Platform::Kuwo if playlists != Some(true) => {
@@ -233,12 +234,11 @@ pub async fn platform_daily(
     let lock = platform_lock(platform);
     let _guard = lock.lock().await;
     let request_id = format!("r{}", DAILY_REQUEST.fetch_add(1, Ordering::Relaxed));
-    let script = format!(
-        "window.__lumeDailyRequest = {:?}; window.__lumePlaylists = {}; {}",
-        request_id,
+    let script = platform.recommendation_script(
+        &request_id,
         playlists.unwrap_or(false),
-        include_str!("daily.js")
-    );
+        heartbeat.unwrap_or(false),
+    )?;
     let poll = format!(
         "(() => {{ const v = window.__lumeDaily?.[{}]; return v && v.state === 'done' ? JSON.stringify(v) : '' }})()",
         serde_json::to_string(&request_id).unwrap_or_else(|_| "\"\"".to_owned())
