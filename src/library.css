@@ -226,10 +226,6 @@
   color: var(--muted);
   flex: none;
 }
-/* Touch layouts reach the remaining row actions through the "more" sheet. */
-.icon.song-more {
-  display: none;
-}
 .song {
   gap: 9px;
 }

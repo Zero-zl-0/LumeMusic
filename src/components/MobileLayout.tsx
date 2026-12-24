@@ -52,7 +52,12 @@ export function useMobileNavigation() {
   const back =
     path.length > 1 ? () => setPaths((prev) => ({ ...prev, [tab]: path.slice(0, -1) })) : undefined
   const change = (next: Tab) => {
-    if (tab === next && next !== 'search') setPaths((prev) => ({ ...prev, [tab]: [tab] }))
+    if (next === 'search') {
+      setPaths((prev) => ({
+        ...prev,
+        search: prev.search.filter((p) => p === 'search' || p.startsWith('search:')),
+      }))
+    } else if (tab === next) setPaths((prev) => ({ ...prev, [tab]: [tab] }))
     select(next)
   }
   return { tab, page, go, back, change }
@@ -271,9 +276,9 @@ export function MobileLayout({ router, overlay, modal, children }: ChromeProps) 
   const input = useRef<HTMLInputElement>(null)
   const anchor = useRef(0)
   const scrolls = useRef(new Map<string, number>())
-  const search = tab === 'search'
+  const search = page === 'search' || page.startsWith('search:')
   const active = sections.find((t) => t.id === tab)
-  const title = active?.title ?? '搜索'
+  const title = page.startsWith('artist:') ? '歌手主页' : active?.title ?? '搜索'
   const root = page === tab || search
   const down = () => {
     const el = main.current

@@ -131,9 +131,20 @@ export function mapTrack(platform: Platform, item: Obj): SongMeta {
   const album = obj(s.album ?? s.al)
   const mid = str(s.albummid ?? s.albumMid ?? album.mid)
   const file = str(s.filename ?? s.FileName ?? s.audio_name).split(' - ')
-  const artists = arr(s.artists ?? s.ar ?? s.singer ?? s.authors)
-    .map((a) => str(a.name ?? a.author_name))
-    .join(' / ')
+  const credits = [s.artists, s.ar, s.singer, s.authors, s.Singers].find(
+    (value) => Array.isArray(value) && value.length,
+  )
+  const artists = arr(credits)
+    .map((a) => {
+      const id = str(a.id ?? a.author_id ?? a.SingerId ?? a.singer_id)
+      const avatar = a.picUrl ?? a.img1v1Url ?? a.avatar
+      return {
+        name: str(a.name ?? a.author_name ?? a.SingerName),
+        id: id && id !== '0' && id !== '-1' && id.length <= 256 ? id : undefined,
+        avatar: avatar ? secure(avatar) : undefined,
+      }
+    })
+    .filter((a) => a.name)
   const id = str(
     platform === 'qq'
       ? (s.songmid ?? s.mid)
@@ -159,7 +170,7 @@ export function mapTrack(platform: Platform, item: Obj): SongMeta {
     s.songname ?? s.SongName ?? s.song_name ?? s.title ?? s.name ?? s.SONGNAME ?? s.NAME ?? file.at(-1),
   )
   const artist =
-    artists ||
+    artists.map((a) => a.name).join(' / ') ||
     str(
       s.artist ??
         s.ARTIST ??
@@ -178,6 +189,7 @@ export function mapTrack(platform: Platform, item: Obj): SongMeta {
     duration,
     vip: vipOf(platform, s),
     details: {
+      artists: artists.length ? artists : undefined,
       songId: str(s.Audioid ?? s.AudioID ?? s.audio_id ?? s.songid ?? s.SongID ?? s.id) || undefined,
       albumAudioId: str(s.MixSongID ?? s.AlbumAudioID ?? s.album_audio_id) || undefined,
       albumId: str(s.albumid ?? s.AlbumID ?? album.id ?? s.album_id ?? s.ALBUMID) || undefined,

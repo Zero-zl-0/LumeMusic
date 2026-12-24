@@ -17,6 +17,12 @@ export const https = z
     }
   }, '需要 HTTPS 链接')
 const label = z.string().trim().min(1).max(256)
+const artistSchema = z.object({
+  name: label,
+  id: label.optional(),
+  avatar: https.optional(),
+})
+export type Artist = z.infer<typeof artistSchema>
 export const metaSchema = z.object({
   id: z.string().regex(/^[a-z][a-z0-9_.-]{1,63}$/i),
   name: label,
@@ -43,6 +49,7 @@ export const songSchema = z.object({
   vip: z.boolean().optional(),
   details: z
     .object({
+      artists: z.array(artistSchema).max(128).optional(),
       songId: label.optional(),
       albumAudioId: label.optional(),
       albumId: label.optional(),

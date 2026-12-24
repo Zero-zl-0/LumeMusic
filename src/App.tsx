@@ -20,6 +20,9 @@ import { useHandheld, useHorizontalSwipe } from './components/mobileGestures'
 import { AmbientFluidBackground } from './components/AmbientFluidBackground'
 import { Sidebar, type Overlay, type Navigation } from './components/Sidebar'
 import { SearchResults } from './components/SearchResults'
+import { ArtistNavigation } from './components/ArtistLinks'
+import { ArtistPage } from './components/ArtistPage'
+import { artistKey, type ArtistSelection } from './core/artists'
 import { TitleBar } from './components/TitleBar'
 import { FloatingPlayerDock } from './components/FloatingPlayerDock'
 import { useDesktopLyrics } from './components/CaptionButton'
@@ -531,6 +534,14 @@ function App() {
     }
   }
   const nav = handheld ? { go: router.go, page: router.page, modal } : { go, page, modal }
+  const [artistPages, setArtistPages] = useState<Record<string, ArtistSelection>>({})
+  const openArtist = (selection: ArtistSelection) => {
+    const { artist, track } = selection
+    const route = 'artist:' + track.platform + ':' + artistKey(artist)
+    setArtistPages((prev) => ({ ...prev, [route]: selection }))
+    modal(null)
+    nav.go(route)
+  }
   const motion = usePlayer((s) => s.motion)
   useNowPlaying()
   const light = usePlayer((s) => s.light),
@@ -635,7 +646,13 @@ function App() {
     }
   }, [shortcuts])
   const close = () => modal(null)
-  return (
+  const selection = nav.page.startsWith('artist:') && artistPages[nav.page]
+  const currentPage = selection ? (
+    <ArtistPage key={nav.page} selection={selection} manage={() => modal('sources')} />
+  ) : (
+    <Page {...nav} />
+  )
+  const shell = (
     <div
       className={
         'shell ' +
@@ -647,7 +664,7 @@ function App() {
       <AmbientFluidBackground />
       {handheld ? (
         <MobileLayout router={router} overlay={overlay} modal={modal}>
-          <Page {...nav} />
+          {currentPage}
         </MobileLayout>
       ) : (
         <>
@@ -664,9 +681,7 @@ function App() {
               back={index ? () => jump(index - 1) : undefined}
               forward={index < pages.length - 1 ? () => jump(index + 1) : undefined}
             />
-            <main ref={content}>
-              <Page {...nav} />
-            </main>
+            <main ref={content}>{currentPage}</main>
           </div>
           <FloatingPlayerDock modal={modal} />
         </>
@@ -699,5 +714,6 @@ function App() {
       )}
     </div>
   )
+  return <ArtistNavigation.Provider value={openArtist}>{shell}</ArtistNavigation.Provider>
 }
 export default App

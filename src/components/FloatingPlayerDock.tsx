@@ -13,6 +13,7 @@ import {
 } from 'lucide-react'
 import { move, prefer, seek, toggle, usePlayer } from '../store'
 import { Art, Favorite, Icon, Range, time } from './common'
+import { ArtistLinks } from './ArtistLinks'
 import type { Overlay } from './Sidebar'
 import { modeName, nextMode } from '../core/playback'
 import { keyOf } from '../core/source-engine/types'
@@ -77,20 +78,21 @@ export function FloatingPlayerDock({ modal }: { modal: (v: Overlay) => void }) {
         <button title="展开播放页" onClick={() => modal('lyrics')}>
           <Art url={cover || track.cover} track={track} />
         </button>
-        <button className="text-left min-w-0" onClick={() => modal('lyrics')}>
-          <span
-            className="dock-track"
+        <div className="min-w-0">
+          <button
+            className="dock-track max-w-full"
+            onClick={() => modal('lyrics')}
             key={keyOf(track)}
             title={status ? '播放音源 · ' + status : undefined}
           >
             <strong className="truncate block">{track.title}</strong>
             {via && <small className="via">{via}</small>}
-          </span>
-          <span className="truncate block" title={status || undefined}>
-            {track.artist}
+          </button>
+          <span className="dock-artist truncate block" title={status || undefined}>
+            <ArtistLinks track={track} />
             {status && ' · ' + status.slice(via.length + 3)}
           </span>
-        </button>
+        </div>
         {track.vip && <span className="vip">VIP</span>}
         <Favorite track={track} />
       </div>

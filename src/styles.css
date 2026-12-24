@@ -761,7 +761,7 @@ h2 {
 .now strong {
   font-size: 15px;
 }
-.now button > span.block {
+.now .dock-artist {
   color: var(--muted);
   font-size: 13px;
   margin-top: 4px;

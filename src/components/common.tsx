@@ -17,6 +17,7 @@ import {
   Ellipsis,
 } from 'lucide-react'
 import { usePullDown } from './mobileGestures'
+import { ArtistAction } from './ArtistLinks'
 import { useRowSort } from './useRowSort'
 import { CommentsDialog } from './SongComments'
 import { DownloadSheet } from './Downloads'
@@ -383,6 +384,7 @@ export function SongActions({
             <FolderPlus />
             添加到歌单
           </button>
+          <ArtistAction track={track} close={close} />
           {native && meta && (
             <>
               <button className="sheet-action" onClick={() => selectDownload(meta)}>

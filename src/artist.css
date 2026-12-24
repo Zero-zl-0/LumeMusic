@@ -1,0 +1,206 @@
+.artist-link {
+  color: inherit;
+  text-underline-offset: 3px;
+}
+.artist-link:is(:hover, :focus-visible, :active) {
+  color: var(--accent);
+  text-decoration: underline;
+}
+.artist-link:focus-visible {
+  outline-offset: -1px;
+}
+.artist-line {
+  white-space: nowrap;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+.phone-info .record-info:has(.artist-line) {
+  touch-action: auto;
+}
+.phone-info .artist-link {
+  padding: 3px 0;
+}
+.artist-choices {
+  padding-left: 28px;
+  max-height: 38dvh;
+  overflow-y: auto;
+  background: var(--field);
+  border-radius: 12px;
+}
+.shell:not(.handheld) .sheet-action:hover {
+  background: var(--hover);
+}
+
+.artist-hero,
+.artist-eyebrow,
+.artist-toolbar,
+.artist-back,
+.artist-views,
+.artist-more {
+  display: flex;
+  align-items: center;
+}
+.artist-hero {
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+  margin: 8px 0 22px;
+  padding: clamp(20px, 2.6vw, 40px);
+  gap: clamp(18px, 2.5vw, 36px);
+  border: 1px solid var(--line);
+  border-radius: 24px;
+  background: linear-gradient(105deg, var(--chosen), var(--field));
+}
+.artist-hero::after {
+  content: '';
+  position: absolute;
+  z-index: -1;
+  right: -7%;
+  width: 42%;
+  aspect-ratio: 1;
+  border-radius: 50%;
+  background: repeating-radial-gradient(circle, transparent 0 6px, var(--line) 7px 8px);
+  opacity: 0.55;
+}
+.artist-portrait {
+  width: clamp(112px, 12vw, 172px);
+  aspect-ratio: 1;
+  border-radius: 50%;
+  box-shadow:
+    0 0 0 4px var(--edge),
+    0 12px 30px #120d392b;
+}
+.artist-portrait svg {
+  width: 38%;
+  height: 38%;
+}
+.artist-eyebrow {
+  gap: 6px;
+  color: var(--accent);
+  font-weight: 600;
+  font-size: 13px;
+}
+.artist-eyebrow svg {
+  width: 16px;
+  height: 16px;
+}
+.artist-hero h1 {
+  margin: 5px 0 8px;
+  line-height: 1.2;
+  letter-spacing: -0.02em;
+  font-size: clamp(30px, 3.6vw, 54px);
+  font-weight: 720;
+}
+.artist-hero p,
+.artist-more {
+  font-size: 14px;
+  color: var(--sub);
+}
+
+.artist-toolbar {
+  min-height: 46px;
+  margin: 16px 0 8px;
+  gap: 10px;
+  justify-content: space-between;
+}
+.artist-back {
+  min-width: 0;
+  gap: 6px;
+  font-weight: 600;
+  font-size: 17px;
+  min-height: 44px;
+}
+.artist-views {
+  gap: clamp(14px, 2.2vw, 32px);
+}
+.artist-views button {
+  min-height: 44px;
+  font-size: 16px;
+  color: var(--muted);
+  border-bottom: 2px solid transparent;
+  white-space: nowrap;
+}
+.artist-views button[aria-pressed='true'] {
+  border-color: var(--accent);
+  color: var(--text);
+  font-weight: 650;
+}
+.artist-toolbar small {
+  font-size: 12px;
+  font-weight: 500;
+  color: var(--muted);
+  margin-left: 5px;
+  white-space: nowrap;
+}
+.artist-albums {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+  gap: 24px 18px;
+  padding-top: 12px;
+}
+.artist-albums button {
+  text-align: left;
+  min-width: 0;
+}
+.artist-albums .art {
+  width: 100%;
+  aspect-ratio: 1;
+  border-radius: 15px;
+  margin-bottom: 9px;
+}
+.artist-albums strong {
+  display: block;
+  font-size: 15px;
+  font-weight: 600;
+}
+.artist-albums small {
+  color: var(--muted);
+}
+.artist-albums button:hover,
+.artist-views button:hover,
+.artist-back:hover {
+  color: var(--accent);
+}
+.artist-more:not(:empty) {
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 10px;
+  margin: 18px 0;
+}
+.handheld .artist-hero {
+  margin: 0 0 14px;
+  padding: 18px 16px;
+  gap: 16px;
+  border-radius: 20px;
+}
+.handheld .artist-portrait {
+  width: clamp(74px, 22vw, 115px);
+}
+.handheld .artist-hero h1 {
+  font-size: clamp(22px, 6vw, 32px);
+}
+.handheld .artist-hero p,
+.handheld .artist-eyebrow {
+  font-size: 12px;
+}
+.handheld .artist-albums {
+  grid-template-columns: repeat(auto-fill, minmax(min(132px, 44%), 1fr));
+  gap: 18px 14px;
+}
+.handheld .artist-toolbar {
+  margin: 9px 0 4px;
+}
+.handheld .artist-toolbar .primary {
+  min-height: 44px;
+  width: 44px;
+  padding: 0;
+}
+.handheld .artist-toolbar .primary span {
+  display: none;
+}
+.handheld .artist-views {
+  gap: clamp(9px, 3.6vw, 22px);
+}
+.handheld .artist-views button {
+  font-size: 14px;
+}

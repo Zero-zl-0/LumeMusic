@@ -21,11 +21,13 @@ import './mobile-shell.css'
 import './mobile.css'
 import './mobile-sheets.css'
 import './mobile-player.css'
+import './artist.css'
 import './logs.css'
 
 const queryFailures = new Map<string, string>([
   ['song-comments', '评论加载失败'],
   ['catalog', '搜索请求失败'],
+  ['artist-songs', '歌手作品加载失败'],
   ['recommend', '推荐歌单加载失败'],
   ['recommend-playlist', '推荐歌单详情加载失败'],
   ['daily-playlist', '每日推荐加载失败'],

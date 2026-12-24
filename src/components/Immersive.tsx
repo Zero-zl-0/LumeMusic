@@ -18,6 +18,7 @@ import {
 import { quality, output, seek, usePlayer, loadLyrics, notify, toggle, prefer } from '../store'
 import { coverScale } from '../core/artwork'
 import { Modal, Icon, Range, time, useCover, useTrackCover } from './common'
+import { ArtistAction, ArtistLinks } from './ArtistLinks'
 import { native } from '../adapters/platform'
 import { useHandheld, useHorizontalSwipe, usePullDown } from './mobileGestures'
 import { PlayQueue } from './PlayQueue'
@@ -502,6 +503,7 @@ function PlayerOptions({ close, importFile }: { close: () => void; importFile: (
         <small>{Math.round(volume * 100)}%</small>
       </div>
       <div className="sheet-actions">
+        <ArtistAction track={track} close={close} />
         {native && <CaptionButton labelled />}
         <button
           className="sheet-action"
@@ -600,7 +602,7 @@ function PhoneListening({
       const next = views[index + step]
       if (next) select(next.id)
     },
-    'dialog, input, select, textarea, .playback-quality, .sort-grip, .sorting, [role="slider"]',
+    'dialog, input, select, textarea, .artist-line, .playback-quality, .sort-grip, .sorting, [role="slider"]',
     stage,
   )
   const key = keyOf(t)
@@ -665,8 +667,8 @@ function PhoneListening({
             )}
             <div className="record-info" key={key}>
               <h2 className="truncate">{t.title}</h2>
-              <p className="truncate">
-                {t.artist}
+              <p className="artist-line">
+                <ArtistLinks track={t} />
                 {t.album ? ' · ' + t.album : ''}
               </p>
             </div>
@@ -785,8 +787,8 @@ export function Immersive({ close }: { close: () => void }) {
                   <h2 className="truncate" title={t.title}>
                     {t.title}
                   </h2>
-                  <p className="truncate" title={t.artist + (t.album ? ' · ' + t.album : '')}>
-                    {t.artist}
+                  <p className="artist-line" title={t.artist + (t.album ? ' · ' + t.album : '')}>
+                    <ArtistLinks track={t} />
                     {t.album && ' · ' + t.album}
                   </p>
                 </div>
