@@ -10,6 +10,7 @@ import {
   FolderPlus,
   MinusCircle,
   ListPlus,
+  ListStart,
   X,
   AudioLines,
   GripVertical,
@@ -22,7 +23,7 @@ import { useRowSort } from './useRowSort'
 import { CommentsDialog } from './SongComments'
 import { DownloadSheet } from './Downloads'
 import { media, native } from '../adapters/platform'
-import { enqueue, like, liked, official, play, toggle, usePlayer } from '../store'
+import { enqueue, like, liked, official, play, playNext, toggle, usePlayer } from '../store'
 import { Collect } from './CollectionDialogs'
 import { visit } from '../accounts'
 import { displayPlatform } from '../core/playlist/mixed'
@@ -369,6 +370,10 @@ export function SongActions({
           >
             {live ? <Pause /> : <Play />}
             {live ? '暂停' : '播放'}
+          </button>
+          <button className="sheet-action" onClick={run(() => playNext(track))}>
+            <ListStart />
+            下一首播放
           </button>
           <button className="sheet-action" onClick={run(() => like(track))}>
             <Heart fill={loved ? 'currentColor' : 'none'} />

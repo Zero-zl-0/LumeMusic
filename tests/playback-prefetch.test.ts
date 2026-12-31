@@ -108,7 +108,7 @@ vi.mock('../src/builtin-sources', () => ({
   upgradeDisabled: (ids: string[]) => ids,
 }))
 
-import { play, stop, usePlayer, quality, reorderQueue } from '../src/store'
+import { play, playNext, stop, usePlayer, quality, reorderQueue } from '../src/store'
 
 describe('播放预加载', () => {
   beforeEach(() => {
@@ -160,6 +160,19 @@ describe('播放预加载', () => {
     expect(mocks.plugin.getMusicUrl.mock.calls.map(([song]) => song.id)).toEqual(['a', 'b', 'c'])
     await play(third)
     expect(mocks.media).toHaveBeenCalledTimes(3)
+  })
+  it('下一首播放把歌曲放到当前歌曲之后并移走队列中的旧位置', () => {
+    const third = { ...mocks.tracks[1], id: 'c' }
+    const fourth = { ...mocks.tracks[1], id: 'd' }
+    usePlayer.setState({ queue: [...mocks.tracks, third], current: mocks.tracks[0] })
+    playNext(fourth)
+    expect(usePlayer.getState().queue.map((item) => item.id)).toEqual(['a', 'd', 'b', 'c'])
+    expect(usePlayer.getState().notice).toBe('已设为下一首播放')
+    playNext(third)
+    expect(usePlayer.getState().queue.map((item) => item.id)).toEqual(['a', 'c', 'd', 'b'])
+    playNext(mocks.tracks[0])
+    expect(usePlayer.getState().queue.map((item) => item.id)).toEqual(['a', 'c', 'd', 'b'])
+    expect(usePlayer.getState().notice).toBe('当前歌曲正在播放')
   })
   it('默认开启仅 VIP 歌曲使用 LX 解析', () => {
     expect(usePlayer.getInitialState().lxVipOnly).toBe(true)

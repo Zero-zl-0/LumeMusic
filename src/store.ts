@@ -34,7 +34,7 @@ import {
 import { decodeKrc, parseLyrics } from './core/lyrics'
 import type { Playlist } from './core/playlist/importer'
 import { advance, type PlayMode } from './core/playback'
-import { removeQueueTracks, reorderQueueTracks } from './core/queue'
+import { playNextQueueTracks, removeQueueTracks, reorderQueueTracks } from './core/queue'
 import { emptyShortcuts, type Shortcuts } from './core/shortcuts'
 import { builtinSourceIds, builtinSources, upgradeDisabled } from './builtin-sources'
 import type { UpdateSource } from './adapters/update'
@@ -407,6 +407,16 @@ export function enqueue(t: Track) {
     if (!liked(t, s.queue)) s.queue.push(t)
   })
   notify('已在播放队列中')
+}
+export function playNext(t: Track) {
+  const { queue, current } = state()
+  if (keyOf(t) === keyOf(current)) {
+    notify('当前歌曲正在播放')
+    return
+  }
+  const next = playNextQueueTracks(queue, t, current)
+  if (next !== queue) update({ queue: next })
+  notify(next === queue ? '已在下一首播放' : '已设为下一首播放')
 }
 export function removeFromQueue(keys: string[]) {
   const remove = new Set(keys)
